@@ -45,4 +45,4 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd ~/doongzi-frontend
-            docker compose up -d --force-recreate webserver
+            docker compose up -d --build --force-recreate webserver
