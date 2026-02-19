@@ -33,6 +33,7 @@ FROM nginx:stable-alpine
 
 # 빌드 단계(builder)에서 생성된 결과물('build' 폴더)을 Nginx의 기본 웹 루트 디렉터리로 복사
 COPY --from=builder /app/build /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # 80번 포트 노출
 EXPOSE 80 443
