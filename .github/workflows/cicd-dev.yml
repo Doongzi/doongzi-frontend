@@ -1,0 +1,49 @@
+name: CI/CD - Dev
+
+on:
+  push:
+    branches: [dev]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_N8N_CHATBOT_WEBHOOK_URL: ${{ vars.VITE_N8N_CHATBOT_WEBHOOK_URL }}
+          VITE_N8N_SCAN_WEBHOOK_URL: ${{ vars.VITE_N8N_SCAN_WEBHOOK_URL }}
+          VITE_N8N_CHECKLIST_WEBHOOK_URL: ${{ vars.VITE_N8N_CHECKLIST_WEBHOOK_URL }}
+          VITE_N8N_LEGAL_WEBHOOK_URL: ${{ vars.VITE_N8N_LEGAL_WEBHOOK_URL }}
+
+      - name: Sync to server
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+          ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p ~/doongzi-frontend/build"
+          rsync -az docker-compose.yml nginx.conf ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/doongzi-frontend/
+          rsync -az --delete build/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/doongzi-frontend/build/
+
+      - name: Start/reload nginx
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            cd ~/doongzi-frontend
+            docker compose up -d
+            docker compose exec webserver nginx -s reload
