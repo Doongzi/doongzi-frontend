@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { isProfileRoute, routes } from '../../routes/paths';
 
 export default function Navigation() {
   const navigate = useNavigate();
@@ -17,17 +18,25 @@ export default function Navigation() {
     white: '#FFFFFF',
   };
 
+  const isActivePath = (path: string) => {
+    if (path === routes.profile) {
+      return isProfileRoute(location.pathname);
+    }
+
+    return location.pathname === path;
+  };
+
   const getLinkStyle = (path: string) => ({
     background: 'none',
     border: 'none',
-    color: location.pathname === path ? COLORS.textMain : COLORS.textSub,
+    color: isActivePath(path) ? COLORS.textMain : COLORS.textSub,
     fontSize: '15px',
     cursor: 'pointer',
     padding: '8px 12px',
-    fontWeight: location.pathname === path ? '700' : '500',
+    fontWeight: isActivePath(path) ? '700' : '500',
     borderRadius: '12px',
     transition: 'all 0.2s ease',
-    backgroundColor: location.pathname === path ? COLORS.activeBg : 'transparent',
+    backgroundColor: isActivePath(path) ? COLORS.activeBg : 'transparent',
   });
 
   return (
@@ -47,16 +56,16 @@ export default function Navigation() {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <button onClick={() => navigate('/checklist')} style={getLinkStyle('/checklist')}>
+        <button onClick={() => navigate(routes.checklist)} style={getLinkStyle(routes.checklist)}>
           체크리스트
         </button>
-        <button onClick={() => navigate('/mypage')} style={getLinkStyle('/mypage')}>
+        <button onClick={() => navigate(routes.profile)} style={getLinkStyle(routes.profile)}>
           마이페이지
         </button>
       </div>
 
       <div
-        onClick={() => navigate('/')}
+        onClick={() => navigate(routes.home)}
         style={{
           position: 'absolute',
           left: '50%',
@@ -86,7 +95,7 @@ export default function Navigation() {
         {!isLoggedIn ? (
           <>
             <button
-              onClick={() => navigate('/login')}
+              onClick={() => navigate(routes.login)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -100,7 +109,7 @@ export default function Navigation() {
               로그인
             </button>
             <button
-              onClick={() => navigate('/signup')}
+              onClick={() => navigate(routes.signup)}
               style={{
                 backgroundColor: COLORS.primary,
                 border: 'none',

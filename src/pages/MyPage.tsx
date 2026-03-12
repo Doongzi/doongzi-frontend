@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navigation from '../components/common/Navigation';
 import { User, Home, MessageSquare, Bookmark, Edit2, Trash2, ExternalLink, Plus, X, Upload, FileText, Search } from 'lucide-react';
-import type { User as UserType, Property, Conversation, URLResource } from '../types';
+import type { User as UserType, Property, Conversation, URLResource } from '../types/profile';
 import { useAuth } from '../context/AuthContext';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
+import { routes } from '../routes/paths';
 
 type TabType = 'profile' | 'property' | 'conversations' | 'links';
 
@@ -109,7 +110,7 @@ export default function MyPage() {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      navigate('/login');
+      navigate(routes.login);
     }
   }, [isLoggedIn, navigate]);
 
@@ -1149,7 +1150,7 @@ export default function MyPage() {
                       gap: '8px'
                     }}>
                       <button
-                        onClick={() => navigate('/checklist')}
+                        onClick={() => navigate(routes.checklist)}
                         style={{
                           padding: '10px 14px',
                           backgroundColor: 'transparent',

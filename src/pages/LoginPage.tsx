@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { routes } from '../routes/paths';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ export default function LoginPage() {
     // TODO: 실제 로그인 로직 구현
     console.log('로그인 시도:', { email, password });
     login();
-    navigate('/');
+    navigate(routes.home);
   };
 
   // 컬러 팔레트 정의
@@ -41,7 +42,7 @@ export default function LoginPage() {
     }}>
       {/* Logo */}
       <div
-        onClick={() => navigate('/')}
+        onClick={() => navigate(routes.home)}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -228,7 +229,7 @@ export default function LoginPage() {
             계정이 없으신가요?{' '}
           </span>
           <button
-            onClick={() => navigate('/signup')}
+            onClick={() => navigate(routes.signup)}
             style={{
               background: 'none',
               border: 'none',

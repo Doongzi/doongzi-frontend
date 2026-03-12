@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Upload, ChevronRight, ChevronsRight } from 'lucide-react';
 import Navigation from '../components/common/Navigation';
 import NestScanModal from '../components/common/NestScanModal';
+import { routes } from '../routes/paths';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -158,7 +159,7 @@ export default function HomePage() {
 
             {/* 2. [우측] 둥지 계약 체크리스트 (메인 - 넓은 영역) */}
             <div
-              onClick={() => navigate('/checklist')}
+              onClick={() => navigate(routes.checklist)}
               style={{
                 ...glassStyle,
                 flex: 1, // 남은 공간 모두 차지
