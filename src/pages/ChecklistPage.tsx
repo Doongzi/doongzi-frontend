@@ -5,7 +5,6 @@ import {
   Mail,
   ChevronDown,
   ChevronUp,
-  MessageCircle,
   DollarSign,
   Shield,
   Search,
@@ -711,28 +710,6 @@ export default function ChecklistPage() {
               </div>
             )}
 
-            <button
-              onClick={() => navigate('/chatbot')}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '8px',
-                // [수정] 버튼 스타일: 붉은색 테두리 및 텍스트
-                border: `1px solid ${COLORS.primary}`,
-                backgroundColor: '#FFFFFF',
-                color: COLORS.primary,
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
-            >
-              <MessageCircle size={14} />
-              어미새에게 자세히 물어보기
-            </button>
           </div>
         )}
       </div>
@@ -1336,28 +1313,6 @@ export default function ChecklistPage() {
                         </div>
                       )}
 
-                      <button
-                        onClick={() => navigate('/chatbot')}
-                        style={{
-                          width: '100%',
-                          padding: '12px',
-                          borderRadius: '8px',
-                          // [수정] 챗봇 질문 버튼도 일관성 있게 붉은색 계열로 변경 (테두리형)
-                          border: `1px solid ${COLORS.primary}`,
-                          backgroundColor: '#FFFFFF',
-                          color: COLORS.primary,
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '6px'
-                        }}
-                      >
-                        <MessageCircle size={16} />
-                        어미새에게 자세히 물어보기
-                      </button>
                     </div>
                   )}
                 </div>

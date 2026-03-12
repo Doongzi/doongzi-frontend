@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { Upload, ChevronRight, MessageCircle, ChevronsRight } from 'lucide-react';
+import { Upload, ChevronRight, ChevronsRight } from 'lucide-react';
 import Navigation from '../components/common/Navigation';
 import NestScanModal from '../components/common/NestScanModal';
 
@@ -80,53 +80,6 @@ export default function HomePage() {
         </p>
       </div>
 
-      {/* 3. [하단] 어미새 챗봇 (Support Zone) */}
-      <div style={{ maxWidth: '1100px', margin: '0 auto 24px', padding: '0 24px',  }}>
-        <div
-          onClick={() => navigate('/chatbot')}
-          style={{
-            ...glassStyle,
-            background: 'rgba(255, 255, 255, 0.4)',
-            borderRadius: '40px', padding: '24px 40px',
-            display: 'flex', alignItems: 'center', gap: '20px',
-            cursor: 'pointer', border: `1px solid ${COLORS.border}`,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.07)',
-            transition: 'all 0.2s'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = COLORS.brand;
-            e.currentTarget.style.transform = 'translateY(-2px)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = COLORS.border;
-            e.currentTarget.style.transform = 'translateY(0)';
-          }}
-        >
-          <div style={{ width: '64px', height: '64px', borderRadius: '50%', backgroundColor: 'rgba(255, 255, 255, 0.5)', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, 
-            boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.1)' }}>
-            <img src="/mom.png" alt="어미새" style={{ width: '58px' }}/>
-          </div>
-
-          <div style={{ flex: 1 }}>
-            <h4 style={{ fontSize: '22px', fontWeight: '800', color: COLORS.textMain, marginBottom: '4px' }}>
-              어미새 챗봇에게 무엇이든 물어보세요!
-            </h4>
-            <p style={{ fontSize: '14px', color: '#888' }}>
-              어려운 용어와 복잡한 절차, 쉽게 설명해드려요
-            </p>
-          </div>
-          <div style={{ ...glassStyle, padding: '8px', borderRadius: '16px', height: '56px', width: '200px', gap: '8px',
-            // background: 'linear-gradient(0deg, rgba(166, 130, 99, 0.25) 25%, rgba(166, 130, 99, 0.1) 90%)',
-            // background: 'rgba(255, 255, 255, 0.7)', 
-            border: `1px solid rgba(166, 130, 99, 0.3)`,
-            fontSize: '17px', fontWeight: '700', display: 'flex', justifyContent: 'center', alignItems: 'center', color: COLORS.brand
-           }}>
-            <MessageCircle size={21} /> 
-            대화 시작하기
-          </div>
-        </div>
-      </div>
 
       {/* Main Process Zone */}
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '0 24px' }}>
