@@ -1,5 +1,4 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Download,
   Mail,
@@ -357,7 +356,6 @@ const initialChecklist: ChecklistTab[] = [
 ];
 
 export default function ChecklistPage() {
-  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'before' | 'during' | 'after'>('before');
   const [checklist, setChecklist] = useState<ChecklistTab[]>(initialChecklist);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
