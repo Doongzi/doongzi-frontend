@@ -1,21 +1,53 @@
-import { useState } from 'react';
+import { isAxiosError } from 'axios';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock } from 'lucide-react';
+import { authAPI, createAuthSession } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { isLoggedIn, login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (isLoggedIn) {
+      navigate(routes.home, { replace: true });
+    }
+  }, [isLoggedIn, navigate]);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: 실제 로그인 로직 구현
-    console.log('로그인 시도:', { email, password });
-    login();
-    navigate(routes.home);
+    setErrorMessage('');
+    setIsSubmitting(true);
+
+    try {
+      const loginData = await authAPI.login({
+        email: email.trim(),
+        password,
+      });
+
+      login(createAuthSession(loginData));
+      navigate(loginData.redirect_url || routes.home, { replace: true });
+    } catch (error) {
+      if (isAxiosError(error)) {
+        const message =
+          typeof error.response?.data?.message === 'string'
+            ? error.response.data.message
+            : '로그인에 실패했습니다. 이메일과 비밀번호를 다시 확인해주세요.';
+        setErrorMessage(message);
+      } else if (error instanceof Error) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage('로그인 중 알 수 없는 오류가 발생했습니다.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // 컬러 팔레트 정의
@@ -189,9 +221,26 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {errorMessage ? (
+            <div
+              style={{
+                marginBottom: '16px',
+                padding: '12px 14px',
+                borderRadius: '8px',
+                backgroundColor: 'rgba(140, 7, 7, 0.08)',
+                color: '#8C0707',
+                fontSize: '13px',
+                lineHeight: '1.5',
+              }}
+            >
+              {errorMessage}
+            </div>
+          ) : null}
+
           {/* Login Button */}
           <button
             type="submit"
+            disabled={isSubmitting}
             style={{
               width: '100%',
               padding: '14px',
@@ -201,13 +250,18 @@ export default function LoginPage() {
               color: '#FFFFFF',
               fontSize: '16px',
               fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s'
+              cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              transition: 'background-color 0.2s',
+              opacity: isSubmitting ? 0.7 : 1,
             }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = COLORS.primaryDark} // [수정] 호버 색상
+            onMouseEnter={(e) => {
+              if (!isSubmitting) {
+                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
+              }
+            }} // [수정] 호버 색상
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = COLORS.primary}
           >
-            로그인
+            {isSubmitting ? '로그인 중...' : '로그인'}
           </button>
         </form>
 
