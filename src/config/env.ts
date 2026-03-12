@@ -1,19 +1,55 @@
+const normalizeBaseUrl = (value: string) => value.replace(/\/+$/, '');
+
+const parseTimeout = (value: string | undefined, fallback: number) => {
+  const parsed = Number(value);
+
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const apiBaseUrl = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL || '/api/v1');
+const legacyScanWebhookUrl =
+  import.meta.env.VITE_LEGACY_SCAN_WEBHOOK_URL ||
+  import.meta.env.VITE_N8N_SCAN_WEBHOOK_URL ||
+  '/api/scan';
+const legacyChecklistWebhookUrl =
+  import.meta.env.VITE_LEGACY_CHECKLIST_WEBHOOK_URL ||
+  import.meta.env.VITE_N8N_CHECKLIST_WEBHOOK_URL ||
+  '/api/checklist';
+
 export const env = {
-  scanWebhookUrl: import.meta.env.VITE_N8N_SCAN_WEBHOOK_URL || '/api/scan',
-  checklistWebhookUrl: import.meta.env.VITE_N8N_CHECKLIST_WEBHOOK_URL || '/api/checklist',
+  apiBaseUrl,
+  apiTimeout: parseTimeout(import.meta.env.VITE_API_TIMEOUT, 180000),
+  debug: import.meta.env.VITE_DEBUG === 'true',
+  legacyScanWebhookUrl,
+  legacyChecklistWebhookUrl,
+  scanWebhookUrl: legacyScanWebhookUrl,
+  checklistWebhookUrl: legacyChecklistWebhookUrl,
 };
 
 export const validateEnv = () => {
-  const missingVars: string[] = [];
+  const issues: string[] = [];
 
-  if (!env.scanWebhookUrl) missingVars.push('VITE_N8N_SCAN_WEBHOOK_URL');
-  if (!env.checklistWebhookUrl) missingVars.push('VITE_N8N_CHECKLIST_WEBHOOK_URL');
-
-  if (missingVars.length > 0) {
-    console.warn('Missing environment variables:', missingVars.join(', '));
-    console.warn('Copy .env.example to .env and add the required webhook URLs.');
-    console.warn('Some features may not work properly.');
+  if (!env.apiBaseUrl) {
+    issues.push('VITE_API_BASE_URL');
   }
 
-  return missingVars.length === 0;
+  if (!Number.isFinite(env.apiTimeout) || env.apiTimeout <= 0) {
+    issues.push('VITE_API_TIMEOUT');
+  }
+
+  if (issues.length > 0) {
+    console.warn('Invalid environment configuration:', issues.join(', '));
+    return false;
+  }
+
+  if (import.meta.env.DEV && env.debug) {
+    console.info('Frontend config:', {
+      apiBaseUrl: env.apiBaseUrl,
+      apiTimeout: env.apiTimeout,
+      legacyScanWebhookUrl: env.legacyScanWebhookUrl,
+      legacyChecklistWebhookUrl: env.legacyChecklistWebhookUrl,
+    });
+  }
+
+  return true;
 };

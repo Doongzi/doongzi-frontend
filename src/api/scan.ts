@@ -1,6 +1,6 @@
-import { apiClient } from './index';
+import { legacyApiClient as apiClient } from './index';
 import { env } from '../config/env';
-import type { ScanResponse } from '../types';
+import type { ScanResponse } from '../types/analysis';
 
 /**
  * 스캔/분석 API

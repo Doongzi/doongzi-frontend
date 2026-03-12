@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Upload, Shield, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
-import type { InsuranceCheckItem } from '../../types';
+import type { InsuranceCheckItem } from '../../types/checklist';
 
 interface InsuranceCheckModalProps {
   isOpen: boolean;

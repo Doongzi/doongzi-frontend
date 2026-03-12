@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Upload, FileText, Download, Mail, AlertTriangle, Shield, CheckCircle } from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
-import type { ScanResponse } from '../../types';
+import type { ScanResponse } from '../../types/analysis';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;

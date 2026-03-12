@@ -1,6 +1,7 @@
-import { apiClient } from './index';
+import { legacyApiClient as apiClient } from './index';
 import { env } from '../config/env';
-import type { ChecklistTab, ScanResponse, InsuranceCheckResponse } from '../types';
+import type { ScanResponse } from '../types/analysis';
+import type { ChecklistTab, InsuranceCheckResponse } from '../types/checklist';
 
 /**
  * 체크리스트 관련 API
