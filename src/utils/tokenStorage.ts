@@ -6,6 +6,11 @@ const isBrowser = () => typeof window !== 'undefined' && typeof window.localStor
 
 export const getAuthStorageKey = () => AUTH_SESSION_STORAGE_KEY;
 
+export const hasStoredAuthSessionExpired = (
+  session: AuthSession,
+  now = Date.now()
+) => session.expiresIn > 0 && session.issuedAt + session.expiresIn * 1000 <= now;
+
 export const readStoredAuthSession = (): AuthSession | null => {
   if (!isBrowser()) {
     return null;
