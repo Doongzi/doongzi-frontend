@@ -1,5 +1,6 @@
 import { Building2, MapPinned, Plus, Wallet } from 'lucide-react';
-import type { NestSummary, PropertyType } from '../../types/profile';
+import type { NestSummary } from '../../types/profile';
+import { PROPERTY_TYPE_LABELS } from './profileCopy';
 import type { ProfileLoadState } from './types';
 import { PROFILE_COLORS, profileCardStyle } from './profileTheme';
 
@@ -8,14 +9,6 @@ type NestListSectionProps = {
   nests: NestSummary[];
   errorMessage: string | null;
   onCreateNest: () => void;
-};
-
-const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
-  APARTMENT: '아파트',
-  OFFICETEL: '오피스텔',
-  VILLA: '연립·다세대',
-  DETACHED: '단독주택',
-  MULTI_FAMILY: '다가구주택',
 };
 
 const formatCurrency = (value: number | null) =>
@@ -124,7 +117,7 @@ export default function NestListSection({
               color: PROFILE_COLORS.textSub,
             }}
           >
-            {errorMessage ?? '백엔드 nests 라우터가 아직 비어 있어 실데이터를 불러오지 못했습니다.'}
+            {errorMessage ?? '백엔드 nests 라우터가 아직 비어 있어 둥지 데이터를 불러오지 못했습니다.'}
           </p>
           <button
             onClick={onCreateNest}
@@ -193,7 +186,7 @@ export default function NestListSection({
             }}
           >
             <Plus size={16} />
-            첫 둥지 등록 흐름 보기
+            첫 둥지 등록 안내 보기
           </button>
         </article>
       )}
@@ -294,7 +287,7 @@ export default function NestListSection({
                   color: PROFILE_COLORS.textSub,
                 }}
               >
-                실제 생성 API는 아직 대기 상태지만, 등록 진입 흐름은 지금 확인할 수 있습니다.
+                실제 생성 API는 아직 대기 상태지만 등록 진입 흐름은 지금 확인할 수 있습니다.
               </p>
             </div>
             <button

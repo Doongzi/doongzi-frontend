@@ -1,5 +1,6 @@
 import { ShieldCheck, UserRound } from 'lucide-react';
 import type { UserProvider } from '../../types/profile';
+import { PROFILE_PROVIDER_LABELS } from './profileCopy';
 import type { ProfileLoadState } from './types';
 import { PROFILE_COLORS, profileCardStyle } from './profileTheme';
 
@@ -12,13 +13,6 @@ type UserInfoSectionProps = {
   expiresAtLabel: string;
   userApiState: ProfileLoadState;
   errorMessage: string | null;
-};
-
-const PROVIDER_LABELS: Record<UserProvider, string> = {
-  LOCAL: '이메일',
-  GOOGLE: 'Google',
-  KAKAO: 'Kakao',
-  NAVER: 'Naver',
 };
 
 const USER_STATE_META: Record<
@@ -110,10 +104,10 @@ export default function UserInfoSection({
             }}
           >
             {userApiState === 'ready'
-              ? `${email ?? '이메일 미확인'} 계정으로 로그인되어 있습니다. users API 응답을 기준으로 프로필 정보를 표시하고 있으며, 둥지와 체크리스트 진입 허브로 사용합니다.`
+              ? `${email ?? '이메일 미확인'} 계정으로 로그인되어 있습니다. users API 응답을 기준으로 프로필 정보를 보여주고 있으며, 둥지와 체크리스트 진입 허브로 사용합니다.`
               : userApiState === 'loading'
-                ? '세션은 복원됐고, users API 응답을 확인하는 중입니다.'
-                : '세션은 살아 있지만 users API는 아직 미구현이거나 응답 형식이 고정되지 않았습니다. 아래 카드에는 현재 확인 가능한 세션 정보와 연동 상태를 함께 표시합니다.'}
+                ? '세션을 복원했고, users API 응답을 확인하는 중입니다.'
+                : '세션은 살아 있지만 users API는 아직 미구현이거나 응답 형식이 확정되지 않았습니다. 아래 카드에는 현재 확인 가능한 세션 정보와 연동 상태만 보여줍니다.'}
           </p>
           {errorMessage && userApiState === 'blocked' && (
             <p
@@ -166,7 +160,7 @@ export default function UserInfoSection({
                 로그인 방식
               </div>
               <div style={{ fontSize: '15px', color: PROFILE_COLORS.textMain, fontWeight: '700' }}>
-                {provider ? PROVIDER_LABELS[provider] : '세션 기준 미확인'}
+                {provider ? PROFILE_PROVIDER_LABELS[provider] : '세션 기준 미확인'}
               </div>
             </div>
             <div>

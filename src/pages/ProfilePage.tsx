@@ -6,26 +6,18 @@ import { usersAPI } from '../api/users';
 import Navigation from '../components/common/Navigation';
 import NestListSection from '../components/profile/NestListSection';
 import ProfileActionCardsSection from '../components/profile/ProfileActionCardsSection';
+import {
+  PROFILE_ACTION_CARDS,
+  PROFILE_BLOCKED_ITEMS,
+  PROFILE_READY_ITEMS,
+} from '../components/profile/profileCopy';
 import ProfileStatusSection from '../components/profile/ProfileStatusSection';
 import { PROFILE_COLORS, formatProfileDateTime } from '../components/profile/profileTheme';
 import type { ProfileLoadState } from '../components/profile/types';
 import UserInfoSection from '../components/profile/UserInfoSection';
 import { useAuth } from '../context/AuthContext';
-import { profileActionCards } from '../data/mockProfile';
 import { routes } from '../routes/paths';
 import type { NestSummary, UserProfile } from '../types';
-
-const DEFAULT_READY_ITEMS = [
-  '인증 세션 복원과 보호 라우트가 적용돼 있습니다.',
-  '체크리스트, 스캔, 둥지 생성 안내 화면으로 바로 이동할 수 있습니다.',
-  '체크리스트 상태는 브라우저 저장소에 임시 저장됩니다.',
-];
-
-const DEFAULT_BLOCKED_ITEMS = [
-  'users 수정 API와 nests CRUD API는 아직 실제 백엔드 구현 대기 상태입니다.',
-  '둥지 상세, 체크리스트 서버 저장, 리포트 조회는 문서 기준 인터페이스만 준비된 상태입니다.',
-  '프로필 화면은 지금도 일부 안내 성격이 강하며, 저장 성공을 가장하는 UI는 사용하지 않습니다.',
-];
 
 const formatProfileApiError = (path: string, error: unknown) => {
   if (axios.isAxiosError(error)) {
@@ -115,7 +107,7 @@ export default function ProfilePage() {
     nestState === 'ready'
       ? nests.length > 0
         ? `nests 응답 확인 완료: ${nests.length}개 둥지`
-        : 'nests 응답 확인 완료: 등록된 둥지는 아직 없음'
+        : 'nests 응답 확인 완료: 등록된 둥지가 아직 없습니다.'
       : nestState === 'loading'
         ? 'nests 응답 확인 중'
         : nestError ?? 'nests 연동 대기',
@@ -144,7 +136,7 @@ export default function ProfilePage() {
         />
 
         <ProfileActionCardsSection
-          cards={profileActionCards}
+          cards={PROFILE_ACTION_CARDS}
           onActionClick={(route) => navigate(route)}
         />
 
@@ -156,9 +148,9 @@ export default function ProfilePage() {
         />
 
         <ProfileStatusSection
-          readyItems={DEFAULT_READY_ITEMS}
+          readyItems={PROFILE_READY_ITEMS}
           liveApiItems={liveApiItems}
-          blockedItems={DEFAULT_BLOCKED_ITEMS}
+          blockedItems={PROFILE_BLOCKED_ITEMS}
         />
       </main>
     </div>
