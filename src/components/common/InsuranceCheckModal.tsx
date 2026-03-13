@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle,
@@ -14,7 +14,7 @@ import {
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI } from '../../api/checklist';
 import { env } from '../../config/env';
-import type { AnalysisDocumentType, IssuanceStatusData } from '../../types/analysis';
+import type { AnalysisDocumentType, IssuanceStatusData, IssuanceTaskStatus } from '../../types/analysis';
 import type { InsuranceCheckItem } from '../../types/checklist';
 
 interface InsuranceCheckModalProps {
@@ -27,21 +27,19 @@ type Notice = {
   message: string;
 };
 
+type InsuranceDocumentType = 'registry' | 'building';
+
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
 
 const COLORS = {
-  bgMain: '#F2E5D5',
   bgCard: '#FFFFFF',
   bgSub: '#F9F7F5',
   primary: '#A68263',
-  primaryDark: '#8C6F5D',
   textMain: '#402211',
   textSub: '#857162',
   textLight: '#999999',
   border: '#E6D8CC',
-  riskHigh: '#F44336',
-  riskMedium: '#FFC107',
   riskLow: '#4CAF50',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
@@ -51,17 +49,47 @@ const COLORS = {
   errorText: '#8C0707',
 } as const;
 
+const DOCUMENT_LABELS: Record<InsuranceDocumentType, string> = {
+  registry: '등기부등본',
+  building: '건축물대장',
+};
+
 const DOCUMENT_ISSUANCE_TYPE = {
   registry: 'registry',
   building: 'ledger',
-} as const satisfies Record<'registry' | 'building', AnalysisDocumentType>;
+} as const satisfies Record<InsuranceDocumentType, AnalysisDocumentType>;
 
-const ISSUED_FILE_NAME = {
+const ISSUED_FILE_NAME: Record<InsuranceDocumentType, string> = {
   registry: 'registry-issued.pdf',
   building: 'ledger-issued.pdf',
-} as const;
+};
 
-export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckModalProps) {
+const ISSUANCE_STATUS_LABELS: Record<IssuanceTaskStatus, string> = {
+  PENDING: '대기 중',
+  PROCESSING: '처리 중',
+  SUCCESS: '완료',
+  FAILED: '실패',
+};
+
+const validateFile = (file: File) => {
+  if (!ALLOWED_FILE_TYPES.has(file.type)) {
+    return 'PDF, JPG, PNG 파일만 업로드할 수 있습니다.';
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return '파일 크기는 10MB 이하여야 합니다.';
+  }
+
+  return null;
+};
+
+const getStatusLabel = (status?: IssuanceTaskStatus | null) =>
+  status ? ISSUANCE_STATUS_LABELS[status] : '대기 전';
+
+export default function InsuranceCheckModal({
+  isOpen,
+  onClose,
+}: InsuranceCheckModalProps) {
   const [deposit, setDeposit] = useState('');
   const [registryFile, setRegistryFile] = useState<File | null>(null);
   const [buildingFile, setBuildingFile] = useState<File | null>(null);
@@ -71,12 +99,15 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
   const [isReviewMode, setIsReviewMode] = useState(false);
   const [currentReviewIndex, setCurrentReviewIndex] = useState(0);
   const [reviewAnswers, setReviewAnswers] = useState<Map<number, boolean>>(new Map());
-  const [issuanceStatus, setIssuanceStatus] = useState<Partial<Record<'registry' | 'building', IssuanceStatusData>>>({});
-  const [isIssuing, setIsIssuing] = useState<Record<'registry' | 'building', boolean>>({
+  const [issuanceStatus, setIssuanceStatus] = useState<
+    Partial<Record<InsuranceDocumentType, IssuanceStatusData>>
+  >({});
+  const [isIssuing, setIsIssuing] = useState<Record<InsuranceDocumentType, boolean>>({
     registry: false,
     building: false,
   });
   const [notice, setNotice] = useState<Notice | null>(null);
+  const issuanceRunRef = useRef(0);
 
   const failItems = useMemo(
     () => checkItems?.filter((item) => item.verdict === 'FAIL') ?? [],
@@ -95,11 +126,17 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     return null;
   }
 
+  const currentReviewItem = reviewItems[currentReviewIndex] ?? null;
+  const hasFail = failItems.length > 0;
+  const hasReview = reviewItems.length > 0;
+
   const resetState = () => {
-    setCheckItems(null);
+    issuanceRunRef.current += 1;
     setDeposit('');
     setRegistryFile(null);
     setBuildingFile(null);
+    setIsAnalyzing(false);
+    setCheckItems(null);
     setShowPassItems(false);
     setIsReviewMode(false);
     setCurrentReviewIndex(0);
@@ -110,7 +147,6 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
       building: false,
     });
     setNotice(null);
-    setIsAnalyzing(false);
   };
 
   const handleClose = () => {
@@ -118,19 +154,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     onClose();
   };
 
-  const validateFile = (file: File) => {
-    if (!ALLOWED_FILE_TYPES.has(file.type)) {
-      return 'PDF, JPG, PNG 형식만 업로드할 수 있습니다.';
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      return '파일 크기는 10MB 이하만 업로드할 수 있습니다.';
-    }
-
-    return null;
-  };
-
-  const handleFileSelect = (file: File, type: 'registry' | 'building') => {
+  const handleFileSelect = (file: File, type: InsuranceDocumentType) => {
     const validationMessage = validateFile(file);
 
     if (validationMessage) {
@@ -151,7 +175,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     setBuildingFile(file);
   };
 
-  const loadIssuedFile = async (fileUrl: string, type: 'registry' | 'building') => {
+  const loadIssuedFile = async (fileUrl: string, type: InsuranceDocumentType) => {
     const response = await fetch(fileUrl);
 
     if (!response.ok) {
@@ -166,27 +190,33 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     handleFileSelect(file, type);
   };
 
-  const handleIssueFile = async (type: 'registry' | 'building') => {
+  const handleIssueFile = async (type: InsuranceDocumentType) => {
     if (!env.devNestId) {
       setNotice({
         kind: 'error',
-        message: '개발용 nestId가 설정되지 않아 백엔드 발급 테스트를 실행할 수 없습니다.',
+        message: 'VITE_DEV_NEST_ID가 설정되지 않아 dev 문서 발급 보조 기능을 사용할 수 없습니다.',
       });
       return;
     }
 
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+
     setIsIssuing((prev) => ({ ...prev, [type]: true }));
+    setIssuanceStatus((prev) => ({ ...prev, [type]: undefined }));
     setNotice({
       kind: 'info',
-      message:
-        type === 'registry'
-          ? '등기부등본 발급 요청을 접수했고 상태를 확인하는 중입니다.'
-          : '건축물대장 발급 요청을 접수했고 상태를 확인하는 중입니다.',
+      message: `${DOCUMENT_LABELS[type]} 발급을 요청했습니다. 이 기능은 dev 테스트용 보조 흐름이며, 성공하면 현재 업로드 슬롯에 파일을 채웁니다.`,
     });
 
     try {
       const documentType = DOCUMENT_ISSUANCE_TYPE[type];
       const request = await analysisAPI.requestIssuance(env.devNestId, documentType);
+
+      if (issuanceRunRef.current !== runId) {
+        return;
+      }
+
       setIssuanceStatus((prev) => ({
         ...prev,
         [type]: {
@@ -198,6 +228,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
       }));
 
       const status = await pollIssuanceUntilSettled(env.devNestId, documentType, request.task_id, {
+        shouldContinue: () => issuanceRunRef.current === runId,
         onStatus: (nextStatus) => {
           setIssuanceStatus((prev) => ({
             ...prev,
@@ -206,10 +237,14 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
         },
       });
 
+      if (issuanceRunRef.current !== runId) {
+        return;
+      }
+
       if (!status) {
         setNotice({
           kind: 'error',
-          message: '백엔드 발급 상태 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.',
+          message: `${DOCUMENT_LABELS[type]} 발급 상태를 끝까지 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.`,
         });
         return;
       }
@@ -218,8 +253,8 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
         setNotice({
           kind: 'error',
           message: status.error_code
-            ? `문서 발급에 실패했습니다. 오류 코드: ${status.error_code}`
-            : '문서 발급에 실패했습니다.',
+            ? `${DOCUMENT_LABELS[type]} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
+            : `${DOCUMENT_LABELS[type]} 발급에 실패했습니다.`,
         });
         return;
       }
@@ -227,27 +262,43 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
       await loadIssuedFile(status.file_url, type);
       setNotice({
         kind: 'success',
-        message:
-          type === 'registry'
-            ? '등기부등본 발급 파일을 불러왔습니다. 기존 보험 점검 흐름에 바로 사용할 수 있습니다.'
-            : '건축물대장 발급 파일을 불러왔습니다. 기존 보험 점검 흐름에 바로 사용할 수 있습니다.',
+        message: `${DOCUMENT_LABELS[type]} 발급 파일을 현재 업로드 슬롯에 채웠습니다. 이제 아래의 레거시 보증보험 점검을 이어서 실행할 수 있습니다.`,
       });
     } catch (error) {
       console.error('Issued document load failed:', error);
       setNotice({
         kind: 'error',
-        message: '백엔드 발급 파일을 불러오는 중 오류가 발생했습니다.',
+        message: `${DOCUMENT_LABELS[type]} 발급 파일을 불러오는 중 오류가 발생했습니다.`,
       });
     } finally {
-      setIsIssuing((prev) => ({ ...prev, [type]: false }));
+      if (issuanceRunRef.current === runId) {
+        setIsIssuing((prev) => ({ ...prev, [type]: false }));
+      }
     }
   };
 
   const handleAnalyze = async () => {
-    if (!deposit || !registryFile || !buildingFile) {
+    if (!deposit.trim()) {
       setNotice({
         kind: 'error',
-        message: '보증금과 등기부등본, 건축물대장을 모두 입력해 주세요.',
+        message: '보증금을 입력해 주세요.',
+      });
+      return;
+    }
+
+    if (!registryFile || !buildingFile) {
+      setNotice({
+        kind: 'error',
+        message: '등기부등본과 건축물대장을 모두 준비해 주세요.',
+      });
+      return;
+    }
+
+    const depositNumber = Number(deposit);
+    if (!Number.isFinite(depositNumber) || depositNumber <= 0) {
+      setNotice({
+        kind: 'error',
+        message: '보증금은 0보다 큰 숫자로 입력해 주세요.',
       });
       return;
     }
@@ -256,16 +307,12 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     setNotice(null);
 
     try {
-      const response = await checklistAPI.checkInsurance(
-        registryFile,
-        buildingFile,
-        Number(deposit),
-      );
+      const response = await checklistAPI.checkInsurance(registryFile, buildingFile, depositNumber);
 
       if (!response.success || !response.results) {
         setNotice({
           kind: 'error',
-          message: response.message || '보증보험 가능 여부를 확인하지 못했습니다.',
+          message: response.message || '레거시 보증보험 점검 응답을 불러오지 못했습니다.',
         });
         return;
       }
@@ -278,21 +325,21 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
         setCurrentReviewIndex(0);
         setReviewAnswers(new Map());
         setNotice({
-          kind: 'success',
-          message: '추가 확인이 필요한 항목이 있습니다. 질문에 답변해 주세요.',
+          kind: 'info',
+          message: '추가 확인이 필요한 항목이 있습니다. 질문에 답한 뒤 전체 결과를 계속 확인해 주세요.',
         });
         return;
       }
 
       setNotice({
         kind: 'success',
-        message: '보증보험 검토 결과를 불러왔습니다.',
+        message: '레거시 보증보험 점검 결과를 불러왔습니다.',
       });
     } catch (error) {
       console.error('Insurance check failed:', error);
       setNotice({
         kind: 'error',
-        message: '보증보험 검토 중 오류가 발생했습니다.',
+        message: '보증보험 점검 중 오류가 발생했습니다.',
       });
     } finally {
       setIsAnalyzing(false);
@@ -300,9 +347,12 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
   };
 
   const handleAnswerQuestion = (answer: boolean) => {
-    const currentItem = reviewItems[currentReviewIndex];
+    if (!currentReviewItem) {
+      return;
+    }
+
     const nextAnswers = new Map(reviewAnswers);
-    nextAnswers.set(currentItem.id, answer);
+    nextAnswers.set(currentReviewItem.id, answer);
     setReviewAnswers(nextAnswers);
 
     if (currentReviewIndex < reviewItems.length - 1) {
@@ -313,7 +363,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     setIsReviewMode(false);
     setNotice({
       kind: 'success',
-      message: '추가 확인 답변을 반영했습니다.',
+      message: '추가 확인 응답을 저장했습니다. 아래에서 결과 요약을 확인해 주세요.',
     });
   };
 
@@ -324,7 +374,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
   };
 
   const handleNextQuestion = () => {
-    if (currentReviewIndex < reviewItems.length - 1) {
+    if (currentReviewItem && currentReviewIndex < reviewItems.length - 1 && reviewAnswers.has(currentReviewItem.id)) {
       setCurrentReviewIndex((prev) => prev + 1);
     }
   };
@@ -376,6 +426,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
         backgroundColor: file ? COLORS.bgSub : '#FAFAFA',
         marginBottom: '12px',
         transition: 'all 0.2s',
+        display: 'block',
       }}
     >
       <input
@@ -390,6 +441,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
           event.target.value = '';
         }}
       />
+
       {file ? (
         <div
           style={{
@@ -413,16 +465,566 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     </label>
   );
 
-  const hasFail = failItems.length > 0;
+  const renderLegacyFlowCard = () => (
+    <div
+      style={{
+        backgroundColor: COLORS.bgSub,
+        borderRadius: '10px',
+        padding: '16px',
+        marginBottom: '20px',
+        border: `1px solid ${COLORS.border}`,
+      }}
+    >
+      <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+        <AlertTriangle size={18} color="#C27B2C" style={{ flexShrink: 0, marginTop: '2px' }} />
+        <div>
+          <h4
+            style={{
+              fontSize: '15px',
+              fontWeight: '700',
+              color: COLORS.textMain,
+              margin: '0 0 8px',
+            }}
+          >
+            현재 연결 상태
+          </h4>
+          <p
+            style={{
+              fontSize: '13px',
+              lineHeight: '1.6',
+              color: COLORS.textSub,
+              margin: 0,
+            }}
+          >
+            이 보증보험 점검은 아직 레거시 checklist 경로를 사용합니다. 새 백엔드의 보험/계약 분석 API와는
+            연결되지 않았으므로, 결과는 현재 레거시 응답 기준으로 확인해 주세요.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderIssuanceHelperCard = () => (
+    <div
+      style={{
+        backgroundColor: COLORS.bgSub,
+        borderRadius: '10px',
+        padding: '16px',
+        marginBottom: '20px',
+        border: `1px solid ${COLORS.border}`,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: '16px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <h4
+            style={{
+              fontSize: '15px',
+              fontWeight: '700',
+              color: COLORS.textMain,
+              margin: '0 0 8px',
+            }}
+          >
+            dev 문서 발급 보조
+          </h4>
+          <p
+            style={{
+              fontSize: '13px',
+              lineHeight: '1.6',
+              color: COLORS.textSub,
+              margin: 0,
+            }}
+          >
+            {env.devNestId
+              ? '등기부등본과 건축물대장을 백엔드 발급 API로 가져와 업로드 슬롯에 채우는 테스트용 보조 기능입니다. 보증보험 점검 자체는 여전히 아래의 레거시 흐름을 사용합니다.'
+              : 'VITE_DEV_NEST_ID가 설정되지 않아 dev 문서 발급 보조 기능은 비활성화되어 있습니다.'}
+          </p>
+
+          {issuanceStatus.registry || issuanceStatus.building ? (
+            <div
+              style={{
+                marginTop: '12px',
+                fontSize: '12px',
+                lineHeight: '1.6',
+                color: COLORS.textSub,
+              }}
+            >
+              {issuanceStatus.registry ? (
+                <div>
+                  등기부등본 상태: {getStatusLabel(issuanceStatus.registry.status)} / task_id:{' '}
+                  {issuanceStatus.registry.task_id}
+                </div>
+              ) : null}
+              {issuanceStatus.building ? (
+                <div>
+                  건축물대장 상태: {getStatusLabel(issuanceStatus.building.status)} / task_id:{' '}
+                  {issuanceStatus.building.task_id}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            onClick={() => handleIssueFile('registry')}
+            disabled={!env.devNestId || isIssuing.registry}
+            style={{
+              padding: '12px 14px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: !env.devNestId || isIssuing.registry ? '#CCCCCC' : COLORS.primary,
+              color: '#FFFFFF',
+              fontSize: '13px',
+              fontWeight: '600',
+              cursor: !env.devNestId || isIssuing.registry ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {isIssuing.registry ? '등기부등본 발급 중...' : '등기부등본 발급'}
+          </button>
+          <button
+            onClick={() => handleIssueFile('building')}
+            disabled={!env.devNestId || isIssuing.building}
+            style={{
+              padding: '12px 14px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: !env.devNestId || isIssuing.building ? '#CCCCCC' : COLORS.primary,
+              color: '#FFFFFF',
+              fontSize: '13px',
+              fontWeight: '600',
+              cursor: !env.devNestId || isIssuing.building ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {isIssuing.building ? '건축물대장 발급 중...' : '건축물대장 발급'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderReviewStep = () => {
+    if (!currentReviewItem) {
+      return null;
+    }
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '10px',
+            backgroundColor: COLORS.bgSub,
+            padding: '14px',
+            borderRadius: '8px',
+          }}
+        >
+          <Shield size={20} color={COLORS.primary} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <p style={{ fontSize: '13px', color: COLORS.textMain, margin: 0, lineHeight: '1.6' }}>
+            아래 질문은 레거시 점검 응답에서 추가 확인이 필요하다고 표시한 항목입니다. 답변을 저장한 뒤 전체 결과
+            요약을 확인할 수 있습니다.
+          </p>
+        </div>
+
+        <div
+          style={{
+            textAlign: 'center',
+            fontSize: '16px',
+            fontWeight: '700',
+            color: COLORS.primary,
+            backgroundColor: COLORS.bgSub,
+            padding: '12px',
+            borderRadius: '999px',
+          }}
+        >
+          {currentReviewIndex + 1} / {reviewItems.length}
+        </div>
+
+        <div
+          style={{
+            padding: '30px 24px',
+            backgroundColor: COLORS.bgCard,
+            borderRadius: '12px',
+            border: `2px solid ${COLORS.border}`,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            position: 'relative',
+            minHeight: '220px',
+          }}
+        >
+          <button
+            onClick={handlePrevQuestion}
+            disabled={currentReviewIndex === 0}
+            style={{
+              position: 'absolute',
+              left: '10px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              backgroundColor: '#FFFFFF',
+              border: `1px solid ${COLORS.border}`,
+              borderRadius: '50%',
+              width: '36px',
+              height: '36px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: currentReviewIndex === 0 ? 'not-allowed' : 'pointer',
+              opacity: currentReviewIndex === 0 ? 0.3 : 1,
+            }}
+          >
+            <ChevronLeft size={20} color={COLORS.textSub} />
+          </button>
+
+          <button
+            onClick={handleNextQuestion}
+            disabled={
+              currentReviewIndex === reviewItems.length - 1 || !reviewAnswers.has(currentReviewItem.id)
+            }
+            style={{
+              position: 'absolute',
+              right: '10px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              backgroundColor: '#FFFFFF',
+              border: `1px solid ${COLORS.border}`,
+              borderRadius: '50%',
+              width: '36px',
+              height: '36px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor:
+                currentReviewIndex === reviewItems.length - 1 || !reviewAnswers.has(currentReviewItem.id)
+                  ? 'not-allowed'
+                  : 'pointer',
+              opacity:
+                currentReviewIndex === reviewItems.length - 1 || !reviewAnswers.has(currentReviewItem.id)
+                  ? 0.3
+                  : 1,
+            }}
+          >
+            <ChevronRight size={20} color={COLORS.textSub} />
+          </button>
+
+          <div style={{ padding: '0 50px' }}>
+            <p
+              style={{
+                fontSize: '16px',
+                fontWeight: '700',
+                color: COLORS.textMain,
+                lineHeight: '1.7',
+                margin: 0,
+                wordBreak: 'keep-all',
+                textAlign: 'center',
+              }}
+            >
+              {currentReviewItem.question}
+            </p>
+
+            {currentReviewItem.reason_why ? (
+              <p
+                style={{
+                  fontSize: '12px',
+                  color: COLORS.textSub,
+                  marginTop: '12px',
+                  textAlign: 'center',
+                  lineHeight: '1.5',
+                }}
+              >
+                {currentReviewItem.reason_why}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <button
+            onClick={() => handleAnswerQuestion(false)}
+            style={{
+              flex: 1,
+              padding: '16px',
+              borderRadius: '8px',
+              border: `1px solid ${COLORS.border}`,
+              backgroundColor: '#FFFFFF',
+              color: COLORS.textSub,
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+            }}
+          >
+            아니오
+          </button>
+          <button
+            onClick={() => handleAnswerQuestion(true)}
+            style={{
+              flex: 1,
+              padding: '16px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: COLORS.primary,
+              color: '#FFFFFF',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+            }}
+          >
+            예
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderResultsStep = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      <div
+        style={{
+          textAlign: 'center',
+          padding: '20px',
+          backgroundColor: hasFail ? '#FFEBEE' : hasReview ? '#FFF3E0' : '#E8F5E9',
+          borderRadius: '12px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+          {hasFail ? (
+            <XCircle size={48} color="#F44336" />
+          ) : hasReview ? (
+            <AlertTriangle size={48} color="#FF9800" />
+          ) : (
+            <CheckCircle size={48} color="#4CAF50" />
+          )}
+        </div>
+
+        <h3
+          style={{
+            fontSize: '20px',
+            fontWeight: '700',
+            margin: '0 0 8px',
+            color: hasFail ? '#D32F2F' : hasReview ? '#E65100' : '#2E7D32',
+          }}
+        >
+          {hasFail ? '주의 필요' : hasReview ? '추가 확인 결과 포함' : '점검 결과 확인'}
+        </h3>
+
+        <p style={{ fontSize: '14px', color: '#666666', margin: 0, lineHeight: '1.6' }}>
+          {hasFail
+            ? '레거시 보증보험 점검에서 즉시 확인이 필요한 항목이 있습니다.'
+            : hasReview
+              ? '추가 질문 응답을 포함한 결과입니다. 새 백엔드 보험 분석 결과와는 별개로 봐 주세요.'
+              : '레거시 보증보험 점검에서 통과 항목 중심 결과를 불러왔습니다.'}
+        </p>
+      </div>
+
+      {failItems.length > 0 ? (
+        <div>
+          <h4
+            style={{
+              fontSize: '16px',
+              fontWeight: '700',
+              color: '#D32F2F',
+              marginBottom: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <XCircle size={18} /> 즉시 확인 필요 ({failItems.length})
+          </h4>
+
+          {failItems.map((item) => (
+            <div
+              key={item.id}
+              style={{
+                padding: '16px',
+                border: '1px solid #FFCDD2',
+                borderRadius: '8px',
+                marginBottom: '12px',
+                backgroundColor: '#FFEBEE',
+              }}
+            >
+              <p
+                style={{
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#2C2C2C',
+                  marginBottom: '8px',
+                  lineHeight: '1.5',
+                }}
+              >
+                {item.question}
+              </p>
+              <div
+                style={{
+                  fontSize: '13px',
+                  color: '#D32F2F',
+                  backgroundColor: 'rgba(255,255,255,0.6)',
+                  padding: '10px',
+                  borderRadius: '6px',
+                  lineHeight: '1.5',
+                }}
+              >
+                {item.reason_why}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {reviewItems.length > 0 && reviewAnswers.size > 0 ? (
+        <div>
+          <h4
+            style={{
+              fontSize: '16px',
+              fontWeight: '700',
+              color: '#F57C00',
+              marginBottom: '12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}
+          >
+            <AlertTriangle size={18} /> 추가 확인 응답 ({reviewItems.length})
+          </h4>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {reviewItems.map((item) => {
+              const answer = reviewAnswers.get(item.id);
+              const answeredYes = answer === true;
+
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    padding: '16px',
+                    border: `1px solid ${answeredYes ? '#C8E6C9' : '#FFE0B2'}`,
+                    borderRadius: '8px',
+                    backgroundColor: answeredYes ? '#F1F8E9' : '#FFF8E1',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                  }}
+                >
+                  {answeredYes ? (
+                    <CheckCircle size={20} color="#4CAF50" style={{ flexShrink: 0 }} />
+                  ) : (
+                    <AlertTriangle size={20} color="#F57C00" style={{ flexShrink: 0 }} />
+                  )}
+
+                  <div style={{ flex: 1 }}>
+                    <p
+                      style={{
+                        fontSize: '14px',
+                        color: '#2C2C2C',
+                        margin: 0,
+                        lineHeight: '1.5',
+                        fontWeight: '500',
+                      }}
+                    >
+                      {item.question}
+                    </p>
+                    <p
+                      style={{
+                        fontSize: '12px',
+                        color: answeredYes ? '#558B2F' : '#E65100',
+                        margin: '4px 0 0',
+                        fontWeight: '600',
+                      }}
+                    >
+                      답변: {answeredYes ? '예' : '아니오'}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {passItems.length > 0 ? (
+        <div>
+          <button
+            onClick={() => setShowPassItems((prev) => !prev)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '14px',
+              fontWeight: '600',
+              color: COLORS.riskLow,
+              backgroundColor: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {showPassItems ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            통과 항목 보기 ({passItems.length})
+          </button>
+
+          {showPassItems ? (
+            <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {passItems.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    padding: '12px 16px',
+                    backgroundColor: '#F1F8E9',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <CheckCircle size={16} color={COLORS.riskLow} style={{ flexShrink: 0 }} />
+                  <p style={{ fontSize: '13px', color: '#558B2F', margin: 0, lineHeight: '1.4' }}>
+                    {item.question}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <button
+        onClick={resetState}
+        style={{
+          width: '100%',
+          padding: '14px',
+          borderRadius: '8px',
+          border: `1px solid ${COLORS.border}`,
+          backgroundColor: '#FFFFFF',
+          color: COLORS.textSub,
+          fontSize: '15px',
+          fontWeight: '600',
+          cursor: 'pointer',
+        }}
+      >
+        다시 점검하기
+      </button>
+    </div>
+  );
 
   return (
     <div
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        inset: 0,
         backgroundColor: 'rgba(0,0,0,0.5)',
         zIndex: 1000,
         display: 'flex',
@@ -434,7 +1036,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     >
       <div
         style={{
-          backgroundColor: 'white',
+          backgroundColor: '#FFFFFF',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '600px',
@@ -458,10 +1060,21 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <Shield size={24} color={COLORS.primary} />
             <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0, color: COLORS.textMain }}>
-              보증보험 가능 여부 검토
+              보증보험 점검
             </h2>
           </div>
-          <button onClick={handleClose} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+
+          <button
+            onClick={handleClose}
+            style={{
+              backgroundColor: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <X size={24} color={COLORS.textSub} />
           </button>
         </div>
@@ -483,6 +1096,7 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                 >
                   보증금 (만원)
                 </label>
+
                 <input
                   type="number"
                   value={deposit}
@@ -498,12 +1112,6 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                     color: COLORS.textMain,
                     boxSizing: 'border-box',
                   }}
-                  onFocus={(event) => {
-                    event.target.style.borderColor = COLORS.primary;
-                  }}
-                  onBlur={(event) => {
-                    event.target.style.borderColor = COLORS.border;
-                  }}
                 />
               </div>
 
@@ -517,8 +1125,9 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                     color: COLORS.textMain,
                   }}
                 >
-                  검토할 서류 업로드
+                  점검에 사용할 문서
                 </label>
+
                 <FileUploadBox
                   title="등기부등본"
                   file={registryFile}
@@ -531,108 +1140,8 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                 />
               </div>
 
-              <div
-                style={{
-                  backgroundColor: COLORS.bgSub,
-                  borderRadius: '10px',
-                  padding: '16px',
-                  marginBottom: '24px',
-                  border: `1px solid ${COLORS.border}`,
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: '16px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: '220px' }}>
-                    <h4
-                      style={{
-                        fontSize: '15px',
-                        fontWeight: '700',
-                        color: COLORS.textMain,
-                        margin: '0 0 8px',
-                      }}
-                    >
-                      백엔드 문서 발급으로 채우기
-                    </h4>
-                    <p
-                      style={{
-                        fontSize: '13px',
-                        lineHeight: '1.6',
-                        color: COLORS.textSub,
-                        margin: 0,
-                      }}
-                    >
-                      {env.devNestId
-                        ? 'dev용 nestId가 설정되어 있으면 새 백엔드 발급 API로 등기부등본/건축물대장을 받아 현재 보험 점검 흐름에 바로 넣을 수 있습니다.'
-                        : 'VITE_DEV_NEST_ID가 설정되지 않아 새 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
-                    </p>
-                    {(issuanceStatus.registry || issuanceStatus.building) ? (
-                      <div
-                        style={{
-                          marginTop: '12px',
-                          fontSize: '12px',
-                          lineHeight: '1.6',
-                          color: COLORS.textSub,
-                        }}
-                      >
-                        {issuanceStatus.registry ? (
-                          <div>등기부등본 상태: {issuanceStatus.registry.status}</div>
-                        ) : null}
-                        {issuanceStatus.building ? (
-                          <div>건축물대장 상태: {issuanceStatus.building.status}</div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <button
-                      onClick={() => handleIssueFile('registry')}
-                      disabled={!env.devNestId || isIssuing.registry}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: !env.devNestId || isIssuing.registry ? '#CCCCCC' : COLORS.primary,
-                        color: '#FFFFFF',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: !env.devNestId || isIssuing.registry ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      {isIssuing.registry ? '등기부등본 발급 중...' : '등기부등본 발급'}
-                    </button>
-                    <button
-                      onClick={() => handleIssueFile('building')}
-                      disabled={!env.devNestId || isIssuing.building}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: !env.devNestId || isIssuing.building ? '#CCCCCC' : COLORS.primary,
-                        color: '#FFFFFF',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor: !env.devNestId || isIssuing.building ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      {isIssuing.building ? '건축물대장 발급 중...' : '건축물대장 발급'}
-                    </button>
-                  </div>
-                </div>
-              </div>
+              {renderLegacyFlowCard()}
+              {renderIssuanceHelperCard()}
 
               <div
                 style={{
@@ -645,8 +1154,8 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                 }}
               >
                 <AlertTriangle size={18} color="#F57C00" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <p style={{ fontSize: '12px', color: '#E65100', margin: 0, lineHeight: '1.5' }}>
-                  현재는 레거시 검토 흐름을 사용하고 있어, 결과 일부가 추가 질문 형태로 표시될 수 있습니다.
+                <p style={{ fontSize: '12px', color: '#E65100', margin: 0, lineHeight: '1.6' }}>
+                  결과 화면의 통과, 실패, 추가 확인은 현재 레거시 checklist 응답을 그대로 정리해서 보여주는 값입니다.
                 </p>
               </div>
 
@@ -658,421 +1167,20 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                   padding: '16px',
                   borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: isAnalyzing ? '#E0E0E0' : COLORS.primary,
-                  color: 'white',
+                  backgroundColor: isAnalyzing ? '#D8D8D8' : COLORS.primary,
+                  color: '#FFFFFF',
                   fontSize: '16px',
                   fontWeight: '600',
                   cursor: isAnalyzing ? 'not-allowed' : 'pointer',
-                  transition: 'background-color 0.2s',
-                }}
-                onMouseEnter={(event) => {
-                  if (!isAnalyzing) {
-                    event.currentTarget.style.backgroundColor = COLORS.primaryDark;
-                  }
-                }}
-                onMouseLeave={(event) => {
-                  if (!isAnalyzing) {
-                    event.currentTarget.style.backgroundColor = COLORS.primary;
-                  }
                 }}
               >
-                {isAnalyzing ? '검토 중...' : '보증보험 검토 시작'}
+                {isAnalyzing ? '레거시 보증보험 점검 실행 중...' : '레거시 보증보험 점검 실행'}
               </button>
             </>
           ) : isReviewMode ? (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px',
-                  backgroundColor: COLORS.bgSub,
-                  padding: '14px',
-                  borderRadius: '8px',
-                  marginBottom: '24px',
-                }}
-              >
-                <Shield size={20} color={COLORS.primary} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <p style={{ fontSize: '13px', color: COLORS.textMain, margin: 0, lineHeight: '1.5' }}>
-                  자동 판별이 어려운 항목입니다. 실제 서류 내용을 확인한 뒤 답변해 주세요.
-                </p>
-              </div>
-
-              <div
-                style={{
-                  textAlign: 'center',
-                  fontSize: '18px',
-                  fontWeight: '700',
-                  color: COLORS.primary,
-                  marginBottom: '20px',
-                  backgroundColor: COLORS.bgSub,
-                  padding: '12px',
-                  borderRadius: '50px',
-                }}
-              >
-                {currentReviewIndex + 1}/{reviewItems.length}
-              </div>
-
-              <div
-                style={{
-                  flex: 1,
-                  padding: '30px 24px',
-                  backgroundColor: COLORS.bgCard,
-                  borderRadius: '12px',
-                  border: `2px solid ${COLORS.border}`,
-                  marginBottom: '24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center',
-                  position: 'relative',
-                }}
-              >
-                <button
-                  onClick={handlePrevQuestion}
-                  disabled={currentReviewIndex === 0}
-                  style={{
-                    position: 'absolute',
-                    left: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'white',
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: '50%',
-                    width: '36px',
-                    height: '36px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: currentReviewIndex === 0 ? 'not-allowed' : 'pointer',
-                    opacity: currentReviewIndex === 0 ? 0.3 : 1,
-                  }}
-                >
-                  <ChevronLeft size={20} color={COLORS.textSub} />
-                </button>
-
-                <button
-                  onClick={handleNextQuestion}
-                  disabled={
-                    currentReviewIndex === reviewItems.length - 1 ||
-                    !reviewAnswers.has(reviewItems[currentReviewIndex].id)
-                  }
-                  style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'white',
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: '50%',
-                    width: '36px',
-                    height: '36px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor:
-                      currentReviewIndex === reviewItems.length - 1 ||
-                      !reviewAnswers.has(reviewItems[currentReviewIndex].id)
-                        ? 'not-allowed'
-                        : 'pointer',
-                    opacity:
-                      currentReviewIndex === reviewItems.length - 1 ||
-                      !reviewAnswers.has(reviewItems[currentReviewIndex].id)
-                        ? 0.3
-                        : 1,
-                  }}
-                >
-                  <ChevronRight size={20} color={COLORS.textSub} />
-                </button>
-
-                <div style={{ padding: '0 50px' }}>
-                  <p
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: '700',
-                      color: COLORS.textMain,
-                      lineHeight: '1.6',
-                      margin: 0,
-                      wordBreak: 'keep-all',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {reviewItems[currentReviewIndex].question}
-                  </p>
-                  {reviewItems[currentReviewIndex].reason_why ? (
-                    <p
-                      style={{
-                        fontSize: '12px',
-                        color: COLORS.textSub,
-                        marginTop: '12px',
-                        textAlign: 'center',
-                        lineHeight: '1.4',
-                      }}
-                    >
-                      {reviewItems[currentReviewIndex].reason_why}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <button
-                  onClick={() => handleAnswerQuestion(false)}
-                  style={{
-                    flex: 1,
-                    padding: '16px',
-                    borderRadius: '8px',
-                    border: `1px solid ${COLORS.border}`,
-                    backgroundColor: 'white',
-                    color: COLORS.textSub,
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  아니오
-                </button>
-                <button
-                  onClick={() => handleAnswerQuestion(true)}
-                  style={{
-                    flex: 1,
-                    padding: '16px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: COLORS.primary,
-                    color: 'white',
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  예
-                </button>
-              </div>
-            </div>
+            renderReviewStep()
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '20px',
-                  backgroundColor: hasFail ? '#FFEBEE' : reviewItems.length > 0 ? '#FFF3E0' : '#E8F5E9',
-                  borderRadius: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
-                  {hasFail ? (
-                    <XCircle size={48} color="#F44336" />
-                  ) : reviewItems.length > 0 ? (
-                    <AlertTriangle size={48} color="#FF9800" />
-                  ) : (
-                    <CheckCircle size={48} color="#4CAF50" />
-                  )}
-                </div>
-                <h3
-                  style={{
-                    fontSize: '20px',
-                    fontWeight: '700',
-                    margin: '0 0 8px 0',
-                    color: hasFail ? '#D32F2F' : reviewItems.length > 0 ? '#E65100' : '#2E7D32',
-                  }}
-                >
-                  {hasFail ? '검토 필요' : reviewItems.length > 0 ? '추가 확인 필요' : '검토 완료'}
-                </h3>
-                <p style={{ fontSize: '14px', color: '#666', margin: 0 }}>
-                  {hasFail
-                    ? '보증보험 가입 전에 위험 요인을 먼저 확인해 주세요.'
-                    : reviewItems.length > 0
-                      ? '추가 확인 답변을 바탕으로 결과를 다시 살펴보세요.'
-                      : '현재 기준으로는 큰 문제 없이 검토되었습니다.'}
-                </p>
-              </div>
-
-              {failItems.length > 0 ? (
-                <div>
-                  <h4
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: '700',
-                      color: '#D32F2F',
-                      marginBottom: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <XCircle size={18} /> 실패 항목 ({failItems.length})
-                  </h4>
-                  {failItems.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        padding: '16px',
-                        border: '1px solid #FFCDD2',
-                        borderRadius: '8px',
-                        marginBottom: '12px',
-                        backgroundColor: '#FFEBEE',
-                      }}
-                    >
-                      <p
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          color: '#2C2C2C',
-                          marginBottom: '8px',
-                          lineHeight: '1.5',
-                        }}
-                      >
-                        {item.question}
-                      </p>
-                      <div
-                        style={{
-                          fontSize: '13px',
-                          color: '#D32F2F',
-                          backgroundColor: 'rgba(255,255,255,0.6)',
-                          padding: '10px',
-                          borderRadius: '6px',
-                          lineHeight: '1.5',
-                        }}
-                      >
-                        {item.reason_why}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {reviewItems.length > 0 && reviewAnswers.size > 0 ? (
-                <div>
-                  <h4
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: '700',
-                      color: '#F57C00',
-                      marginBottom: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <AlertTriangle size={18} /> 추가 확인 항목 ({reviewItems.length})
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {reviewItems.map((item) => {
-                      const answer = reviewAnswers.get(item.id);
-                      return (
-                        <div
-                          key={item.id}
-                          style={{
-                            padding: '16px',
-                            border: `1px solid ${answer ? '#C8E6C9' : '#FFCDD2'}`,
-                            borderRadius: '8px',
-                            backgroundColor: answer ? '#F1F8E9' : '#FFEBEE',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '12px',
-                          }}
-                        >
-                          {answer ? (
-                            <CheckCircle size={20} color="#4CAF50" style={{ flexShrink: 0 }} />
-                          ) : (
-                            <XCircle size={20} color="#F44336" style={{ flexShrink: 0 }} />
-                          )}
-                          <div style={{ flex: 1 }}>
-                            <p
-                              style={{
-                                fontSize: '14px',
-                                color: '#2C2C2C',
-                                margin: 0,
-                                lineHeight: '1.5',
-                                fontWeight: '500',
-                              }}
-                            >
-                              {item.question}
-                            </p>
-                            <p
-                              style={{
-                                fontSize: '12px',
-                                color: answer ? '#558B2F' : '#D32F2F',
-                                margin: '4px 0 0 0',
-                                fontWeight: '600',
-                              }}
-                            >
-                              답변: {answer ? '예' : '아니오'}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              {passItems.length > 0 ? (
-                <div>
-                  <button
-                    onClick={() => setShowPassItems((prev) => !prev)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: COLORS.riskLow,
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
-                  >
-                    {showPassItems ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    통과 항목 보기 ({passItems.length})
-                  </button>
-
-                  {showPassItems ? (
-                    <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {passItems.map((item) => (
-                        <div
-                          key={item.id}
-                          style={{
-                            padding: '12px 16px',
-                            backgroundColor: '#F1F8E9',
-                            borderRadius: '8px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                          }}
-                        >
-                          <CheckCircle size={16} color={COLORS.riskLow} style={{ flexShrink: 0 }} />
-                          <p style={{ fontSize: '13px', color: '#558B2F', margin: 0, lineHeight: '1.4' }}>
-                            {item.question}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <button
-                onClick={resetState}
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`,
-                  backgroundColor: 'white',
-                  color: COLORS.textSub,
-                  fontSize: '15px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  marginTop: '12px',
-                }}
-              >
-                다시 검토하기
-              </button>
-            </div>
+            renderResultsStep()
           )}
         </div>
       </div>
