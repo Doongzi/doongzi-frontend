@@ -1,24 +1,49 @@
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Mail, Lock } from 'lucide-react';
 import { authAPI, createAuthSession } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 
+type RedirectTarget = {
+  pathname?: string;
+  search?: string;
+  hash?: string;
+};
+
+type LoginPageLocationState = {
+  from?: RedirectTarget;
+};
+
+const buildRedirectTarget = (
+  redirectState: LoginPageLocationState | null,
+  fallbackUrl?: string,
+) => {
+  const from = redirectState?.from;
+
+  if (from?.pathname) {
+    return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`;
+  }
+
+  return fallbackUrl || routes.home;
+};
+
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoggedIn, login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const redirectState = location.state as LoginPageLocationState | null;
 
   useEffect(() => {
     if (isLoggedIn) {
-      navigate(routes.home, { replace: true });
+      navigate(buildRedirectTarget(redirectState), { replace: true });
     }
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, navigate, redirectState]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +57,7 @@ export default function LoginPage() {
       });
 
       login(createAuthSession(loginData));
-      navigate(loginData.redirect_url || routes.home, { replace: true });
+      navigate(buildRedirectTarget(redirectState, loginData.redirect_url), { replace: true });
     } catch (error) {
       if (isAxiosError(error)) {
         const message =

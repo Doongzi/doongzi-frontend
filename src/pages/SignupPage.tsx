@@ -281,7 +281,13 @@ export default function SignupPage() {
         birth,
       });
 
-      navigate(signupData.url || routes.profileNestNew, { replace: true });
+      navigate(signupData.url || routes.profileNestNew, {
+        replace: true,
+        state: {
+          fromSignup: true,
+          signupEmail: email.trim(),
+        },
+      });
     } catch (error) {
       setErrorMessage(getErrorMessage(error, '회원가입에 실패했습니다.'));
     } finally {
