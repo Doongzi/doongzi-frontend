@@ -14,7 +14,7 @@ import {
   postLegacyScanMultipart,
 } from './legacy';
 
-type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
+export type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
 
 type LegacyRiskResponse = RiskCheckResponse & {
   result: RiskCheckResponse['result'] & {
@@ -58,13 +58,13 @@ const normalizeInsuranceResponse = (payload: unknown): InsuranceCheckResponse =>
   if (isInsuranceItemArray(payload)) {
     return {
       success: true,
-      message: '분석이 완료되었습니다.',
+      message: '보증보험 점검 결과를 불러왔습니다.',
       results: payload,
     };
   }
 
   if (!isRecord(payload)) {
-    return createInsuranceFailureResponse('보증보험 가입 가능 여부 확인에 실패했습니다.');
+    return createInsuranceFailureResponse('보증보험 가능 여부를 확인하지 못했습니다.');
   }
 
   const results = isInsuranceItemArray(payload.results)
@@ -79,8 +79,8 @@ const normalizeInsuranceResponse = (payload: unknown): InsuranceCheckResponse =>
       typeof payload.message === 'string' && payload.message.trim()
         ? payload.message
         : results
-          ? '분석이 완료되었습니다.'
-          : '보증보험 가입 가능 여부 확인에 실패했습니다.',
+          ? '보증보험 점검 결과를 불러왔습니다.'
+          : '보증보험 가능 여부를 확인하지 못했습니다.',
     results,
     details: typeof payload.details === 'string' ? payload.details : undefined,
   };
@@ -142,12 +142,12 @@ export const checklistAPI = {
       const response = await postLegacyScanMultipart(formData);
 
       return normalizeLegacyScanResponse(response, {
-        fallbackMessage: '문서 분석이 완료되었습니다.',
-        fallbackSummary: '문서 분석 결과를 확인해주세요.',
+        fallbackMessage: `${docType} 분석 응답을 불러왔습니다.`,
+        fallbackSummary: '현재는 레거시 분석 경로를 통해 요약 결과만 확인할 수 있습니다.',
       });
     } catch (error) {
       console.error('Failed to analyze legacy document:', error);
-      return createLegacyFailureScanResponse('문서 정밀 분석 서버와 연결할 수 없습니다.');
+      return createLegacyFailureScanResponse(`${docType} 분석 서비스와 연결할 수 없습니다.`);
     }
   },
 
@@ -189,13 +189,13 @@ export const checklistAPI = {
 
       return {
         success: response?.success ?? false,
-        message: response?.message || '이메일 전송에 실패했습니다.',
+        message: response?.message || '체크리스트 메일 전송에 실패했습니다.',
       };
     } catch (error) {
       console.error('Failed to send legacy checklist email:', error);
       return {
         success: false,
-        message: '이메일 전송에 실패했습니다.',
+        message: '체크리스트 메일 전송에 실패했습니다.',
       };
     }
   },
@@ -216,7 +216,7 @@ export const checklistAPI = {
       return normalizeInsuranceResponse(response);
     } catch (error) {
       console.error('Failed to check legacy insurance flow:', error);
-      return createInsuranceFailureResponse('보증보험 가입 가능 여부 확인 중 오류가 발생했습니다.');
+      return createInsuranceFailureResponse('보증보험 점검 중 오류가 발생했습니다.');
     }
   },
 
@@ -261,7 +261,7 @@ export const checklistAPI = {
       console.error('Failed to export legacy analysis PDF:', error);
       return {
         success: false,
-        message: '문서 분석 결과 PDF 생성에 실패했습니다.',
+        message: '문서 분석 결과 PDF 저장 링크를 준비하지 못했습니다.',
       };
     }
   },
@@ -290,7 +290,7 @@ export const checklistAPI = {
       console.error('Failed to send legacy analysis email:', error);
       return {
         success: false,
-        message: '문서 분석 결과 이메일 전송에 실패했습니다.',
+        message: '문서 분석 결과 메일 발송 요청에 실패했습니다.',
       };
     }
   },

@@ -1,7 +1,7 @@
 import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
-import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
-import { checklistAPI } from '../../api/checklist';
+import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
+import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
 import { env } from '../../config/env';
 import type {
   AnalysisDocumentType,
@@ -9,8 +9,6 @@ import type {
   RiskGrade,
   ScanResponse,
 } from '../../types/analysis';
-
-type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
@@ -32,6 +30,11 @@ const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
   건축물대장: '건축물대장',
 };
 
+const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumentType>> = {
+  등기부등본: 'registry',
+  건축물대장: 'ledger',
+};
+
 const COLORS = {
   bgCard: '#FFFFFF',
   bgSub: '#F9F7F5',
@@ -51,9 +54,52 @@ const COLORS = {
   errorText: '#8C0707',
 } as const;
 
-const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumentType>> = {
-  등기부등본: 'registry',
-  건축물대장: 'ledger',
+const getRiskColor = (grade: RiskGrade) => {
+  switch (grade) {
+    case 'low':
+      return COLORS.riskLow;
+    case 'medium':
+      return COLORS.riskMedium;
+    case 'high':
+      return COLORS.riskHigh;
+  }
+};
+
+const getRiskLabel = (grade: RiskGrade) => {
+  switch (grade) {
+    case 'low':
+      return '낮음';
+    case 'medium':
+      return '주의';
+    case 'high':
+      return '위험';
+  }
+};
+
+const getRiskIcon = (grade: RiskGrade) => {
+  switch (grade) {
+    case 'low':
+      return <Shield size={24} />;
+    case 'medium':
+    case 'high':
+      return <AlertTriangle size={24} />;
+  }
+};
+
+const validateFile = (selectedFile: File) => {
+  if (!ALLOWED_FILE_TYPES.has(selectedFile.type)) {
+    return 'PDF, JPG, PNG 형식만 업로드할 수 있습니다.';
+  }
+
+  if (selectedFile.size > MAX_FILE_SIZE) {
+    return '파일 크기는 10MB 이하여야 합니다.';
+  }
+
+  return null;
+};
+
+const openUrlInNewTab = (url: string) => {
+  window.open(url, '_blank', 'noopener,noreferrer');
 };
 
 export default function DocumentAnalysisModal({
@@ -103,38 +149,6 @@ export default function DocumentAnalysisModal({
     onClose();
   };
 
-  const getRiskColor = (grade: RiskGrade) => {
-    switch (grade) {
-      case 'low':
-        return COLORS.riskLow;
-      case 'medium':
-        return COLORS.riskMedium;
-      case 'high':
-        return COLORS.riskHigh;
-    }
-  };
-
-  const getRiskLabel = (grade: RiskGrade) => {
-    switch (grade) {
-      case 'low':
-        return '낮음';
-      case 'medium':
-        return '주의';
-      case 'high':
-        return '위험';
-    }
-  };
-
-  const getRiskIcon = (grade: RiskGrade) => {
-    switch (grade) {
-      case 'low':
-        return <Shield size={24} />;
-      case 'medium':
-      case 'high':
-        return <AlertTriangle size={24} />;
-    }
-  };
-
   const setPreviewForFile = (selectedFile: File) => {
     if (selectedFile.type.startsWith('image/')) {
       const reader = new FileReader();
@@ -154,28 +168,24 @@ export default function DocumentAnalysisModal({
   };
 
   const handleFileSelect = (selectedFile: File) => {
-    if (!ALLOWED_FILE_TYPES.has(selectedFile.type)) {
-      setNotice({
-        kind: 'error',
-        message: 'PDF, JPG, PNG 형식만 업로드할 수 있습니다.',
-      });
-      return;
-    }
+    const validationMessage = validateFile(selectedFile);
 
-    if (selectedFile.size > MAX_FILE_SIZE) {
+    if (validationMessage) {
       setNotice({
         kind: 'error',
-        message: '파일 크기는 10MB 이하만 업로드할 수 있습니다.',
+        message: validationMessage,
       });
       return;
     }
 
     setFile(selectedFile);
+    setPreviewForFile(selectedFile);
     setAnalysisResult(null);
     setReportHtml(null);
     setFileKey(null);
+    setIssuedDocumentUrl(null);
+    setIssuanceStatus(null);
     setNotice(null);
-    setPreviewForFile(selectedFile);
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -229,7 +239,7 @@ export default function DocumentAnalysisModal({
       if (!result.success) {
         setNotice({
           kind: 'error',
-          message: result.message || '문서 분석에 실패했습니다.',
+          message: result.message || `${title} 분석 요청에 실패했습니다.`,
         });
         return;
       }
@@ -242,12 +252,12 @@ export default function DocumentAnalysisModal({
         setFileKey(result.fileKey);
       }
 
-      if (!result.result) {
-        setNotice({
-          kind: 'success',
-          message: result.message || '문서 분석 결과를 불러왔습니다.',
-        });
-      }
+      setNotice({
+        kind: 'info',
+        message:
+          result.message ||
+          `${title} 레거시 분석 응답을 불러왔습니다. 상세 결과는 현재 연결된 범위 안에서만 표시됩니다.`,
+      });
     } catch (error: any) {
       console.error('Document analysis request failed:', error);
       setNotice({
@@ -255,7 +265,7 @@ export default function DocumentAnalysisModal({
         message:
           error?.code === 'ECONNABORTED'
             ? '분석 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.'
-            : '문서 분석 중 오류가 발생했습니다.',
+            : `${title} 분석 중 오류가 발생했습니다.`,
       });
     } finally {
       setIsAnalyzing(false);
@@ -266,7 +276,7 @@ export default function DocumentAnalysisModal({
     if (!backendIssuanceType || !env.devNestId) {
       setNotice({
         kind: 'error',
-        message: '개발용 nestId가 설정되지 않아 백엔드 발급 테스트를 실행할 수 없습니다.',
+        message: '개발용 nestId가 없어 백엔드 발급 테스트를 실행할 수 없습니다.',
       });
       return;
     }
@@ -278,7 +288,7 @@ export default function DocumentAnalysisModal({
     setIssuanceStatus(null);
     setNotice({
       kind: 'info',
-      message: `${title} 백엔드 발급 요청을 접수했고 상태를 확인하는 중입니다.`,
+      message: `${title} 백엔드 발급 요청을 접수했습니다. 상태를 확인하는 중입니다.`,
     });
 
     try {
@@ -312,7 +322,7 @@ export default function DocumentAnalysisModal({
       if (!status) {
         setNotice({
           kind: 'error',
-          message: '백엔드 발급 상태 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.',
+          message: '백엔드 발급 상태 확인 시간이 초과됐습니다. 잠시 후 다시 시도해 주세요.',
         });
         return;
       }
@@ -321,7 +331,7 @@ export default function DocumentAnalysisModal({
         setIssuedDocumentUrl(status.file_url);
         setNotice({
           kind: 'success',
-          message: `${title} 발급이 완료되었습니다. 아래 버튼에서 파일을 열 수 있습니다.`,
+          message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
         });
         return;
       }
@@ -349,7 +359,7 @@ export default function DocumentAnalysisModal({
     if (!analysisResult) {
       setNotice({
         kind: 'error',
-        message: '분석 결과가 있어야 PDF를 저장할 수 있습니다.',
+        message: '현재 화면에 불러온 분석 결과가 없어 PDF 저장을 진행할 수 없습니다.',
       });
       return;
     }
@@ -361,17 +371,17 @@ export default function DocumentAnalysisModal({
       );
 
       if (result.success && result.downloadUrl) {
-        window.open(result.downloadUrl, '_blank');
+        openUrlInNewTab(result.downloadUrl);
         setNotice({
           kind: 'success',
-          message: 'PDF 저장 링크를 열었습니다.',
+          message: '레거시 PDF 저장 링크를 열었습니다.',
         });
         return;
       }
 
       setNotice({
         kind: 'error',
-        message: result.message || 'PDF 저장에 실패했습니다.',
+        message: result.message || 'PDF 저장 링크를 준비하지 못했습니다.',
       });
     } catch (error) {
       console.error('PDF download failed:', error);
@@ -386,7 +396,7 @@ export default function DocumentAnalysisModal({
     if (!analysisResult) {
       setNotice({
         kind: 'error',
-        message: '분석 결과가 있어야 메일로 보낼 수 있습니다.',
+        message: '현재 화면에 불러온 분석 결과가 없어 메일 발송을 진행할 수 없습니다.',
       });
       return;
     }
@@ -400,7 +410,10 @@ export default function DocumentAnalysisModal({
       setNotice({
         kind: result.success ? 'success' : 'error',
         message:
-          result.message || (result.success ? '메일 발송 요청을 완료했습니다.' : '메일 발송에 실패했습니다.'),
+          result.message ||
+          (result.success
+            ? '레거시 메일 발송 요청을 접수했습니다.'
+            : '메일 발송 요청에 실패했습니다.'),
       });
     } catch (error) {
       console.error('Analysis email request failed:', error);
@@ -493,6 +506,325 @@ export default function DocumentAnalysisModal({
       </div>
     ) : null;
 
+  const renderPreview = () => {
+    if (!previewUrl) {
+      return null;
+    }
+
+    return (
+      <div
+        style={{
+          marginBottom: '20px',
+          padding: '16px',
+          backgroundColor: COLORS.bgSub,
+          borderRadius: '8px',
+        }}
+      >
+        <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
+          업로드 미리보기
+        </h4>
+
+        {previewUrl === 'pdf' ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '16px',
+              backgroundColor: COLORS.bgCard,
+              borderRadius: '8px',
+            }}
+          >
+            <FileText size={40} color={COLORS.riskHigh} />
+            <div>
+              <p style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 4px' }}>
+                {file?.name}
+              </p>
+              <p style={{ fontSize: '12px', color: COLORS.textSub, margin: 0 }}>
+                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <img
+            src={previewUrl}
+            alt={`${title} 미리보기`}
+            style={{
+              width: '100%',
+              maxHeight: '300px',
+              objectFit: 'contain',
+              borderRadius: '8px',
+              backgroundColor: COLORS.bgCard,
+            }}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const renderLegacyStatusBox = () => (
+    <div
+      style={{
+        backgroundColor: COLORS.bgSub,
+        borderRadius: '10px',
+        padding: '14px 16px',
+        marginBottom: '20px',
+        fontSize: '13px',
+        lineHeight: '1.6',
+        color: COLORS.textSub,
+      }}
+    >
+      현재 이 모달의 분석, PDF 저장, 메일 발송은 레거시 checklist 경계를 사용합니다.  
+      새 백엔드의 report/export API가 열리기 전까지는 이 상태를 유지합니다.
+    </div>
+  );
+
+  const renderBackendIssuanceCard = () => {
+    if (!backendIssuanceType) {
+      return null;
+    }
+
+    return (
+      <div
+        style={{
+          backgroundColor: COLORS.bgSub,
+          borderRadius: '10px',
+          padding: '16px',
+          marginBottom: '20px',
+          border: `1px solid ${COLORS.border}`,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: '220px' }}>
+            <h4
+              style={{
+                fontSize: '15px',
+                fontWeight: '700',
+                color: COLORS.textMain,
+                margin: '0 0 8px',
+              }}
+            >
+              백엔드 발급 테스트
+            </h4>
+            <p
+              style={{
+                fontSize: '13px',
+                lineHeight: '1.6',
+                color: COLORS.textSub,
+                margin: 0,
+              }}
+            >
+              {canUseBackendIssuance
+                ? 'dev용 nestId가 있을 때만 새 백엔드 발급 API로 문서 발급과 상태 조회를 테스트할 수 있습니다. 이 경로는 정식 사용자 플로우가 아니라 개발 검증용입니다.'
+                : 'VITE_DEV_NEST_ID가 없어 개발용 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
+            </p>
+            {issuanceStatus ? (
+              <div
+                style={{
+                  marginTop: '12px',
+                  fontSize: '12px',
+                  lineHeight: '1.6',
+                  color: COLORS.textSub,
+                }}
+              >
+                <div>작업 상태: {issuanceStatus.status}</div>
+                <div>task_id: {issuanceStatus.task_id}</div>
+              </div>
+            ) : null}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              gap: '8px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <button
+              onClick={handleRequestIssuance}
+              disabled={!canUseBackendIssuance || isIssuingDocument}
+              style={{
+                padding: '12px 14px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor:
+                  !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : COLORS.primary,
+                color: '#FFFFFF',
+                fontSize: '13px',
+                fontWeight: '600',
+                cursor: !canUseBackendIssuance || isIssuingDocument ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {isIssuingDocument ? '발급 상태 확인 중...' : '백엔드 발급 요청'}
+            </button>
+
+            {issuedDocumentUrl ? (
+              <button
+                onClick={() => openUrlInNewTab(issuedDocumentUrl)}
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '8px',
+                  border: `1px solid ${COLORS.primary}`,
+                  backgroundColor: COLORS.bgCard,
+                  color: COLORS.primary,
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              >
+                발급 문서 열기
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderAnalysisSummary = () => {
+    if (!analysisResult) {
+      return null;
+    }
+
+    return (
+      <div
+        style={{
+          padding: '24px',
+          borderRadius: '12px',
+          backgroundColor: COLORS.bgSub,
+          border: `2px solid ${getRiskColor(analysisResult.analysis.riskGrade)}`,
+          marginBottom: '20px',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            marginBottom: '16px',
+          }}
+        >
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '50%',
+              backgroundColor: getRiskColor(analysisResult.analysis.riskGrade),
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#FFFFFF',
+            }}
+          >
+            {getRiskIcon(analysisResult.analysis.riskGrade)}
+          </div>
+          <div>
+            <h3
+              style={{
+                fontSize: '18px',
+                fontWeight: '700',
+                color: getRiskColor(analysisResult.analysis.riskGrade),
+                margin: '0 0 4px',
+              }}
+            >
+              {getRiskLabel(analysisResult.analysis.riskGrade)}
+            </h3>
+            <p style={{ fontSize: '14px', color: COLORS.textSub, margin: 0 }}>
+              {title} 레거시 분석 결과
+            </p>
+          </div>
+        </div>
+
+        <div
+          style={{
+            padding: '16px',
+            borderRadius: '8px',
+            backgroundColor: COLORS.bgCard,
+            marginBottom: analysisResult.analysis.issues.length > 0 ? '16px' : 0,
+          }}
+        >
+          <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '8px' }}>
+            요약
+          </h4>
+          <p style={{ fontSize: '14px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
+            {analysisResult.analysis.summary}
+          </p>
+        </div>
+
+        {analysisResult.analysis.issues.length > 0 ? (
+          <div>
+            <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
+              확인이 필요한 항목
+            </h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {analysisResult.analysis.issues.map((issue, index) => (
+                <div
+                  key={`${issue.title}-${index}`}
+                  style={{
+                    padding: '12px',
+                    borderRadius: '8px',
+                    backgroundColor: COLORS.bgCard,
+                    borderLeft: `3px solid ${
+                      issue.severity === 'danger' ? COLORS.riskHigh : COLORS.riskMedium
+                    }`,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                    {issue.severity === 'danger' ? (
+                      <AlertTriangle
+                        size={16}
+                        color={COLORS.riskHigh}
+                        style={{ marginTop: '2px', flexShrink: 0 }}
+                      />
+                    ) : (
+                      <CheckCircle
+                        size={16}
+                        color={COLORS.riskMedium}
+                        style={{ marginTop: '2px', flexShrink: 0 }}
+                      />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <p
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          color: COLORS.textMain,
+                          margin: '0 0 4px',
+                        }}
+                      >
+                        {issue.title}
+                      </p>
+                      <p
+                        style={{
+                          fontSize: '12px',
+                          color: COLORS.textSub,
+                          lineHeight: '1.5',
+                          margin: 0,
+                        }}
+                      >
+                        {issue.description}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {renderActionButtons()}
+      </div>
+    );
+  };
+
   return (
     <div
       style={{
@@ -540,7 +872,10 @@ export default function DocumentAnalysisModal({
             </button>
           </div>
 
-          <div style={{ padding: '16px 24px 0', flexShrink: 0 }}>{renderNotice()}</div>
+          <div style={{ padding: '16px 24px 0', flexShrink: 0 }}>
+            {renderNotice()}
+            {renderLegacyStatusBox()}
+          </div>
 
           <div style={{ flex: 1, overflow: 'hidden' }}>
             <iframe
@@ -643,178 +978,14 @@ export default function DocumentAnalysisModal({
                 {file ? file.name : '문서를 드래그하거나 클릭해서 선택해 주세요'}
               </p>
 
-              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0 }}>PDF, JPG, PNG, 최대 10MB</p>
+              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0 }}>
+                PDF, JPG, PNG, 최대 10MB
+              </p>
             </div>
 
-            {previewUrl ? (
-              <div
-                style={{
-                  marginBottom: '20px',
-                  padding: '16px',
-                  backgroundColor: COLORS.bgSub,
-                  borderRadius: '8px',
-                }}
-              >
-                <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
-                  업로드 미리보기
-                </h4>
-
-                {previewUrl === 'pdf' ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '16px',
-                      backgroundColor: COLORS.bgCard,
-                      borderRadius: '8px',
-                    }}
-                  >
-                    <FileText size={40} color={COLORS.riskHigh} />
-                    <div>
-                      <p style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 4px' }}>
-                        {file?.name}
-                      </p>
-                      <p style={{ fontSize: '12px', color: COLORS.textSub, margin: 0 }}>
-                        {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <img
-                    src={previewUrl}
-                    alt="문서 미리보기"
-                    style={{
-                      width: '100%',
-                      maxHeight: '300px',
-                      objectFit: 'contain',
-                      borderRadius: '8px',
-                      backgroundColor: COLORS.bgCard,
-                    }}
-                  />
-                )}
-              </div>
-            ) : null}
-
-            <div
-              style={{
-                backgroundColor: COLORS.bgSub,
-                borderRadius: '10px',
-                padding: '14px 16px',
-                marginBottom: '20px',
-                fontSize: '13px',
-                lineHeight: '1.6',
-                color: COLORS.textSub,
-              }}
-            >
-              현재는 레거시 문서 분석 경로를 사용 중입니다. 문서 종류에 따라 결과 형식이 다를 수 있고,
-              리포트 생성이나 메일 발송이 지연될 수 있습니다.
-            </div>
-
-            {backendIssuanceType ? (
-              <div
-                style={{
-                  backgroundColor: COLORS.bgSub,
-                  borderRadius: '10px',
-                  padding: '16px',
-                  marginBottom: '20px',
-                  border: `1px solid ${COLORS.border}`,
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                    gap: '16px',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: '220px' }}>
-                    <h4
-                      style={{
-                        fontSize: '15px',
-                        fontWeight: '700',
-                        color: COLORS.textMain,
-                        margin: '0 0 8px',
-                      }}
-                    >
-                      백엔드 발급 테스트
-                    </h4>
-                    <p
-                      style={{
-                        fontSize: '13px',
-                        lineHeight: '1.6',
-                        color: COLORS.textSub,
-                        margin: 0,
-                      }}
-                    >
-                      {canUseBackendIssuance
-                        ? 'dev용 nestId가 설정되어 있으면 새 백엔드 발급 API로 문서 발급과 상태 조회를 테스트할 수 있습니다.'
-                        : 'VITE_DEV_NEST_ID가 설정되지 않아 새 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
-                    </p>
-                    {issuanceStatus ? (
-                      <div
-                        style={{
-                          marginTop: '12px',
-                          fontSize: '12px',
-                          lineHeight: '1.6',
-                          color: COLORS.textSub,
-                        }}
-                      >
-                        <div>작업 상태: {issuanceStatus.status}</div>
-                        <div>task_id: {issuanceStatus.task_id}</div>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <button
-                      onClick={handleRequestIssuance}
-                      disabled={!canUseBackendIssuance || isIssuingDocument}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor:
-                          !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : COLORS.primary,
-                        color: '#FFFFFF',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        cursor:
-                          !canUseBackendIssuance || isIssuingDocument ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      {isIssuingDocument ? '발급 상태 확인 중...' : '백엔드 발급 요청'}
-                    </button>
-
-                    {issuedDocumentUrl ? (
-                      <button
-                        onClick={() => window.open(issuedDocumentUrl, '_blank')}
-                        style={{
-                          padding: '12px 14px',
-                          borderRadius: '8px',
-                          border: `1px solid ${COLORS.primary}`,
-                          backgroundColor: COLORS.bgCard,
-                          color: COLORS.primary,
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        발급 문서 열기
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            {renderPreview()}
+            {renderLegacyStatusBox()}
+            {renderBackendIssuanceCard()}
 
             {file && !analysisResult ? (
               <button
@@ -857,133 +1028,7 @@ export default function DocumentAnalysisModal({
               </button>
             ) : null}
 
-            {analysisResult && !reportHtml ? (
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: '12px',
-                  backgroundColor: COLORS.bgSub,
-                  border: `2px solid ${getRiskColor(analysisResult.analysis.riskGrade)}`,
-                  marginBottom: '20px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    marginBottom: '16px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '50%',
-                      backgroundColor: getRiskColor(analysisResult.analysis.riskGrade),
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {getRiskIcon(analysisResult.analysis.riskGrade)}
-                  </div>
-                  <div>
-                    <h3
-                      style={{
-                        fontSize: '18px',
-                        fontWeight: '700',
-                        color: getRiskColor(analysisResult.analysis.riskGrade),
-                        margin: '0 0 4px',
-                      }}
-                    >
-                      {getRiskLabel(analysisResult.analysis.riskGrade)}
-                    </h3>
-                    <p style={{ fontSize: '14px', color: COLORS.textSub, margin: 0 }}>{title} 분석 결과</p>
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: '8px',
-                    backgroundColor: COLORS.bgCard,
-                    marginBottom: analysisResult.analysis.issues.length > 0 ? '16px' : 0,
-                  }}
-                >
-                  <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '8px' }}>
-                    요약
-                  </h4>
-                  <p style={{ fontSize: '14px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-                    {analysisResult.analysis.summary}
-                  </p>
-                </div>
-
-                {analysisResult.analysis.issues.length > 0 ? (
-                  <div>
-                    <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
-                      확인이 필요한 항목
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {analysisResult.analysis.issues.map((issue, index) => (
-                        <div
-                          key={`${issue.title}-${index}`}
-                          style={{
-                            padding: '12px',
-                            borderRadius: '8px',
-                            backgroundColor: COLORS.bgCard,
-                            borderLeft: `3px solid ${
-                              issue.severity === 'danger' ? COLORS.riskHigh : COLORS.riskMedium
-                            }`,
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                            {issue.severity === 'danger' ? (
-                              <AlertTriangle
-                                size={16}
-                                color={COLORS.riskHigh}
-                                style={{ marginTop: '2px', flexShrink: 0 }}
-                              />
-                            ) : (
-                              <CheckCircle
-                                size={16}
-                                color={COLORS.riskMedium}
-                                style={{ marginTop: '2px', flexShrink: 0 }}
-                              />
-                            )}
-                            <div style={{ flex: 1 }}>
-                              <p
-                                style={{
-                                  fontSize: '13px',
-                                  fontWeight: '600',
-                                  color: COLORS.textMain,
-                                  margin: '0 0 4px',
-                                }}
-                              >
-                                {issue.title}
-                              </p>
-                              <p
-                                style={{
-                                  fontSize: '12px',
-                                  color: COLORS.textSub,
-                                  lineHeight: '1.5',
-                                  margin: 0,
-                                }}
-                              >
-                                {issue.description}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {renderActionButtons()}
-              </div>
-            ) : null}
+            {renderAnalysisSummary()}
           </div>
 
           <style>{`
