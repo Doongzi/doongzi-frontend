@@ -22,8 +22,6 @@ export const env = {
   debug: import.meta.env.VITE_DEBUG === 'true',
   legacyScanWebhookUrl,
   legacyChecklistWebhookUrl,
-  scanWebhookUrl: legacyScanWebhookUrl,
-  checklistWebhookUrl: legacyChecklistWebhookUrl,
 };
 
 export const validateEnv = () => {
