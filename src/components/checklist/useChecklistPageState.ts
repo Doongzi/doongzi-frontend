@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { checklistAPI } from '../../api/checklist';
+import {
+  CHECKLIST_LOCAL_FALLBACK_NOTICE,
+  hydrateChecklistWithFallback,
+  toggleChecklistItemWithFallback,
+  toggleChecklistSubItemWithFallback,
+} from './checklistAdapter';
 import type {
   ActionNotice,
   ChecklistItem,
@@ -40,7 +46,9 @@ export default function useChecklistPageState({
   initialChecklist,
 }: UseChecklistPageStateParams) {
   const [activeTab, setActiveTab] = useState<ChecklistTabId>('before');
-  const [checklist, setChecklist] = useState<ChecklistTab[]>(initialChecklist);
+  const [checklist, setChecklist] = useState<ChecklistTab[]>(() =>
+    hydrateChecklistWithFallback(initialChecklist),
+  );
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
@@ -54,36 +62,11 @@ export default function useChecklistPageState({
   const isAllCompleted = currentTabCompleted === currentTabItems && currentTabItems > 0;
 
   const toggleItem = (itemId: string) => {
-    setChecklist((prev) =>
-      prev.map((tab) => ({
-        ...tab,
-        items: tab.items.map((item) =>
-          item.id === itemId ? { ...item, completed: !item.completed } : item,
-        ),
-      })),
-    );
+    setChecklist((prev) => toggleChecklistItemWithFallback(prev, itemId));
   };
 
   const toggleSubItem = (itemId: string, subItemId: string) => {
-    setChecklist((prev) =>
-      prev.map((tab) => ({
-        ...tab,
-        items: tab.items.map((item) => {
-          if (item.id !== itemId || !item.subItems) {
-            return item;
-          }
-
-          return {
-            ...item,
-            subItems: item.subItems.map((subItem) =>
-              subItem.id === subItemId
-                ? { ...subItem, completed: !subItem.completed }
-                : subItem,
-            ),
-          };
-        }),
-      })),
-    );
+    setChecklist((prev) => toggleChecklistSubItemWithFallback(prev, itemId, subItemId));
   };
 
   const isGroupCompleted = (item: ChecklistItem) => {
@@ -184,6 +167,7 @@ export default function useChecklistPageState({
     isAllCompleted,
     isExportingPDF,
     isSendingEmail,
+    checklistPersistenceNotice: CHECKLIST_LOCAL_FALLBACK_NOTICE,
     actionNotice,
     setActionNotice,
     toggleItem,

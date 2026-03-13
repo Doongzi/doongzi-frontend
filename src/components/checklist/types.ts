@@ -1,4 +1,5 @@
 export type ChecklistTabId = 'before' | 'during' | 'after';
+export type ChecklistPersistenceMode = 'server' | 'local-fallback';
 
 export type ActionNotice = {
   kind: 'success' | 'error' | 'info';
