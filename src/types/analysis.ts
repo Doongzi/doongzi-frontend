@@ -3,6 +3,8 @@ import type { BaseResponse } from './common';
 export type DocumentDataType = 'registry' | 'contract' | 'building';
 export type RiskGrade = 'low' | 'medium' | 'high';
 export type IssueSeverity = 'warning' | 'danger';
+export type AnalysisDocumentType = 'registry' | 'ledger';
+export type IssuanceTaskStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
 
 export interface ScanIssue {
   title: string;
@@ -52,4 +54,14 @@ export interface RegistryResponse extends BaseResponse {
   registryUrl?: string;
   requestId?: string;
   estimatedTime?: number;
+}
+
+export interface IssuanceData {
+  task_id: string;
+  status: IssuanceTaskStatus;
+}
+
+export interface IssuanceStatusData extends IssuanceData {
+  file_url: string | null;
+  error_code: string | null;
 }

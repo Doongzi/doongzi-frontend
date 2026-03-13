@@ -1,4 +1,5 @@
 import { apiClient } from './index';
+import type { ApiEnvelope } from '../types/common';
 import type {
   AuthSession,
   EmailSendData,
@@ -17,15 +18,9 @@ import type {
   TokenRefreshRequest,
 } from '../types/auth';
 
-type BackendResponse<T> = {
-  status: number;
-  message: string;
-  data: T | null;
-};
-
 type SocialLoginProvider = 'GOOGLE' | 'KAKAO' | 'NAVER';
 
-const unwrapResponseData = <T>(response: BackendResponse<T>) => {
+const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
     throw new Error('API response data is missing.');
   }
@@ -45,27 +40,27 @@ export const createAuthSession = (
 
 export const authAPI = {
   sendVerificationEmail: async (payload: EmailSendRequest): Promise<EmailSendData> => {
-    const response = await apiClient.post<BackendResponse<EmailSendData>>('/auth/email/send', payload);
+    const response = await apiClient.post<ApiEnvelope<EmailSendData>>('/auth/email/send', payload);
     return unwrapResponseData(response.data);
   },
 
   verifyEmailCode: async (payload: EmailVerifyRequest): Promise<EmailVerifyData> => {
-    const response = await apiClient.post<BackendResponse<EmailVerifyData>>('/auth/email/verify', payload);
+    const response = await apiClient.post<ApiEnvelope<EmailVerifyData>>('/auth/email/verify', payload);
     return unwrapResponseData(response.data);
   },
 
   getRandomNickname: async (): Promise<RandomNicknameData> => {
-    const response = await apiClient.get<BackendResponse<RandomNicknameData>>('/auth/nickname/random');
+    const response = await apiClient.get<ApiEnvelope<RandomNicknameData>>('/auth/nickname/random');
     return unwrapResponseData(response.data);
   },
 
   signup: async (payload: SignUpRequest): Promise<SignUpData> => {
-    const response = await apiClient.post<BackendResponse<SignUpData>>('/auth/signup', payload);
+    const response = await apiClient.post<ApiEnvelope<SignUpData>>('/auth/signup', payload);
     return unwrapResponseData(response.data);
   },
 
   login: async (payload: LoginRequest): Promise<LoginData> => {
-    const response = await apiClient.post<BackendResponse<LoginData>>('/auth/login', payload);
+    const response = await apiClient.post<ApiEnvelope<LoginData>>('/auth/login', payload);
     return unwrapResponseData(response.data);
   },
 
@@ -73,24 +68,24 @@ export const authAPI = {
     provider: SocialLoginProvider,
     idToken: string
   ): Promise<LoginData> => {
-    const response = await apiClient.post<BackendResponse<LoginData>>(`/auth/login/${provider}`, {
+    const response = await apiClient.post<ApiEnvelope<LoginData>>(`/auth/login/${provider}`, {
       id_token: idToken,
     });
     return unwrapResponseData(response.data);
   },
 
   refreshToken: async (payload: TokenRefreshRequest): Promise<TokenRefreshData> => {
-    const response = await apiClient.post<BackendResponse<TokenRefreshData>>('/auth/token/refresh', payload);
+    const response = await apiClient.post<ApiEnvelope<TokenRefreshData>>('/auth/token/refresh', payload);
     return unwrapResponseData(response.data);
   },
 
   logout: async (): Promise<LogoutData> => {
-    const response = await apiClient.post<BackendResponse<LogoutData>>('/auth/logout', {});
+    const response = await apiClient.post<ApiEnvelope<LogoutData>>('/auth/logout', {});
     return unwrapResponseData(response.data);
   },
 
   resetPassword: async (payload: PasswordResetRequest): Promise<PasswordResetData> => {
-    const response = await apiClient.post<BackendResponse<PasswordResetData>>('/auth/password/reset', payload);
+    const response = await apiClient.post<ApiEnvelope<PasswordResetData>>('/auth/password/reset', payload);
     return unwrapResponseData(response.data);
   },
 };
