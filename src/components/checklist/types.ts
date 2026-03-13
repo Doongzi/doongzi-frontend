@@ -63,3 +63,12 @@ export type ChecklistColors = {
   noteBg: string;
   noteBorder: string;
 };
+
+export type ChecklistSummaryColors = {
+  bgSub: string;
+  border: string;
+  primary: string;
+  textMain: string;
+  textSub: string;
+  whyBg: string;
+};

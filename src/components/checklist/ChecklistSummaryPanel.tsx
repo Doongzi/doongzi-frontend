@@ -1,5 +1,9 @@
 import { Download, Mail } from 'lucide-react';
-import type { ActionNotice, ChecklistTabId } from './types';
+import type {
+  ActionNotice,
+  ChecklistSummaryColors,
+  ChecklistTabId,
+} from './types';
 
 type ChecklistSummaryPanelProps = {
   activeTab: ChecklistTabId;
@@ -14,14 +18,7 @@ type ChecklistSummaryPanelProps = {
   onExportPDF: () => void;
   onSendEmail: () => void;
   onTabChange: (tabId: ChecklistTabId) => void;
-  colors: {
-    bgSub: string;
-    border: string;
-    primary: string;
-    textMain: string;
-    textSub: string;
-    whyBg: string;
-  };
+  colors: ChecklistSummaryColors;
 };
 
 const TITLE = '\uC804\uC6D4\uC138 \uACC4\uC57D \uCCB4\uD06C\uB9AC\uC2A4\uD2B8';
