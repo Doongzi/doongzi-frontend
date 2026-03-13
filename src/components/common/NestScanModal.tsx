@@ -72,7 +72,7 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
     }
 
     if (!validateEmail(email)) {
-      setErrorMessage('결과를 받을 이메일 주소를 정확히 입력해주세요.');
+      setErrorMessage('요청에 사용할 이메일 주소를 정확히 입력해 주세요.');
       return;
     }
 
@@ -83,12 +83,12 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
       const result = await scanAPI.scanDocuments([file], email.trim());
 
       if (result.success) {
-        setRequestMessage(result.message || '문서 분석 요청이 접수되었습니다.');
+        setRequestMessage(result.message || '문서 분석 요청을 접수했습니다.');
         setStep('complete');
         return;
       }
 
-      setErrorMessage(result.message || '전송에 실패했습니다.');
+      setErrorMessage(result.message || '요청 전송에 실패했습니다.');
     } catch (error) {
       console.error('Nest scan request failed:', error);
       setErrorMessage('분석 요청 중 오류가 발생했습니다.');
@@ -125,7 +125,7 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
           position: 'relative',
           boxShadow: '0 10px 40px rgba(166, 130, 99, 0.2)',
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         <button
           onClick={handleClose}
@@ -169,9 +169,9 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                 분석 요청 이메일 입력
               </h2>
               <p style={{ fontSize: '14px', color: COLORS.textSub, lineHeight: '1.6' }}>
-                홈 화면에서 업로드한 파일을 레거시 스캔 흐름으로 전달합니다.
+                홈 화면에서 선택한 파일을 레거시 분석 접수 흐름으로 전달합니다.
                 <br />
-                결과 안내를 받을 이메일을 먼저 입력해주세요.
+                요청에 사용할 이메일을 먼저 입력해 주세요.
               </p>
             </div>
 
@@ -226,7 +226,7 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="example@email.com"
               style={{
                 width: '100%',
@@ -239,11 +239,11 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                 outline: 'none',
                 boxSizing: 'border-box',
               }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = COLORS.brand;
+              onFocus={(event) => {
+                event.currentTarget.style.borderColor = COLORS.brand;
               }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = COLORS.border;
+              onBlur={(event) => {
+                event.currentTarget.style.borderColor = COLORS.border;
               }}
             />
 
@@ -262,14 +262,14 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                 cursor: isUploading || fileValidationMessage ? 'not-allowed' : 'pointer',
                 transition: 'all 0.2s',
               }}
-              onMouseEnter={(e) => {
+              onMouseEnter={(event) => {
                 if (!isUploading && !fileValidationMessage) {
-                  e.currentTarget.style.backgroundColor = COLORS.brandDark;
+                  event.currentTarget.style.backgroundColor = COLORS.brandDark;
                 }
               }}
-              onMouseLeave={(e) => {
+              onMouseLeave={(event) => {
                 if (!isUploading && !fileValidationMessage) {
-                  e.currentTarget.style.backgroundColor = COLORS.brand;
+                  event.currentTarget.style.backgroundColor = COLORS.brand;
                 }
               }}
             >
@@ -301,7 +301,7 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                 marginBottom: '12px',
               }}
             >
-              분석 요청이 접수되었습니다
+              분석 요청이 접수됐습니다.
             </h2>
 
             <p
@@ -348,9 +348,9 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                   margin: 0,
                 }}
               >
-                현재 이 흐름은 레거시 스캔 연동을 사용합니다.
+                현재 이 흐름은 레거시 분석 접수까지만 연결돼 있습니다.
                 <br />
-                결과 제공 방식은 이후 백엔드 교체 단계에서 다시 정리될 수 있습니다.
+                상세 결과 확인 방식은 백엔드 교체 단계에서 다시 정리될 예정입니다.
               </p>
             </div>
 
@@ -368,11 +368,11 @@ export default function NestScanModal({ isOpen, onClose, file }: NestScanModalPr
                 cursor: 'pointer',
                 transition: 'all 0.2s',
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = COLORS.brandDark;
+              onMouseEnter={(event) => {
+                event.currentTarget.style.backgroundColor = COLORS.brandDark;
               }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = COLORS.brand;
+              onMouseLeave={(event) => {
+                event.currentTarget.style.backgroundColor = COLORS.brand;
               }}
             >
               확인

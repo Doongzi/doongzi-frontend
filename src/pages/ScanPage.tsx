@@ -74,8 +74,8 @@ export default function ScanPage() {
     });
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(true);
   };
 
@@ -83,19 +83,19 @@ export default function ScanPage() {
     setIsDragging(false);
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(false);
-    addFiles(Array.from(e.dataTransfer.files));
+    addFiles(Array.from(event.dataTransfer.files));
   };
 
-  const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) {
+  const handleFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files) {
       return;
     }
 
-    addFiles(Array.from(e.target.files));
-    e.target.value = '';
+    addFiles(Array.from(event.target.files));
+    event.target.value = '';
   };
 
   const handleRemoveFile = (index: number) => {
@@ -106,7 +106,7 @@ export default function ScanPage() {
     if (uploadedFiles.length === 0) {
       setNotice({
         kind: 'error',
-        message: '분석할 파일을 먼저 업로드해주세요.',
+        message: '분석할 파일을 먼저 업로드해 주세요.',
       });
       return;
     }
@@ -121,8 +121,8 @@ export default function ScanPage() {
         setNotice({
           kind: 'success',
           message:
-            `${result.message || '문서 분석 요청이 접수되었습니다.'}\n` +
-            '현재 scan 화면에서는 상세 결과를 바로 보여주지 않으며, 후속 연동 단계에서 결과 확인 흐름을 정리할 예정입니다.',
+            `${result.message || '문서 분석 요청을 접수했습니다.'}\n` +
+            '현재는 상세 결과를 이 화면에서 바로 보여주지 않습니다. 결과 확인 흐름은 후속 연동 단계에서 정리할 예정입니다.',
         });
         setUploadedFiles([]);
         return;
@@ -160,8 +160,8 @@ export default function ScanPage() {
           borderBottom: '1px solid var(--color-border)',
         }}
       >
-        <div style={{ fontSize: '48px', marginBottom: 'var(--spacing-sm)' }}>🔍</div>
-        <h2 style={{ marginBottom: 'var(--spacing-sm)' }}>둥지 스캔 요청</h2>
+        <div style={{ fontSize: '48px', marginBottom: 'var(--spacing-sm)' }}>문서</div>
+        <h2 style={{ marginBottom: 'var(--spacing-sm)' }}>문서 분석 접수</h2>
         <p
           style={{
             fontSize: '14px',
@@ -169,7 +169,7 @@ export default function ScanPage() {
             lineHeight: '1.6',
           }}
         >
-          등기부등본, 임대차계약서, 건축물대장을 업로드해 분석 요청을 보낼 수 있습니다.
+          등기부등본, 임대차계약서, 건축물대장 파일을 업로드해 레거시 분석 접수를 보낼 수 있습니다.
         </p>
       </div>
 
@@ -199,7 +199,7 @@ export default function ScanPage() {
             color={isDragging ? 'var(--color-accent-green)' : 'var(--color-text-light)'}
             style={{ margin: '0 auto var(--spacing-md)' }}
           />
-          <h3 style={{ marginBottom: 'var(--spacing-sm)' }}>파일을 드래그하거나 선택해주세요</h3>
+          <h3 style={{ marginBottom: 'var(--spacing-sm)' }}>파일을 드래그하거나 선택해 주세요</h3>
           <p
             style={{
               fontSize: '14px',
@@ -251,7 +251,7 @@ export default function ScanPage() {
           <AlertCircle size={20} color="var(--color-info)" style={{ flexShrink: 0 }} />
           <div>
             <p style={{ fontSize: '13px', lineHeight: '1.6' }}>
-              <strong>현재 상태:</strong> scan 요청은 아직 레거시 분석 흐름으로 전달됩니다.
+              <strong>현재 상태:</strong> 이 화면은 업로드와 접수까지만 연결되어 있습니다.
             </p>
             <p
               style={{
@@ -261,7 +261,7 @@ export default function ScanPage() {
                 color: 'var(--color-text-secondary)',
               }}
             >
-              상세 결과 조회 UI는 다음 연동 단계에서 정리할 예정이며, 지금은 요청 접수와 파일 업로드 동선만 우선 안정화합니다.
+              상세 결과 조회 UI와 서버 저장은 아직 후속 연동 단계에 남아 있습니다.
             </p>
           </div>
         </div>
@@ -296,7 +296,7 @@ export default function ScanPage() {
               marginBottom: 'var(--spacing-lg)',
             }}
           >
-            <h3 style={{ marginBottom: 'var(--spacing-md)' }}>업로드된 파일 ({uploadedFiles.length})</h3>
+            <h3 style={{ marginBottom: 'var(--spacing-md)' }}>업로드한 파일 ({uploadedFiles.length})</h3>
             {uploadedFiles.map((file, index) => (
               <div
                 key={getFileKey(file)}
@@ -379,7 +379,7 @@ export default function ScanPage() {
               }}
             />
             <p style={{ color: 'var(--color-text-secondary)', lineHeight: '1.6' }}>
-              업로드한 문서를 분석 큐로 전달하고 있습니다.
+              업로드한 문서를 레거시 분석 접수 흐름으로 전달하고 있습니다.
             </p>
           </div>
         ) : null}

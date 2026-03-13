@@ -35,12 +35,13 @@ export const scanAPI = {
       const response = await postLegacyScanMultipart(formData);
 
       return normalizeLegacyScanResponse(response, {
-        fallbackMessage: '문서가 성공적으로 접수되었습니다.',
-        fallbackSummary: '분석이 시작되었습니다. 결과는 이메일로 전송됩니다.',
+        fallbackMessage: '문서 분석 요청이 접수되었습니다.',
+        fallbackSummary:
+          '현재는 레거시 분석 접수 흐름만 연결되어 있으며 상세 결과 조회는 아직 화면에 연결되지 않았습니다.',
       });
     } catch (error) {
       console.error('Failed to request legacy document scan:', error);
-      return createLegacyFailureScanResponse('문서 분석 서버와 연결할 수 없습니다.');
+      return createLegacyFailureScanResponse('문서 분석 서비스와 연결할 수 없습니다.');
     }
   },
 };

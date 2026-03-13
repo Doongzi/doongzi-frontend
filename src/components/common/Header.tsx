@@ -1,5 +1,5 @@
-import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { routes } from '../../routes/paths';
 
@@ -14,19 +14,21 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
   const { isLoggedIn } = useAuth();
 
   return (
-    <header style={{
-      position: 'sticky',
-      top: 0,
-      backgroundColor: 'var(--color-bg-primary)',
-      padding: 'var(--spacing-md) var(--spacing-lg)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      borderBottom: '1px solid var(--color-border)',
-      zIndex: 100
-    }}>
+    <header
+      style={{
+        position: 'sticky',
+        top: 0,
+        backgroundColor: 'var(--color-bg-primary)',
+        padding: 'var(--spacing-md) var(--spacing-lg)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottom: '1px solid var(--color-border)',
+        zIndex: 100,
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-md)' }}>
-        {showBack && (
+        {showBack ? (
           <button
             onClick={() => navigate(-1)}
             style={{
@@ -36,22 +38,24 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              color: 'var(--color-text-primary)'
+              color: 'var(--color-text-primary)',
             }}
           >
             <ArrowLeft size={20} />
           </button>
-        )}
-        <span style={{ 
-          fontSize: '16px',
-          fontWeight: '600',
-          color: 'var(--color-text-primary)'
-        }}>
+        ) : null}
+        <span
+          style={{
+            fontSize: '16px',
+            fontWeight: '600',
+            color: 'var(--color-text-primary)',
+          }}
+        >
           {title}
         </span>
       </div>
 
-      {showLogin && (
+      {showLogin ? (
         <button
           onClick={() => navigate(isLoggedIn ? routes.profile : routes.login)}
           style={{
@@ -67,7 +71,7 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
         >
           {isLoggedIn ? '마이페이지' : '로그인'}
         </button>
-      )}
+      ) : null}
     </header>
   );
 }
