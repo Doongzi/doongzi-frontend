@@ -1,4 +1,5 @@
 export type ProfileActionIcon = 'checklist' | 'scan' | 'nest';
+export type ProfileLoadState = 'loading' | 'ready' | 'blocked';
 
 export type ProfileActionCard = {
   title: string;
