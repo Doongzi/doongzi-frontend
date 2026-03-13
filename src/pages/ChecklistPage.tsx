@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
   DollarSign,
   Shield,
   Search,
@@ -18,9 +16,7 @@ import {
   Send,
   Pin,
   ScrollText,
-  CheckCircle,
-  HelpCircle,
-  Lightbulb
+  CheckCircle
 } from 'lucide-react';
 import { checklistAPI } from '../api/checklist';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -29,7 +25,6 @@ import type {
   ActionNotice,
   ChecklistActionButton,
   ChecklistItem,
-  ChecklistSubItem,
   ChecklistTab,
 } from '../components/checklist/types';
 import Navigation from '../components/common/Navigation';
@@ -60,7 +55,22 @@ const COLORS = {
   noteBorder: '#A1887F'
 };
 
-type DocumentModalType = '임대차계약서' | '등기부등본' | '건축물대장';
+const DOCUMENT_MODAL_TYPES = {
+  contract: '\uC784\uB300\uCC28\uACC4\uC57D\uC11C',
+  registry: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8',
+  building: '\uAC74\uCD95\uBB3C\uB300\uC7A5',
+} as const;
+
+type DocumentModalType = (typeof DOCUMENT_MODAL_TYPES)[keyof typeof DOCUMENT_MODAL_TYPES];
+
+const ACTION_LABELS = {
+  insurance: '\uBCF4\uC99D\uBCF4\uD5D8 \uAC00\uC785 \uAC00\uB2A5 \uC5EC\uBD80 \uD655\uC778',
+  risk: '\uAE61\uD1B5\uC804\uC138 \uC704\uD5D8\uB3C4 \uBD84\uC11D',
+  registry: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
+  contract: '\uACC4\uC57D\uC11C \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
+  building: '\uAC74\uCD95\uBB3C\uB300\uC7A5 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
+  pendingSuffix: '\uAE30\uB2A5\uC740 \uC544\uC9C1 \uC5F0\uACB0 \uC804\uC785\uB2C8\uB2E4.',
+} as const;
 
 const getItemIcon = (title: string) => {
   const iconProps = { size: 18, strokeWidth: 2 };
@@ -486,7 +496,7 @@ export default function ChecklistPage() {
   const handlePendingAction = (label: string) => {
     setActionNotice({
       kind: 'info',
-      message: `${label} 기능은 아직 연결 전입니다.`,
+      message: `${label} ${ACTION_LABELS.pendingSuffix}`,
     });
   };
 
@@ -496,252 +506,33 @@ export default function ChecklistPage() {
       return;
     }
 
-    if (button.label === '보증보험 가입 가능 여부 확인') {
+    if (button.label === ACTION_LABELS.insurance) {
       handleCheckInsurance();
       return;
     }
 
-    if (button.label === '깡통전세 위험도 분석') {
+    if (button.label === ACTION_LABELS.risk) {
       handleAnalyzeRisk();
       return;
     }
 
-    if (button.label === '등기부등본 분석하러가기') {
-      handleOpenDocumentModal('등기부등본');
+    if (button.label === ACTION_LABELS.registry) {
+      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.registry);
       return;
     }
 
-    if (button.label === '계약서 분석하러가기') {
-      handleOpenDocumentModal('임대차계약서');
+    if (button.label === ACTION_LABELS.contract) {
+      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.contract);
       return;
     }
 
-    if (button.label === '건축물대장 분석하러가기') {
-      handleOpenDocumentModal('건축물대장');
+    if (button.label === ACTION_LABELS.building) {
+      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.building);
       return;
     }
 
     handlePendingAction(button.label);
   };
-
-  const renderSubItem = (parentId: string, subItem: ChecklistSubItem) => {
-    const isExpanded = expandedItems.has(subItem.id);
-    
-    return (
-      <div
-        key={subItem.id}
-        style={{
-          marginBottom: '8px',
-          marginLeft: '4px',
-          border: `1px solid ${COLORS.border}`,
-          borderRadius: '12px',
-          overflow: 'hidden',
-          backgroundColor: subItem.completed ? COLORS.bgSub : COLORS.bgCard
-        }}
-      >
-        <div
-          style={{
-            padding: '14px 18px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px'
-          }}
-        >
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleSubItem(parentId, subItem.id);
-            }}
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              backgroundColor: subItem.completed ? COLORS.primary : COLORS.iconBg,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              cursor: 'pointer',
-              color: subItem.completed ? '#FFFFFF' : COLORS.textSub,
-              transition: 'background-color 0.2s'
-            }}>
-            {getItemIcon(subItem.title)}
-          </div>
-
-          <div
-            onClick={() => toggleExpand(subItem.id)}
-            style={{
-              flex: 1,
-              cursor: 'pointer'
-            }}>
-            <h5 style={{
-              fontSize: '14px',
-              fontWeight: '600',
-              color: subItem.completed ? '#999999' : COLORS.textMain,
-              textDecoration: subItem.completed ? 'line-through' : 'none',
-              margin: 0
-            }}>
-              {subItem.title}
-            </h5>
-          </div>
-
-          <div
-            onClick={() => toggleExpand(subItem.id)}
-            style={{
-              color: '#999999',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center'
-            }}>
-            {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </div>
-
-          <input
-            type="checkbox"
-            checked={subItem.completed}
-            onChange={(e) => {
-              e.stopPropagation();
-              toggleSubItem(parentId, subItem.id);
-            }}
-            style={{
-              width: '18px',
-              height: '18px',
-              cursor: 'pointer',
-              accentColor: COLORS.primary,
-              flexShrink: 0
-            }}
-          />
-        </div>
-
-        {isExpanded && (
-          <div style={{
-            padding: '0 18px 16px',
-            borderTop: `1px solid ${COLORS.border}`
-          }}>
-            <div style={{
-              backgroundColor: COLORS.infoBg,
-              borderRadius: '8px',
-              padding: '14px',
-              marginTop: '14px',
-              marginBottom: '10px'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '8px'
-              }}>
-                <div style={{
-                  width: '22px',
-                  height: '22px',
-                  borderRadius: '50%',
-                  backgroundColor: '#FFFFFF',
-                  color: COLORS.infoIcon,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  flexShrink: 0,
-                  border: `1px solid ${COLORS.infoIcon}`
-                }}>
-                  <HelpCircle size={14} strokeWidth={3} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <h6 style={{
-                    fontSize: '12px',
-                    fontWeight: '700',
-                    color: COLORS.textMain,
-                    margin: '0 0 6px 0'
-                  }}>
-                    이게 뭐예요?
-                  </h6>
-                  <p style={{
-                    fontSize: '12px',
-                    color: '#555555',
-                    lineHeight: '1.6',
-                    margin: 0
-                  }}>
-                    {subItem.whatIsIt}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div style={{
-              backgroundColor: COLORS.whyBg,
-              borderRadius: '8px',
-              padding: '14px',
-              marginBottom: '12px'
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '8px'
-              }}>
-                <div style={{
-                  width: '22px',
-                  height: '22px',
-                  borderRadius: '50%',
-                  backgroundColor: '#FFFFFF',
-                  color: COLORS.whyIcon,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  flexShrink: 0,
-                  border: `1px solid ${COLORS.whyIcon}`
-                }}>
-                  <Lightbulb size={14} strokeWidth={3} />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <h6 style={{
-                    fontSize: '12px',
-                    fontWeight: '700',
-                    color: COLORS.textMain,
-                    margin: '0 0 6px 0'
-                  }}>
-                    왜 해야 하나요?
-                  </h6>
-                  <p style={{
-                    fontSize: '12px',
-                    color: '#555555',
-                    lineHeight: '1.6',
-                    margin: 0
-                  }}>
-                    {subItem.whyDoIt}
-                  </p>
-                </div>
-              </div>
-            </div>
-            
-            {subItem.additionalNote && (
-              <div style={{
-                backgroundColor: COLORS.noteBg,
-                borderRadius: '8px',
-                padding: '12px',
-                marginBottom: '12px',
-                borderLeft: `3px solid ${COLORS.noteBorder}`
-              }}>
-                <p style={{
-                  fontSize: '12px',
-                  color: COLORS.textMain,
-                  lineHeight: '1.5',
-                  margin: 0,
-                  fontWeight: '500'
-                }}>
-                  💡 {subItem.additionalNote}
-                </p>
-              </div>
-            )}
-
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  void renderSubItem;
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: COLORS.bgMain, paddingBottom: '80px' }}>
