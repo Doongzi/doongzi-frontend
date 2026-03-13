@@ -5,10 +5,18 @@ export type ActionNotice = {
   message: string;
 };
 
+export type ChecklistActionId =
+  | 'insurance'
+  | 'risk'
+  | 'registry'
+  | 'contract'
+  | 'building';
+
 export type ChecklistActionButton = {
   label: string;
   url?: string;
   type?: 'primary' | 'secondary' | 'modal';
+  actionId?: ChecklistActionId;
 };
 
 export type ChecklistSubItem = {

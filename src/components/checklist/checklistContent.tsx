@@ -101,7 +101,7 @@ export const initialChecklist: ChecklistTab[] = [
         completed: false,
         buttons: [
           { label: '국토교통부 전월세 실거래가 조회', url: 'https://rt.molit.go.kr/pt/gis/gis.do?srhThingSecd=A&mobileAt=', type: 'secondary' },
-          { label: '깡통전세 위험도 분석', type: 'primary' }
+          { label: '깡통전세 위험도 분석', type: 'primary', actionId: 'risk' }
         ]
       },
       {
@@ -113,7 +113,7 @@ export const initialChecklist: ChecklistTab[] = [
         buttons: [
           { label: 'HUG 전세보증보험', url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', type: 'secondary' },
           { label: 'SGI 전세보증보험', url: 'https://www.sgic.co.kr/biz/ccp/index.html?p=CCPPRD040301F01', type: 'secondary' },
-          { label: '보증보험 가입 가능 여부 확인', type: 'primary' }
+          { label: '보증보험 가입 가능 여부 확인', type: 'primary', actionId: 'insurance' }
         ]
       },
       {
@@ -139,7 +139,7 @@ export const initialChecklist: ChecklistTab[] = [
         ],
         buttons: [
           { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-          { label: '등기부등본 분석하러가기', type: 'primary' }
+          { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },
       {
@@ -159,7 +159,7 @@ export const initialChecklist: ChecklistTab[] = [
         whyDoIt: '전입신고를 할 수 없는 무허가 및 불법 건축물은 주택임대차보호법 적용을 받지 않아 보증금 보호가 어려운 경우가 있어서 꼭 확인해야 해요.',
         completed: false,
         buttons: [
-          { label: '건축물대장 분석하러가기', type: 'primary' }
+          { label: '건축물대장 분석하러가기', type: 'primary', actionId: 'building' }
         ]
       }
     ]
@@ -192,7 +192,7 @@ export const initialChecklist: ChecklistTab[] = [
         ],
         buttons: [
           { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-          { label: '등기부등본 분석하러가기', type: 'primary' }
+          { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },
       {
@@ -251,7 +251,7 @@ export const initialChecklist: ChecklistTab[] = [
           }
         ],
         buttons: [
-          { label: '계약서 분석하러가기', type: 'primary' }
+          { label: '계약서 분석하러가기', type: 'primary', actionId: 'contract' }
         ]
       }
     ]
@@ -268,7 +268,7 @@ export const initialChecklist: ChecklistTab[] = [
         completed: false,
         buttons: [
           { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-          { label: '등기부등본 분석하러가기', type: 'primary' }
+          { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },
       {

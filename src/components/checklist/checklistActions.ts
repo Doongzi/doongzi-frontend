@@ -3,7 +3,7 @@ import {
   DOCUMENT_MODAL_TYPES,
   type DocumentModalType,
 } from './checklistContent';
-import type { ChecklistActionButton } from './types';
+import type { ChecklistActionButton, ChecklistActionId } from './types';
 
 export type ResolvedChecklistAction =
   | { kind: 'external'; url: string }
@@ -15,6 +15,34 @@ export type ResolvedChecklistAction =
 export const createPendingActionMessage = (label: string) =>
   `${label} ${ACTION_LABELS.pendingSuffix}`;
 
+const resolveActionId = (button: ChecklistActionButton): ChecklistActionId | null => {
+  if (button.actionId) {
+    return button.actionId;
+  }
+
+  if (button.label === ACTION_LABELS.insurance) {
+    return 'insurance';
+  }
+
+  if (button.label === ACTION_LABELS.risk) {
+    return 'risk';
+  }
+
+  if (button.label === ACTION_LABELS.registry) {
+    return 'registry';
+  }
+
+  if (button.label === ACTION_LABELS.contract) {
+    return 'contract';
+  }
+
+  if (button.label === ACTION_LABELS.building) {
+    return 'building';
+  }
+
+  return null;
+};
+
 export const resolveChecklistAction = (
   button: ChecklistActionButton,
 ): ResolvedChecklistAction => {
@@ -22,29 +50,31 @@ export const resolveChecklistAction = (
     return { kind: 'external', url: button.url };
   }
 
-  if (button.label === ACTION_LABELS.insurance) {
+  const actionId = resolveActionId(button);
+
+  if (actionId === 'insurance') {
     return { kind: 'insurance' };
   }
 
-  if (button.label === ACTION_LABELS.risk) {
+  if (actionId === 'risk') {
     return { kind: 'risk' };
   }
 
-  if (button.label === ACTION_LABELS.registry) {
+  if (actionId === 'registry') {
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.registry,
     };
   }
 
-  if (button.label === ACTION_LABELS.contract) {
+  if (actionId === 'contract') {
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.contract,
     };
   }
 
-  if (button.label === ACTION_LABELS.building) {
+  if (actionId === 'building') {
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.building,
