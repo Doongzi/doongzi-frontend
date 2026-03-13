@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import {
-  ACTION_LABELS,
   COLORS,
-  DOCUMENT_MODAL_TYPES,
   type DocumentModalType,
   getItemIcon,
   initialChecklist,
 } from '../components/checklist/checklistContent';
+import {
+  createPendingActionMessage,
+  resolveChecklistAction,
+} from '../components/checklist/checklistActions';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
 import useChecklistPageState from '../components/checklist/useChecklistPageState';
@@ -66,42 +68,34 @@ export default function ChecklistPage() {
   const handlePendingAction = (label: string) => {
     setActionNotice({
       kind: 'info',
-      message: `${label} ${ACTION_LABELS.pendingSuffix}`,
+      message: createPendingActionMessage(label),
     });
   };
 
   const handleActionButtonClick = (button: ChecklistActionButton) => {
-    if (button.url) {
-      window.open(button.url, '_blank');
+    const action = resolveChecklistAction(button);
+
+    if (action.kind === 'external') {
+      window.open(action.url, '_blank');
       return;
     }
 
-    if (button.label === ACTION_LABELS.insurance) {
+    if (action.kind === 'insurance') {
       handleCheckInsurance();
       return;
     }
 
-    if (button.label === ACTION_LABELS.risk) {
+    if (action.kind === 'risk') {
       handleAnalyzeRisk();
       return;
     }
 
-    if (button.label === ACTION_LABELS.registry) {
-      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.registry);
+    if (action.kind === 'document') {
+      handleOpenDocumentModal(action.docType);
       return;
     }
 
-    if (button.label === ACTION_LABELS.contract) {
-      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.contract);
-      return;
-    }
-
-    if (button.label === ACTION_LABELS.building) {
-      handleOpenDocumentModal(DOCUMENT_MODAL_TYPES.building);
-      return;
-    }
-
-    handlePendingAction(button.label);
+    handlePendingAction(action.label);
   };
 
   return (
