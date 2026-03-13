@@ -1,25 +1,17 @@
-import { useNavigate, useLocation } from 'react-router-dom';
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authAPI } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
 import { isProfileRoute, routes } from '../../routes/paths';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
+
+const COLORS = WARM_THEME_COLORS;
 
 export default function Navigation() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoggedIn, logout } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const COLORS = {
-    bgTranslucent: 'rgba(242, 229, 213, 0.3)',
-    primary: '#A68263',
-    primaryDark: '#8C6F5D',
-    textMain: '#402211',
-    textSub: '#857162',
-    border: 'rgba(166, 130, 99, 0.2)',
-    activeBg: 'rgba(166, 130, 99, 0.1)',
-    white: '#FFFFFF',
-  };
 
   const isActivePath = (path: string) => {
     if (path === routes.profile) {
@@ -68,12 +60,12 @@ export default function Navigation() {
         zIndex: 100,
         backgroundColor: COLORS.bgTranslucent,
         backdropFilter: 'blur(10px)',
-        borderBottom: `1px solid ${COLORS.border}`,
+        borderBottom: `1px solid ${COLORS.borderTranslucent}`,
         padding: '16px 40px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        boxShadow: '0 4px 20px rgba(64, 34, 17, 0.05)',
+        boxShadow: WARM_THEME_SHADOWS.subtle,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -81,7 +73,7 @@ export default function Navigation() {
           체크리스트
         </button>
         <button onClick={() => navigate(routes.profile)} style={getLinkStyle(routes.profile)}>
-          마이페이지
+          프로필
         </button>
       </div>
 
@@ -103,11 +95,18 @@ export default function Navigation() {
           style={{ width: '50px', height: '50px', objectFit: 'contain' }}
         />
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-          <span style={{ fontSize: '24px', fontWeight: '800', color: COLORS.textMain, letterSpacing: '-0.5px' }}>
+          <span
+            style={{
+              fontSize: '24px',
+              fontWeight: '800',
+              color: COLORS.textMain,
+              letterSpacing: '-0.5px',
+            }}
+          >
             둥지
           </span>
           <span style={{ fontSize: '20px', fontWeight: '500', color: COLORS.textSub }}>
-            집 찾는 아기새
+            전세 사기 예방
           </span>
         </div>
       </div>
@@ -140,16 +139,16 @@ export default function Navigation() {
                 cursor: 'pointer',
                 padding: '10px 24px',
                 borderRadius: '20px',
-                boxShadow: '0 4px 12px rgba(166, 130, 99, 0.2)',
+                boxShadow: WARM_THEME_SHADOWS.subtle,
                 transition: 'transform 0.2s',
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
+              onMouseEnter={(event) => {
+                event.currentTarget.style.transform = 'translateY(-1px)';
+                event.currentTarget.style.backgroundColor = COLORS.primaryDark;
               }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.backgroundColor = COLORS.primary;
+              onMouseLeave={(event) => {
+                event.currentTarget.style.transform = 'translateY(0)';
+                event.currentTarget.style.backgroundColor = COLORS.primary;
               }}
             >
               회원가입
@@ -161,7 +160,7 @@ export default function Navigation() {
             disabled={isLoggingOut}
             style={{
               backgroundColor: COLORS.activeBg,
-              border: `1px solid ${COLORS.border}`,
+              border: `1px solid ${COLORS.borderTranslucent}`,
               color: COLORS.primary,
               fontSize: '14px',
               fontWeight: '600',

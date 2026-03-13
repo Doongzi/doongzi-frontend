@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { COLORS } from './checklistContent';
 import type { ChecklistColors, ChecklistSummaryColors } from './types';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
 
 export const CHECKLIST_PAGE_SHELL_STYLE: CSSProperties = {
   minHeight: '100vh',
@@ -17,9 +18,9 @@ export const CHECKLIST_CONTENT_WRAPPER_STYLE: CSSProperties = {
 };
 
 export const CHECKLIST_CARD_SHELL_STYLE: CSSProperties = {
-  backgroundColor: '#FFFFFF',
+  backgroundColor: WARM_THEME_COLORS.card,
   borderRadius: '16px',
-  boxShadow: '0 8px 32px rgba(166, 130, 99, 0.1)',
+  boxShadow: WARM_THEME_SHADOWS.card,
   overflow: 'hidden',
 };
 

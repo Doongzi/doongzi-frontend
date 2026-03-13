@@ -1,24 +1,26 @@
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
+
 export const PROFILE_COLORS = {
-  bg: '#F2E5D5',
-  card: '#FFFFFF',
-  textMain: '#402211',
-  textSub: '#857162',
-  primary: '#A68263',
-  primaryDark: '#8C6F5D',
-  border: '#E6D8CC',
-  white: '#FFFFFF',
-  mutedBg: 'rgba(166, 130, 99, 0.12)',
-  successBg: 'rgba(59, 122, 87, 0.08)',
-  successText: '#3B7A57',
-  warningBg: 'rgba(140, 7, 7, 0.08)',
-  warningText: '#8C0707',
+  bg: WARM_THEME_COLORS.bg,
+  card: WARM_THEME_COLORS.card,
+  textMain: WARM_THEME_COLORS.textMain,
+  textSub: WARM_THEME_COLORS.textSub,
+  primary: WARM_THEME_COLORS.primary,
+  primaryDark: WARM_THEME_COLORS.primaryDark,
+  border: WARM_THEME_COLORS.border,
+  white: WARM_THEME_COLORS.white,
+  mutedBg: WARM_THEME_COLORS.mutedBg,
+  successBg: WARM_THEME_COLORS.successBg,
+  successText: WARM_THEME_COLORS.successText,
+  warningBg: WARM_THEME_COLORS.errorBg,
+  warningText: WARM_THEME_COLORS.errorText,
 } as const;
 
 export const profileCardStyle = {
   backgroundColor: PROFILE_COLORS.card,
   borderRadius: '20px',
   border: `1px solid ${PROFILE_COLORS.border}`,
-  boxShadow: '0 10px 30px rgba(64, 34, 17, 0.08)',
+  boxShadow: WARM_THEME_SHADOWS.floating,
 } as const;
 
 export const formatProfileDateTime = (value: number) =>

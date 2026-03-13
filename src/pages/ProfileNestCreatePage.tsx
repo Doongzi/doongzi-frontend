@@ -3,11 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 
 type ProfileNestCreateLocationState = {
   fromSignup?: boolean;
   signupEmail?: string;
 };
+
+const COLORS = WARM_THEME_COLORS;
 
 export default function ProfileNestCreatePage() {
   const navigate = useNavigate();
@@ -17,20 +20,6 @@ export default function ProfileNestCreatePage() {
   const isFromSignup = locationState?.fromSignup === true;
   const signupEmail = typeof locationState?.signupEmail === 'string' ? locationState.signupEmail : '';
 
-  const COLORS = {
-    bg: '#F2E5D5',
-    card: '#FFFFFF',
-    textMain: '#402211',
-    textSub: '#857162',
-    primary: '#A68263',
-    primaryDark: '#8C6F5D',
-    border: '#E6D8CC',
-    white: '#FFFFFF',
-    successBg: 'rgba(59, 122, 87, 0.08)',
-    successText: '#3B7A57',
-    mutedBg: 'rgba(166, 130, 99, 0.12)',
-  } as const;
-
   if (!isBootstrapped) {
     return null;
   }
@@ -39,10 +28,10 @@ export default function ProfileNestCreatePage() {
     backgroundColor: COLORS.card,
     borderRadius: '20px',
     border: `1px solid ${COLORS.border}`,
-    boxShadow: '0 10px 30px rgba(64, 34, 17, 0.08)',
+    boxShadow: WARM_THEME_SHADOWS.floating,
   } as const;
 
-  const primaryActionLabel = isLoggedIn ? '마이페이지로 이동' : '로그인하고 계속하기';
+  const primaryActionLabel = isLoggedIn ? '프로필 허브로 이동' : '로그인하고 둥지 흐름 보기';
   const primaryAction = () => {
     if (isLoggedIn) {
       navigate(routes.profile);
@@ -59,27 +48,27 @@ export default function ProfileNestCreatePage() {
   };
 
   const headline = isFromSignup
-    ? '회원가입이 완료되었습니다'
+    ? '회원가입이 완료됐습니다'
     : isLoggedIn
-      ? '둥지 정보 등록 준비 중입니다'
-      : '로그인 후 둥지 정보를 등록할 수 있어요';
+      ? '둥지 등록 흐름은 아직 준비 중입니다'
+      : '로그인 후 둥지 등록 흐름을 확인할 수 있습니다';
 
   const description = isFromSignup
-    ? '현재 백엔드에는 실제 둥지 생성 API가 아직 연결되지 않아, 먼저 로그인 후 프로필 영역으로 진입할 수 있게 흐름만 정리해두었습니다.'
+    ? '현재 백엔드에는 실제 둥지 생성 API가 아직 열려 있지 않습니다. 대신 가입 직후 사용자가 어디로 들어와야 하는지와 이후 동선을 이 페이지에서 먼저 안내합니다.'
     : isLoggedIn
-      ? '프로필과 둥지 생성 흐름을 새 백엔드 기준으로 재정리하는 중입니다. 실제 생성 API가 붙기 전까지는 이 진입 페이지에서 다음 동선만 안내합니다.'
-      : '이 경로는 회원가입 직후나 둥지 등록 진입용으로 사용됩니다. 로그인하면 같은 경로로 다시 돌아와 다음 단계를 이어갈 수 있습니다.';
+      ? '프로필과 인증 흐름은 정리됐지만, 실제 둥지 생성 API는 아직 백엔드 구현 대기 상태입니다. 이 페이지는 그 사이의 진입점 역할만 합니다.'
+      : '둥지 등록은 로그인 이후 진행됩니다. 로그인 후 다시 이 페이지로 돌아오도록 연결돼 있습니다.';
 
   const steps = isLoggedIn
     ? [
-        '현재 로그인 상태를 유지한 채 프로필 영역으로 이동할 수 있습니다.',
-        '실제 둥지 생성 API가 준비되면 이 경로에서 바로 생성 폼으로 연결할 예정입니다.',
-        '그 전까지는 체크리스트와 문서 분석 흐름만 먼저 사용할 수 있습니다.',
+        '현재 로그인 세션 기준으로 프로필 허브와 체크리스트, 스캔 화면으로 이동할 수 있습니다.',
+        '실제 둥지 생성 API가 열리면 이 페이지가 프로필 생성 폼의 시작점으로 바뀔 예정입니다.',
+        '그 전까지는 문서 발급 테스트와 체크리스트 흐름을 먼저 확인하면 됩니다.',
       ]
     : [
-        '로그인하면 다시 이 경로로 돌아오도록 연결해두었습니다.',
-        '실제 둥지 생성은 백엔드 nests API가 준비된 뒤 연결됩니다.',
-        '지금은 인증 흐름과 진입 경로만 먼저 안정화한 상태입니다.',
+        '로그인 후 다시 이 경로로 복귀하도록 보호 라우트 흐름이 연결돼 있습니다.',
+        '실제 둥지 등록은 백엔드 nests API 구현 이후 활성화됩니다.',
+        '지금은 인증과 체크리스트, 스캔 흐름부터 먼저 확인할 수 있습니다.',
       ];
 
   return (
@@ -178,11 +167,11 @@ export default function ProfileNestCreatePage() {
                 fontWeight: '700',
                 cursor: 'pointer',
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
+              onMouseEnter={(event) => {
+                event.currentTarget.style.backgroundColor = COLORS.primaryDark;
               }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = COLORS.primary;
+              onMouseLeave={(event) => {
+                event.currentTarget.style.backgroundColor = COLORS.primary;
               }}
             >
               {primaryActionLabel}
@@ -241,8 +230,8 @@ export default function ProfileNestCreatePage() {
             </h2>
             <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub }}>
               {isLoggedIn
-                ? '로그인된 상태입니다. 다만 실제 둥지 생성 API는 아직 연결 전입니다.'
-                : '아직 로그인 전입니다. 로그인 후 같은 경로로 다시 돌아오게 됩니다.'}
+                ? '로그인 세션은 살아 있지만 실제 둥지 생성 API는 아직 백엔드에서 준비 중입니다.'
+                : '먼저 로그인해야 이후 둥지 등록 흐름을 확인할 수 있습니다.'}
             </p>
           </article>
 
@@ -283,10 +272,10 @@ export default function ProfileNestCreatePage() {
                 marginBottom: '8px',
               }}
             >
-              연결 계획
+              연결 상태
             </h2>
             <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub }}>
-              백엔드 `nests` API가 구현되면 이 페이지는 안내 화면이 아니라 실제 둥지 생성/선택 화면으로 바뀔 예정입니다.
+              실제 둥지 생성과 조회는 백엔드 nests API가 준비되면 붙습니다. 그 전까지는 프로필, 스캔, 체크리스트 흐름만 먼저 확인합니다.
             </p>
           </article>
         </section>

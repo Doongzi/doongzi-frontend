@@ -1,27 +1,14 @@
 import { isAxiosError } from 'axios';
+import { CalendarDays, Lock, Mail, Shuffle, User } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, Lock, Mail, Shuffle, User } from 'lucide-react';
 import { authAPI } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 
 const MINIMUM_SIGNUP_AGE = 14;
-
-const COLORS = {
-  bg: '#F2E5D5',
-  card: '#FFFFFF',
-  textMain: '#402211',
-  textSub: '#A68263',
-  primary: '#A68263',
-  primaryDark: '#8C6F5D',
-  border: '#E6D8CC',
-  placeholder: '#999999',
-  success: '#3B7A57',
-  successBg: 'rgba(59, 122, 87, 0.08)',
-  error: '#8C0707',
-  errorBg: 'rgba(140, 7, 7, 0.08)',
-} as const;
+const COLORS = WARM_THEME_COLORS;
 
 const getErrorMessage = (error: unknown, fallbackMessage: string) => {
   if (isAxiosError(error)) {
@@ -152,7 +139,7 @@ export default function SignupPage() {
 
   const handleSendVerificationCode = async () => {
     if (!email.trim()) {
-      setErrorMessage('이메일을 먼저 입력해주세요.');
+      setErrorMessage('이메일을 먼저 입력해 주세요.');
       setStatusMessage('');
       return;
     }
@@ -169,9 +156,9 @@ export default function SignupPage() {
 
       setIsEmailCodeSent(true);
       setIsEmailVerified(false);
-      setStatusMessage(`인증번호를 전송했습니다. ${response.expires_in_sec}초 안에 입력해주세요.`);
+      setStatusMessage(`인증코드를 보냈습니다. ${response.expires_in_sec}초 안에 입력해 주세요.`);
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, '인증번호 전송에 실패했습니다.'));
+      setErrorMessage(getErrorMessage(error, '인증코드 전송에 실패했습니다.'));
     } finally {
       setIsSendingCode(false);
     }
@@ -179,7 +166,7 @@ export default function SignupPage() {
 
   const handleVerifyCode = async () => {
     if (!verificationCode.trim()) {
-      setErrorMessage('인증번호를 입력해주세요.');
+      setErrorMessage('인증코드를 입력해 주세요.');
       setStatusMessage('');
       return;
     }
@@ -195,10 +182,10 @@ export default function SignupPage() {
       });
 
       setIsEmailVerified(true);
-      setStatusMessage('이메일 인증이 완료되었습니다.');
+      setStatusMessage('이메일 인증이 완료됐습니다.');
     } catch (error) {
       setIsEmailVerified(false);
-      setErrorMessage(getErrorMessage(error, '인증번호 확인에 실패했습니다.'));
+      setErrorMessage(getErrorMessage(error, '인증코드 확인에 실패했습니다.'));
     } finally {
       setIsVerifyingCode(false);
     }
@@ -214,7 +201,7 @@ export default function SignupPage() {
       setNickname(response.nickname);
       setStatusMessage('추천 닉네임을 불러왔습니다.');
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, '닉네임 추천을 불러오지 못했습니다.'));
+      setErrorMessage(getErrorMessage(error, '닉네임 추천에 실패했습니다.'));
     } finally {
       setIsGeneratingNickname(false);
     }
@@ -224,19 +211,19 @@ export default function SignupPage() {
     const trimmedNickname = nickname.trim();
 
     if (!isEmailVerified) {
-      return '이메일 인증을 완료해주세요.';
+      return '이메일 인증을 먼저 완료해 주세요.';
     }
 
     if (!trimmedNickname) {
-      return '닉네임을 입력해주세요.';
+      return '닉네임을 입력해 주세요.';
     }
 
     if (trimmedNickname.length < 2 || trimmedNickname.length > 20) {
-      return '닉네임은 2자 이상 20자 이하로 입력해주세요.';
+      return '닉네임은 2자 이상 20자 이하로 입력해 주세요.';
     }
 
     if (!birth) {
-      return '생년월일을 입력해주세요.';
+      return '생년월일을 입력해 주세요.';
     }
 
     if (!isOldEnoughToSignup(birth)) {
@@ -248,18 +235,18 @@ export default function SignupPage() {
     }
 
     if (!hasValidPasswordFormat(password)) {
-      return '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백 없이 입력해주세요.';
+      return '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.';
     }
 
     if (password !== passwordConfirm) {
-      return '비밀번호가 일치하지 않습니다.';
+      return '비밀번호와 비밀번호 확인이 일치하지 않습니다.';
     }
 
     return '';
   };
 
-  const handleSignup = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
     const validationMessage = validateBeforeSubmit();
 
@@ -342,7 +329,7 @@ export default function SignupPage() {
           backgroundColor: COLORS.card,
           borderRadius: '16px',
           padding: '40px',
-          boxShadow: '0 8px 32px rgba(166, 130, 99, 0.1)',
+          boxShadow: WARM_THEME_SHADOWS.card,
           width: '100%',
           maxWidth: '440px',
         }}
@@ -366,7 +353,7 @@ export default function SignupPage() {
             textAlign: 'center',
           }}
         >
-          둥지 서비스 이용을 위해 필요한 정보를 입력해주세요.
+          둥지 서비스 이용을 위해 기본 정보를 입력해 주세요.
         </p>
 
         <form onSubmit={handleSignup}>
@@ -395,15 +382,15 @@ export default function SignupPage() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => resetEmailVerificationState(e.target.value)}
-                  placeholder="이메일을 입력하세요"
+                  onChange={(event) => resetEmailVerificationState(event.target.value)}
+                  placeholder="이메일을 입력해 주세요"
                   required
                   style={getInputStyle()}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = COLORS.primary;
+                  onFocus={(event) => {
+                    event.target.style.borderColor = COLORS.primary;
                   }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = COLORS.border;
+                  onBlur={(event) => {
+                    event.target.style.borderColor = COLORS.border;
                   }}
                 />
               </div>
@@ -413,7 +400,7 @@ export default function SignupPage() {
                 disabled={isSendingCode}
                 style={getSecondaryButtonStyle(isSendingCode)}
               >
-                {isSendingCode ? '전송 중...' : isEmailCodeSent ? '재전송' : '인증요청'}
+                {isSendingCode ? '전송 중...' : isEmailCodeSent ? '재전송' : '인증 요청'}
               </button>
             </div>
           </div>
@@ -428,7 +415,7 @@ export default function SignupPage() {
                 marginBottom: '8px',
               }}
             >
-              인증번호
+              이메일 인증코드
             </label>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'stretch' }}>
               <input
@@ -436,8 +423,8 @@ export default function SignupPage() {
                 inputMode="numeric"
                 maxLength={6}
                 value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="6자리 인증번호"
+                onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))}
+                placeholder="6자리 인증코드"
                 disabled={!isEmailCodeSent || isEmailVerified}
                 style={getInputStyle('12px')}
               />
@@ -447,7 +434,7 @@ export default function SignupPage() {
                 disabled={!isEmailCodeSent || isEmailVerified || isVerifyingCode}
                 style={getSecondaryButtonStyle(!isEmailCodeSent || isEmailVerified || isVerifyingCode)}
               >
-                {isEmailVerified ? '인증완료' : isVerifyingCode ? '확인 중...' : '인증확인'}
+                {isEmailVerified ? '인증 완료' : isVerifyingCode ? '확인 중...' : '인증 확인'}
               </button>
             </div>
           </div>
@@ -477,17 +464,17 @@ export default function SignupPage() {
                 <input
                   type="text"
                   value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="닉네임을 입력하세요"
+                  onChange={(event) => setNickname(event.target.value)}
+                  placeholder="닉네임을 입력해 주세요"
                   required
                   minLength={2}
                   maxLength={20}
                   style={getInputStyle()}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = COLORS.primary;
+                  onFocus={(event) => {
+                    event.target.style.borderColor = COLORS.primary;
                   }}
-                  onBlur={(e) => {
-                    e.target.style.borderColor = COLORS.border;
+                  onBlur={(event) => {
+                    event.target.style.borderColor = COLORS.border;
                   }}
                 />
               </div>
@@ -532,15 +519,15 @@ export default function SignupPage() {
               <input
                 type="date"
                 value={birth}
-                onChange={(e) => setBirth(e.target.value)}
+                onChange={(event) => setBirth(event.target.value)}
                 required
                 max={maxBirthDate}
                 style={getInputStyle()}
-                onFocus={(e) => {
-                  e.target.style.borderColor = COLORS.primary;
+                onFocus={(event) => {
+                  event.target.style.borderColor = COLORS.primary;
                 }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = COLORS.border;
+                onBlur={(event) => {
+                  event.target.style.borderColor = COLORS.border;
                 }}
               />
             </div>
@@ -571,21 +558,21 @@ export default function SignupPage() {
               <input
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="비밀번호를 입력하세요"
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="비밀번호를 입력해 주세요"
                 required
                 minLength={10}
                 style={getInputStyle()}
-                onFocus={(e) => {
-                  e.target.style.borderColor = COLORS.primary;
+                onFocus={(event) => {
+                  event.target.style.borderColor = COLORS.primary;
                 }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = COLORS.border;
+                onBlur={(event) => {
+                  event.target.style.borderColor = COLORS.border;
                 }}
               />
             </div>
             <p style={helperTextStyle}>
-              영문, 숫자, 특수문자를 모두 포함하고 공백 없이 10자 이상으로 입력해주세요.
+              영문, 숫자, 특수문자를 모두 포함하고 공백 없이 10자 이상 입력해 주세요.
             </p>
           </div>
 
@@ -613,16 +600,16 @@ export default function SignupPage() {
               <input
                 type="password"
                 value={passwordConfirm}
-                onChange={(e) => setPasswordConfirm(e.target.value)}
-                placeholder="비밀번호를 다시 입력하세요"
+                onChange={(event) => setPasswordConfirm(event.target.value)}
+                placeholder="비밀번호를 한 번 더 입력해 주세요"
                 required
                 minLength={10}
                 style={getInputStyle()}
-                onFocus={(e) => {
-                  e.target.style.borderColor = COLORS.primary;
+                onFocus={(event) => {
+                  event.target.style.borderColor = COLORS.primary;
                 }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = COLORS.border;
+                onBlur={(event) => {
+                  event.target.style.borderColor = COLORS.border;
                 }}
               />
             </div>
@@ -669,20 +656,20 @@ export default function SignupPage() {
               backgroundColor: COLORS.primary,
               border: 'none',
               borderRadius: '8px',
-              color: '#FFFFFF',
+              color: COLORS.white,
               fontSize: '16px',
               fontWeight: '600',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.2s',
               opacity: isSubmitting ? 0.7 : 1,
             }}
-            onMouseEnter={(e) => {
+            onMouseEnter={(event) => {
               if (!isSubmitting) {
-                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
+                event.currentTarget.style.backgroundColor = COLORS.primaryDark;
               }
             }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = COLORS.primary;
+            onMouseLeave={(event) => {
+              event.currentTarget.style.backgroundColor = COLORS.primary;
             }}
           >
             {isSubmitting ? '가입 중...' : '회원가입'}
@@ -703,7 +690,7 @@ export default function SignupPage() {
         </div>
 
         <div style={{ textAlign: 'center' }}>
-          <span style={{ fontSize: '14px', color: '#666666' }}>이미 계정이 있으신가요? </span>
+          <span style={{ fontSize: '14px', color: COLORS.textSub }}>이미 계정이 있으신가요? </span>
           <button
             onClick={() => navigate(routes.login)}
             style={{
