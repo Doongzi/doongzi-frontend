@@ -1,7 +1,14 @@
 import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+import { analysisAPI } from '../../api/analysis';
 import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
-import type { RiskGrade, ScanResponse } from '../../types/analysis';
+import { env } from '../../config/env';
+import type {
+  AnalysisDocumentType,
+  IssuanceStatusData,
+  RiskGrade,
+  ScanResponse,
+} from '../../types/analysis';
 
 type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
 
@@ -12,12 +19,14 @@ interface DocumentAnalysisModalProps {
 }
 
 type Notice = {
-  kind: 'success' | 'error';
+  kind: 'success' | 'error' | 'info';
   message: string;
 };
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
+const ISSUANCE_POLL_INTERVAL_MS = 2000;
+const ISSUANCE_MAX_POLL_ATTEMPTS = 15;
 
 const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
   임대차계약서: '임대차계약서',
@@ -38,9 +47,18 @@ const COLORS = {
   riskLow: '#4CAF50',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
+  infoBg: 'rgba(120, 144, 156, 0.12)',
+  infoText: '#50636F',
   errorBg: 'rgba(140, 7, 7, 0.08)',
   errorText: '#8C0707',
 } as const;
+
+const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumentType>> = {
+  등기부등본: 'registry',
+  건축물대장: 'ledger',
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function DocumentAnalysisModal({
   isOpen,
@@ -54,16 +72,23 @@ export default function DocumentAnalysisModal({
   const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
   const [reportHtml, setReportHtml] = useState<string | null>(null);
   const [fileKey, setFileKey] = useState<string | null>(null);
+  const [isIssuingDocument, setIsIssuingDocument] = useState(false);
+  const [issuanceStatus, setIssuanceStatus] = useState<IssuanceStatusData | null>(null);
+  const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const issuanceRunRef = useRef(0);
 
   if (!isOpen) {
     return null;
   }
 
   const title = DOCUMENT_LABELS[docType];
+  const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
+  const canUseBackendIssuance = Boolean(backendIssuanceType && env.devNestId);
 
   const resetState = () => {
+    issuanceRunRef.current += 1;
     setFile(null);
     setPreviewUrl(null);
     setIsDragging(false);
@@ -71,6 +96,9 @@ export default function DocumentAnalysisModal({
     setAnalysisResult(null);
     setReportHtml(null);
     setFileKey(null);
+    setIsIssuingDocument(false);
+    setIssuanceStatus(null);
+    setIssuedDocumentUrl(null);
     setNotice(null);
   };
 
@@ -238,6 +266,106 @@ export default function DocumentAnalysisModal({
     }
   };
 
+  const pollIssuanceStatus = async (
+    nestId: string,
+    documentType: AnalysisDocumentType,
+    taskId: string,
+    runId: number,
+  ) => {
+    for (let attempt = 0; attempt < ISSUANCE_MAX_POLL_ATTEMPTS; attempt += 1) {
+      const status = await analysisAPI.getIssuanceStatus(nestId, documentType, taskId);
+
+      if (issuanceRunRef.current !== runId) {
+        return null;
+      }
+
+      setIssuanceStatus(status);
+
+      if (status.status === 'SUCCESS' || status.status === 'FAILED') {
+        return status;
+      }
+
+      await wait(ISSUANCE_POLL_INTERVAL_MS);
+    }
+
+    return null;
+  };
+
+  const handleRequestIssuance = async () => {
+    if (!backendIssuanceType || !env.devNestId) {
+      setNotice({
+        kind: 'error',
+        message: '개발용 nestId가 설정되지 않아 백엔드 발급 테스트를 실행할 수 없습니다.',
+      });
+      return;
+    }
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+    setIssuedDocumentUrl(null);
+    setIssuanceStatus(null);
+    setNotice({
+      kind: 'info',
+      message: `${title} 백엔드 발급 요청을 접수했고 상태를 확인하는 중입니다.`,
+    });
+
+    try {
+      const request = await analysisAPI.requestIssuance(env.devNestId, backendIssuanceType);
+
+      if (issuanceRunRef.current !== runId) {
+        return;
+      }
+
+      setIssuanceStatus({
+        task_id: request.task_id,
+        status: request.status,
+        file_url: null,
+        error_code: null,
+      });
+
+      const status = await pollIssuanceStatus(env.devNestId, backendIssuanceType, request.task_id, runId);
+
+      if (issuanceRunRef.current !== runId) {
+        return;
+      }
+
+      if (!status) {
+        setNotice({
+          kind: 'error',
+          message: '백엔드 발급 상태 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setIssuedDocumentUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료되었습니다. 아래 버튼에서 파일을 열 수 있습니다.`,
+        });
+        return;
+      }
+
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
+          : `${title} 발급에 실패했습니다.`,
+      });
+    } catch (error) {
+      console.error('Backend issuance request failed:', error);
+      setNotice({
+        kind: 'error',
+        message: `${title} 백엔드 발급 요청 중 오류가 발생했습니다.`,
+      });
+    } finally {
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
+    }
+  };
+
   const handleDownloadPDF = async () => {
     if (!analysisResult) {
       setNotice({
@@ -311,8 +439,18 @@ export default function DocumentAnalysisModal({
           marginBottom: '20px',
           padding: '14px 16px',
           borderRadius: '10px',
-          backgroundColor: notice.kind === 'success' ? COLORS.successBg : COLORS.errorBg,
-          color: notice.kind === 'success' ? COLORS.successText : COLORS.errorText,
+          backgroundColor:
+            notice.kind === 'success'
+              ? COLORS.successBg
+              : notice.kind === 'info'
+                ? COLORS.infoBg
+                : COLORS.errorBg,
+          color:
+            notice.kind === 'success'
+              ? COLORS.successText
+              : notice.kind === 'info'
+                ? COLORS.infoText
+                : COLORS.errorText,
           fontSize: '13px',
           lineHeight: '1.6',
           whiteSpace: 'pre-line',
@@ -593,6 +731,111 @@ export default function DocumentAnalysisModal({
               현재는 레거시 문서 분석 경로를 사용 중입니다. 문서 종류에 따라 결과 형식이 다를 수 있고,
               리포트 생성이나 메일 발송이 지연될 수 있습니다.
             </div>
+
+            {backendIssuanceType ? (
+              <div
+                style={{
+                  backgroundColor: COLORS.bgSub,
+                  borderRadius: '10px',
+                  padding: '16px',
+                  marginBottom: '20px',
+                  border: `1px solid ${COLORS.border}`,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: '220px' }}>
+                    <h4
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: '700',
+                        color: COLORS.textMain,
+                        margin: '0 0 8px',
+                      }}
+                    >
+                      백엔드 발급 테스트
+                    </h4>
+                    <p
+                      style={{
+                        fontSize: '13px',
+                        lineHeight: '1.6',
+                        color: COLORS.textSub,
+                        margin: 0,
+                      }}
+                    >
+                      {canUseBackendIssuance
+                        ? 'dev용 nestId가 설정되어 있으면 새 백엔드 발급 API로 문서 발급과 상태 조회를 테스트할 수 있습니다.'
+                        : 'VITE_DEV_NEST_ID가 설정되지 않아 새 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
+                    </p>
+                    {issuanceStatus ? (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          fontSize: '12px',
+                          lineHeight: '1.6',
+                          color: COLORS.textSub,
+                        }}
+                      >
+                        <div>작업 상태: {issuanceStatus.status}</div>
+                        <div>task_id: {issuanceStatus.task_id}</div>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <button
+                      onClick={handleRequestIssuance}
+                      disabled={!canUseBackendIssuance || isIssuingDocument}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor:
+                          !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : COLORS.primary,
+                        color: '#FFFFFF',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        cursor:
+                          !canUseBackendIssuance || isIssuingDocument ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isIssuingDocument ? '발급 상태 확인 중...' : '백엔드 발급 요청'}
+                    </button>
+
+                    {issuedDocumentUrl ? (
+                      <button
+                        onClick={() => window.open(issuedDocumentUrl, '_blank')}
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: '8px',
+                          border: `1px solid ${COLORS.primary}`,
+                          backgroundColor: COLORS.bgCard,
+                          color: COLORS.primary,
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        발급 문서 열기
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             {file && !analysisResult ? (
               <button

@@ -15,6 +15,7 @@ const legacyChecklistWebhookUrl =
   import.meta.env.VITE_LEGACY_CHECKLIST_WEBHOOK_URL ||
   import.meta.env.VITE_N8N_CHECKLIST_WEBHOOK_URL ||
   '/api/checklist';
+const devNestId = import.meta.env.VITE_DEV_NEST_ID?.trim() || '';
 
 export const env = {
   apiBaseUrl,
@@ -22,6 +23,7 @@ export const env = {
   debug: import.meta.env.VITE_DEBUG === 'true',
   legacyScanWebhookUrl,
   legacyChecklistWebhookUrl,
+  devNestId,
 };
 
 export const validateEnv = () => {
@@ -46,6 +48,7 @@ export const validateEnv = () => {
       apiTimeout: env.apiTimeout,
       legacyScanWebhookUrl: env.legacyScanWebhookUrl,
       legacyChecklistWebhookUrl: env.legacyChecklistWebhookUrl,
+      devNestId: env.devNestId || '(not set)',
     });
   }
 
