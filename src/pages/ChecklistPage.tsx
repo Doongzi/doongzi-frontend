@@ -18,13 +18,11 @@ import {
   ScrollText,
   CheckCircle
 } from 'lucide-react';
-import { checklistAPI } from '../api/checklist';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
+import useChecklistPageState from '../components/checklist/useChecklistPageState';
 import type {
-  ActionNotice,
   ChecklistActionButton,
-  ChecklistItem,
   ChecklistTab,
 } from '../components/checklist/types';
 import Navigation from '../components/common/Navigation';
@@ -343,139 +341,33 @@ const initialChecklist: ChecklistTab[] = [
 ];
 
 export default function ChecklistPage() {
-  const [activeTab, setActiveTab] = useState<'before' | 'during' | 'after'>('before');
-  const [checklist, setChecklist] = useState<ChecklistTab[]>(initialChecklist);
-  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
-  
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
-  const [isExportingPDF, setIsExportingPDF] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
-
-  const currentTab = checklist.find(tab => tab.id === activeTab);
-  
-  const getAllCheckableItems = () => {
-    let totalItems = 0;
-    let completedItems = 0;
-    
-    currentTab?.items.forEach(item => {
-      if (item.isGroup && item.subItems) {
-        totalItems += item.subItems.length;
-        completedItems += item.subItems.filter(sub => sub.completed).length;
-      } else if (!item.isGroup) {
-        totalItems += 1;
-        completedItems += item.completed ? 1 : 0;
-      }
-    });
-    
-    return { totalItems, completedItems };
-  };
-  
-  const { totalItems: currentTabItems, completedItems: currentTabCompleted } = getAllCheckableItems();
-  const currentTabProgress = currentTabItems > 0 ? (currentTabCompleted / currentTabItems) * 100 : 0;
-
-  const toggleItem = (itemId: string) => {
-    setChecklist(prev => prev.map(tab => ({
-      ...tab,
-      items: tab.items.map(item =>
-        item.id === itemId ? { ...item, completed: !item.completed } : item
-      )
-    })));
-  };
-  
-  const toggleSubItem = (itemId: string, subItemId: string) => {
-    setChecklist(prev => prev.map(tab => ({
-      ...tab,
-      items: tab.items.map(item => {
-        if (item.id === itemId && item.subItems) {
-          return {
-            ...item,
-            subItems: item.subItems.map(sub =>
-              sub.id === subItemId ? { ...sub, completed: !sub.completed } : sub
-            )
-          };
-        }
-        return item;
-      })
-    })));
-  };
-  
-  const isGroupCompleted = (item: ChecklistItem) => {
-    if (!item.subItems) return false;
-    return item.subItems.every(sub => sub.completed);
-  };
-
-  const toggleExpand = (itemId: string) => {
-    setExpandedItems(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(itemId)) {
-        newSet.delete(itemId);
-      } else {
-        newSet.add(itemId);
-      }
-      return newSet;
-    });
-  };
-
-  const isAllCompleted = currentTabCompleted === currentTabItems && currentTabItems > 0;
-
-  const handleExportPDF = async () => {
-    setActionNotice(null);
-    setIsExportingPDF(true);
-    try {
-      const result = await checklistAPI.exportPDF(checklist);
-      if (result.success && result.downloadUrl) {
-        window.open(result.downloadUrl, '_blank');
-        setActionNotice({
-          kind: 'success',
-          message: '체크리스트 PDF 링크를 열었습니다.',
-        });
-      } else {
-        setActionNotice({
-          kind: 'error',
-          message: 'PDF 생성에 실패했습니다.',
-        });
-      }
-    } catch (error) {
-      console.error('PDF 생성 실패:', error);
-      setActionNotice({
-        kind: 'error',
-        message: 'PDF 생성 중 오류가 발생했습니다.',
-      });
-    } finally {
-      setIsExportingPDF(false);
-    }
-  };
-
-  const handleSendEmail = async () => {
-    setActionNotice(null);
-    setIsSendingEmail(true);
-    try {
-      const result = await checklistAPI.sendEmail('user@example.com', checklist);
-      if (result.success) {
-        setActionNotice({
-          kind: 'success',
-          message: result.message || '이메일 전송 요청을 완료했습니다.',
-        });
-      } else {
-        setActionNotice({
-          kind: 'error',
-          message: result.message || '이메일 전송에 실패했습니다.',
-        });
-      }
-    } catch (error) {
-      console.error('이메일 전송 실패:', error);
-      setActionNotice({
-        kind: 'error',
-        message: '이메일 전송 중 오류가 발생했습니다.',
-      });
-    } finally {
-      setIsSendingEmail(false);
-    }
-  };
+  const {
+    activeTab,
+    setActiveTab,
+    checklist,
+    expandedItems,
+    currentTab,
+    currentTabItems,
+    currentTabCompleted,
+    currentTabProgress,
+    isAllCompleted,
+    isExportingPDF,
+    isSendingEmail,
+    actionNotice,
+    setActionNotice,
+    toggleItem,
+    toggleSubItem,
+    isGroupCompleted,
+    toggleExpand,
+    handleExportPDF,
+    handleSendEmail,
+  } = useChecklistPageState({
+    initialChecklist,
+  });
 
   const handleCheckInsurance = () => {
     setActionNotice(null);
