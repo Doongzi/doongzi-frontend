@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { routes } from '../../routes/paths';
 
 interface HeaderProps {
   title: string;
@@ -9,6 +11,7 @@ interface HeaderProps {
 
 export function Header({ title, showBack = false, showLogin = false }: HeaderProps) {
   const navigate = useNavigate();
+  const { isLoggedIn } = useAuth();
 
   return (
     <header style={{
@@ -49,16 +52,20 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
       </div>
 
       {showLogin && (
-        <button style={{
-          backgroundColor: 'transparent',
-          border: '1px solid var(--color-accent-green)',
-          color: 'var(--color-accent-green)',
-          padding: '8px 16px',
-          borderRadius: 'var(--radius-full)',
-          fontSize: '14px',
-          fontWeight: '500'
-        }}>
-          로그인
+        <button
+          onClick={() => navigate(isLoggedIn ? routes.profile : routes.login)}
+          style={{
+            backgroundColor: 'transparent',
+            border: '1px solid var(--color-accent-green)',
+            color: 'var(--color-accent-green)',
+            padding: '8px 16px',
+            borderRadius: 'var(--radius-full)',
+            fontSize: '14px',
+            fontWeight: '500',
+            cursor: 'pointer',
+          }}
+        >
+          {isLoggedIn ? '마이페이지' : '로그인'}
         </button>
       )}
     </header>

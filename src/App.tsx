@@ -7,6 +7,7 @@ import SignupPage from './pages/SignupPage';
 import ProfilePage from './pages/ProfilePage';
 import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
 import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './routes/ProtectedRoute';
 import { routes } from './routes/paths';
 
 function AppContent() {
@@ -15,10 +16,12 @@ function AppContent() {
       <Route path={routes.home} element={<HomePage />} />
       <Route path={routes.login} element={<LoginPage />} />
       <Route path={routes.signup} element={<SignupPage />} />
-      <Route path={routes.checklist} element={<ChecklistPage />} />
-      <Route path={routes.scan} element={<ScanPage />} />
-      <Route path={routes.profile} element={<ProfilePage />} />
       <Route path={routes.profileNestNew} element={<ProfileNestCreatePage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path={routes.checklist} element={<ChecklistPage />} />
+        <Route path={routes.scan} element={<ScanPage />} />
+        <Route path={routes.profile} element={<ProfilePage />} />
+      </Route>
       <Route path={routes.legacyMyPage} element={<Navigate to={routes.profile} replace />} />
       <Route path="*" element={<Navigate to={routes.home} replace />} />
     </Routes>

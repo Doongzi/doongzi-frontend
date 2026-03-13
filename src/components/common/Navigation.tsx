@@ -1,4 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { authAPI } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
 import { isProfileRoute, routes } from '../../routes/paths';
 
@@ -6,6 +8,7 @@ export default function Navigation() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoggedIn, logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const COLORS = {
     bgTranslucent: 'rgba(242, 229, 213, 0.3)',
@@ -38,6 +41,24 @@ export default function Navigation() {
     transition: 'all 0.2s ease',
     backgroundColor: isActivePath(path) ? COLORS.activeBg : 'transparent',
   });
+
+  const handleLogout = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      await authAPI.logout();
+    } catch (error) {
+      console.error('Failed to logout from backend:', error);
+    } finally {
+      logout();
+      navigate(routes.home, { replace: true });
+      setIsLoggingOut(false);
+    }
+  };
 
   return (
     <nav
@@ -136,19 +157,21 @@ export default function Navigation() {
           </>
         ) : (
           <button
-            onClick={logout}
+            onClick={handleLogout}
+            disabled={isLoggingOut}
             style={{
               backgroundColor: COLORS.activeBg,
               border: `1px solid ${COLORS.border}`,
               color: COLORS.primary,
               fontSize: '14px',
               fontWeight: '600',
-              cursor: 'pointer',
+              cursor: isLoggingOut ? 'not-allowed' : 'pointer',
               padding: '8px 20px',
               borderRadius: '20px',
+              opacity: isLoggingOut ? 0.7 : 1,
             }}
           >
-            로그아웃
+            {isLoggingOut ? '로그아웃 중...' : '로그아웃'}
           </button>
         )}
       </div>
