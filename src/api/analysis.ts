@@ -6,6 +6,9 @@ import type {
   IssuanceStatusData,
 } from '../types/analysis';
 
+const DEFAULT_ISSUANCE_POLL_INTERVAL_MS = 2000;
+const DEFAULT_ISSUANCE_MAX_ATTEMPTS = 15;
+
 const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
     throw new Error('API response data is missing.');
@@ -14,8 +17,17 @@ const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
   return response.data;
 };
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const createIssuancePath = (nestId: string, documentType: AnalysisDocumentType) =>
   `/nests/${nestId}/analysis/${documentType}/issue`;
+
+export type AnalysisIssuancePollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: IssuanceStatusData) => void;
+};
 
 export const analysisAPI = {
   requestIssuance: async (
@@ -53,4 +65,31 @@ export const analysisAPI = {
 
   getLedgerIssuanceStatus: async (nestId: string, taskId: string) =>
     analysisAPI.getIssuanceStatus(nestId, 'ledger', taskId),
+};
+
+export const pollIssuanceUntilSettled = async (
+  nestId: string,
+  documentType: AnalysisDocumentType,
+  taskId: string,
+  options: AnalysisIssuancePollOptions = {},
+): Promise<IssuanceStatusData | null> => {
+  const intervalMs = options.intervalMs ?? DEFAULT_ISSUANCE_POLL_INTERVAL_MS;
+  const maxAttempts = options.maxAttempts ?? DEFAULT_ISSUANCE_MAX_ATTEMPTS;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getIssuanceStatus(nestId, documentType, taskId);
+    options.onStatus?.(status);
+
+    if (status.status === 'SUCCESS' || status.status === 'FAILED') {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
 };

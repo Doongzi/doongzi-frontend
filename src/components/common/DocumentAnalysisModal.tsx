@@ -1,5 +1,5 @@
 import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
-import { analysisAPI } from '../../api/analysis';
+import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
 import { env } from '../../config/env';
@@ -25,8 +25,6 @@ type Notice = {
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
-const ISSUANCE_POLL_INTERVAL_MS = 2000;
-const ISSUANCE_MAX_POLL_ATTEMPTS = 15;
 
 const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
   임대차계약서: '임대차계약서',
@@ -57,8 +55,6 @@ const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumen
   등기부등본: 'registry',
   건축물대장: 'ledger',
 };
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function DocumentAnalysisModal({
   isOpen,
@@ -266,31 +262,6 @@ export default function DocumentAnalysisModal({
     }
   };
 
-  const pollIssuanceStatus = async (
-    nestId: string,
-    documentType: AnalysisDocumentType,
-    taskId: string,
-    runId: number,
-  ) => {
-    for (let attempt = 0; attempt < ISSUANCE_MAX_POLL_ATTEMPTS; attempt += 1) {
-      const status = await analysisAPI.getIssuanceStatus(nestId, documentType, taskId);
-
-      if (issuanceRunRef.current !== runId) {
-        return null;
-      }
-
-      setIssuanceStatus(status);
-
-      if (status.status === 'SUCCESS' || status.status === 'FAILED') {
-        return status;
-      }
-
-      await wait(ISSUANCE_POLL_INTERVAL_MS);
-    }
-
-    return null;
-  };
-
   const handleRequestIssuance = async () => {
     if (!backendIssuanceType || !env.devNestId) {
       setNotice({
@@ -324,7 +295,15 @@ export default function DocumentAnalysisModal({
         error_code: null,
       });
 
-      const status = await pollIssuanceStatus(env.devNestId, backendIssuanceType, request.task_id, runId);
+      const status = await pollIssuanceUntilSettled(
+        env.devNestId,
+        backendIssuanceType,
+        request.task_id,
+        {
+          shouldContinue: () => issuanceRunRef.current === runId,
+          onStatus: setIssuanceStatus,
+        },
+      );
 
       if (issuanceRunRef.current !== runId) {
         return;

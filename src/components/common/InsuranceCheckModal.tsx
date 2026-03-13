@@ -11,7 +11,10 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI } from '../../api/checklist';
+import { env } from '../../config/env';
+import type { AnalysisDocumentType, IssuanceStatusData } from '../../types/analysis';
 import type { InsuranceCheckItem } from '../../types/checklist';
 
 interface InsuranceCheckModalProps {
@@ -20,7 +23,7 @@ interface InsuranceCheckModalProps {
 }
 
 type Notice = {
-  kind: 'success' | 'error';
+  kind: 'success' | 'error' | 'info';
   message: string;
 };
 
@@ -42,8 +45,20 @@ const COLORS = {
   riskLow: '#4CAF50',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
+  infoBg: 'rgba(120, 144, 156, 0.12)',
+  infoText: '#50636F',
   errorBg: 'rgba(140, 7, 7, 0.08)',
   errorText: '#8C0707',
+} as const;
+
+const DOCUMENT_ISSUANCE_TYPE = {
+  registry: 'registry',
+  building: 'ledger',
+} as const satisfies Record<'registry' | 'building', AnalysisDocumentType>;
+
+const ISSUED_FILE_NAME = {
+  registry: 'registry-issued.pdf',
+  building: 'ledger-issued.pdf',
 } as const;
 
 export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckModalProps) {
@@ -56,6 +71,11 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
   const [isReviewMode, setIsReviewMode] = useState(false);
   const [currentReviewIndex, setCurrentReviewIndex] = useState(0);
   const [reviewAnswers, setReviewAnswers] = useState<Map<number, boolean>>(new Map());
+  const [issuanceStatus, setIssuanceStatus] = useState<Partial<Record<'registry' | 'building', IssuanceStatusData>>>({});
+  const [isIssuing, setIsIssuing] = useState<Record<'registry' | 'building', boolean>>({
+    registry: false,
+    building: false,
+  });
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const failItems = useMemo(
@@ -84,6 +104,11 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     setIsReviewMode(false);
     setCurrentReviewIndex(0);
     setReviewAnswers(new Map());
+    setIssuanceStatus({});
+    setIsIssuing({
+      registry: false,
+      building: false,
+    });
     setNotice(null);
     setIsAnalyzing(false);
   };
@@ -124,6 +149,98 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
     }
 
     setBuildingFile(file);
+  };
+
+  const loadIssuedFile = async (fileUrl: string, type: 'registry' | 'building') => {
+    const response = await fetch(fileUrl);
+
+    if (!response.ok) {
+      throw new Error(`Failed to download issued file: ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    const file = new File([blob], ISSUED_FILE_NAME[type], {
+      type: blob.type || 'application/pdf',
+    });
+
+    handleFileSelect(file, type);
+  };
+
+  const handleIssueFile = async (type: 'registry' | 'building') => {
+    if (!env.devNestId) {
+      setNotice({
+        kind: 'error',
+        message: '개발용 nestId가 설정되지 않아 백엔드 발급 테스트를 실행할 수 없습니다.',
+      });
+      return;
+    }
+
+    setIsIssuing((prev) => ({ ...prev, [type]: true }));
+    setNotice({
+      kind: 'info',
+      message:
+        type === 'registry'
+          ? '등기부등본 발급 요청을 접수했고 상태를 확인하는 중입니다.'
+          : '건축물대장 발급 요청을 접수했고 상태를 확인하는 중입니다.',
+    });
+
+    try {
+      const documentType = DOCUMENT_ISSUANCE_TYPE[type];
+      const request = await analysisAPI.requestIssuance(env.devNestId, documentType);
+      setIssuanceStatus((prev) => ({
+        ...prev,
+        [type]: {
+          task_id: request.task_id,
+          status: request.status,
+          file_url: null,
+          error_code: null,
+        },
+      }));
+
+      const status = await pollIssuanceUntilSettled(env.devNestId, documentType, request.task_id, {
+        onStatus: (nextStatus) => {
+          setIssuanceStatus((prev) => ({
+            ...prev,
+            [type]: nextStatus,
+          }));
+        },
+      });
+
+      if (!status) {
+        setNotice({
+          kind: 'error',
+          message: '백엔드 발급 상태 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.',
+        });
+        return;
+      }
+
+      if (status.status !== 'SUCCESS' || !status.file_url) {
+        setNotice({
+          kind: 'error',
+          message: status.error_code
+            ? `문서 발급에 실패했습니다. 오류 코드: ${status.error_code}`
+            : '문서 발급에 실패했습니다.',
+        });
+        return;
+      }
+
+      await loadIssuedFile(status.file_url, type);
+      setNotice({
+        kind: 'success',
+        message:
+          type === 'registry'
+            ? '등기부등본 발급 파일을 불러왔습니다. 기존 보험 점검 흐름에 바로 사용할 수 있습니다.'
+            : '건축물대장 발급 파일을 불러왔습니다. 기존 보험 점검 흐름에 바로 사용할 수 있습니다.',
+      });
+    } catch (error) {
+      console.error('Issued document load failed:', error);
+      setNotice({
+        kind: 'error',
+        message: '백엔드 발급 파일을 불러오는 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setIsIssuing((prev) => ({ ...prev, [type]: false }));
+    }
   };
 
   const handleAnalyze = async () => {
@@ -219,8 +336,18 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
           marginBottom: '20px',
           padding: '14px 16px',
           borderRadius: '10px',
-          backgroundColor: notice.kind === 'success' ? COLORS.successBg : COLORS.errorBg,
-          color: notice.kind === 'success' ? COLORS.successText : COLORS.errorText,
+          backgroundColor:
+            notice.kind === 'success'
+              ? COLORS.successBg
+              : notice.kind === 'info'
+                ? COLORS.infoBg
+                : COLORS.errorBg,
+          color:
+            notice.kind === 'success'
+              ? COLORS.successText
+              : notice.kind === 'info'
+                ? COLORS.infoText
+                : COLORS.errorText,
           fontSize: '13px',
           lineHeight: '1.6',
           whiteSpace: 'pre-line',
@@ -402,6 +529,109 @@ export default function InsuranceCheckModal({ isOpen, onClose }: InsuranceCheckM
                   file={buildingFile}
                   onSelect={(file) => handleFileSelect(file, 'building')}
                 />
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: COLORS.bgSub,
+                  borderRadius: '10px',
+                  padding: '16px',
+                  marginBottom: '24px',
+                  border: `1px solid ${COLORS.border}`,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: '220px' }}>
+                    <h4
+                      style={{
+                        fontSize: '15px',
+                        fontWeight: '700',
+                        color: COLORS.textMain,
+                        margin: '0 0 8px',
+                      }}
+                    >
+                      백엔드 문서 발급으로 채우기
+                    </h4>
+                    <p
+                      style={{
+                        fontSize: '13px',
+                        lineHeight: '1.6',
+                        color: COLORS.textSub,
+                        margin: 0,
+                      }}
+                    >
+                      {env.devNestId
+                        ? 'dev용 nestId가 설정되어 있으면 새 백엔드 발급 API로 등기부등본/건축물대장을 받아 현재 보험 점검 흐름에 바로 넣을 수 있습니다.'
+                        : 'VITE_DEV_NEST_ID가 설정되지 않아 새 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
+                    </p>
+                    {(issuanceStatus.registry || issuanceStatus.building) ? (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          fontSize: '12px',
+                          lineHeight: '1.6',
+                          color: COLORS.textSub,
+                        }}
+                      >
+                        {issuanceStatus.registry ? (
+                          <div>등기부등본 상태: {issuanceStatus.registry.status}</div>
+                        ) : null}
+                        {issuanceStatus.building ? (
+                          <div>건축물대장 상태: {issuanceStatus.building.status}</div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <button
+                      onClick={() => handleIssueFile('registry')}
+                      disabled={!env.devNestId || isIssuing.registry}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: !env.devNestId || isIssuing.registry ? '#CCCCCC' : COLORS.primary,
+                        color: '#FFFFFF',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        cursor: !env.devNestId || isIssuing.registry ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isIssuing.registry ? '등기부등본 발급 중...' : '등기부등본 발급'}
+                    </button>
+                    <button
+                      onClick={() => handleIssueFile('building')}
+                      disabled={!env.devNestId || isIssuing.building}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: !env.devNestId || isIssuing.building ? '#CCCCCC' : COLORS.primary,
+                        color: '#FFFFFF',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        cursor: !env.devNestId || isIssuing.building ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isIssuing.building ? '건축물대장 발급 중...' : '건축물대장 발급'}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div
