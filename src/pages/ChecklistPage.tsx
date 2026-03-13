@@ -25,6 +25,13 @@ import {
 import { checklistAPI } from '../api/checklist';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
+import type {
+  ActionNotice,
+  ChecklistActionButton,
+  ChecklistItem,
+  ChecklistSubItem,
+  ChecklistTab,
+} from '../components/checklist/types';
 import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
@@ -53,46 +60,7 @@ const COLORS = {
   noteBorder: '#A1887F'
 };
 
-type SubChecklistItem = {
-  id: string;
-  title: string;
-  whatIsIt: string;
-  whyDoIt: string;
-  additionalNote?: string;
-  completed: boolean;
-};
-
-type ChecklistItem = {
-  id: string;
-  title: string;
-  description?: string;
-  completed: boolean;
-  helpKeyword?: string;
-  whatIsIt?: string;
-  whyDoIt?: string;
-  subItems?: SubChecklistItem[];
-  buttons?: Array<{
-    label: string;
-    url?: string;
-    type?: 'primary' | 'secondary' | 'modal';
-  }>;
-  isGroup?: boolean;
-};
-
-type ChecklistTab = {
-  id: 'before' | 'during' | 'after';
-  name: string;
-  items: ChecklistItem[];
-};
-
 type DocumentModalType = '임대차계약서' | '등기부등본' | '건축물대장';
-
-type ChecklistActionButton = NonNullable<ChecklistItem['buttons']>[number];
-
-type ActionNotice = {
-  kind: 'success' | 'error' | 'info';
-  message: string;
-};
 
 const getItemIcon = (title: string) => {
   const iconProps = { size: 18, strokeWidth: 2 };
@@ -556,7 +524,7 @@ export default function ChecklistPage() {
     handlePendingAction(button.label);
   };
 
-  const renderSubItem = (parentId: string, subItem: SubChecklistItem) => {
+  const renderSubItem = (parentId: string, subItem: ChecklistSubItem) => {
     const isExpanded = expandedItems.has(subItem.id);
     
     return (

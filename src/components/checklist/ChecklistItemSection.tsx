@@ -1,48 +1,6 @@
 import type { ReactNode } from 'react';
 import { ChevronDown, ChevronUp, HelpCircle, Lightbulb } from 'lucide-react';
-
-type ChecklistActionButton = {
-  label: string;
-  url?: string;
-  type?: 'primary' | 'secondary' | 'modal';
-};
-
-type ChecklistSubItem = {
-  id: string;
-  title: string;
-  whatIsIt?: string;
-  whyDoIt?: string;
-  additionalNote?: string;
-  completed: boolean;
-};
-
-type ChecklistItem = {
-  id: string;
-  title: string;
-  completed: boolean;
-  whatIsIt?: string;
-  whyDoIt?: string;
-  subItems?: ChecklistSubItem[];
-  buttons?: ChecklistActionButton[];
-  isGroup?: boolean;
-};
-
-type ChecklistColors = {
-  bgCard: string;
-  bgSub: string;
-  primary: string;
-  accent: string;
-  textMain: string;
-  textSub: string;
-  border: string;
-  iconBg: string;
-  infoBg: string;
-  infoIcon: string;
-  whyBg: string;
-  whyIcon: string;
-  noteBg: string;
-  noteBorder: string;
-};
+import type { ChecklistActionButton, ChecklistColors, ChecklistItem, ChecklistSubItem } from './types';
 
 type ChecklistItemSectionProps = {
   item: ChecklistItem;

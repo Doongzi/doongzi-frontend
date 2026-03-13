@@ -1,11 +1,5 @@
 import { Download, Mail } from 'lucide-react';
-
-type ChecklistTabId = 'before' | 'during' | 'after';
-
-type ActionNotice = {
-  kind: 'success' | 'error' | 'info';
-  message: string;
-};
+import type { ActionNotice, ChecklistTabId } from './types';
 
 type ChecklistSummaryPanelProps = {
   activeTab: ChecklistTabId;
