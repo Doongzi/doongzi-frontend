@@ -1,15 +1,52 @@
-import { useState, useRef } from 'react';
-import { X, Upload, FileText, Download, Mail, AlertTriangle, Shield, CheckCircle } from 'lucide-react';
+import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
-import type { ScanResponse } from '../../types/analysis';
+import type { RiskGrade, ScanResponse } from '../../types/analysis';
+
+type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
-  docType: '임대차계약서' | '등기부등본' | '건축물대장';
+  docType: LegacyDocumentType;
 }
 
-export default function DocumentAnalysisModal({ isOpen, onClose, docType }: DocumentAnalysisModalProps) {
+type Notice = {
+  kind: 'success' | 'error';
+  message: string;
+};
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
+
+const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
+  임대차계약서: '임대차계약서',
+  등기부등본: '등기부등본',
+  건축물대장: '건축물대장',
+};
+
+const COLORS = {
+  bgCard: '#FFFFFF',
+  bgSub: '#F9F7F5',
+  primary: '#A68263',
+  primaryDark: '#8C6F5D',
+  textMain: '#402211',
+  textSub: '#857162',
+  border: '#E6D8CC',
+  riskHigh: '#F44336',
+  riskMedium: '#FFC107',
+  riskLow: '#4CAF50',
+  successBg: 'rgba(59, 122, 87, 0.08)',
+  successText: '#3B7A57',
+  errorBg: 'rgba(140, 7, 7, 0.08)',
+  errorText: '#8C0707',
+} as const;
+
+export default function DocumentAnalysisModal({
+  isOpen,
+  onClose,
+  docType,
+}: DocumentAnalysisModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -17,45 +54,95 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
   const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
   const [reportHtml, setReportHtml] = useState<string | null>(null);
   const [fileKey, setFileKey] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // [수정] 컬러 팔레트 정의
-  const COLORS = {
-    bgMain: '#F2E5D5',
-    bgCard: '#FFFFFF',
-    bgSub: '#F9F7F5',       // 연한 배경
-    primary: '#A68263',     // 브랜드 메인 (갈색)
-    primaryDark: '#8C6F5D', // 버튼 호버
-    textMain: '#402211',    // 메인 텍스트
-    textSub: '#857162',     // 보조 텍스트
-    textLight: '#999999',
-    border: '#E6D8CC',      // 테두리
-    accent: '#8C0707',      // 강조/경고 (필요 시)
-    riskHigh: '#F44336',
-    riskMedium: '#FFC107',
-    riskLow: '#4CAF50'
-  };
+  if (!isOpen) {
+    return null;
+  }
 
-  if (!isOpen) return null;
+  const title = DOCUMENT_LABELS[docType];
 
-  const handleClose = () => {
+  const resetState = () => {
     setFile(null);
     setPreviewUrl(null);
+    setIsDragging(false);
+    setIsAnalyzing(false);
     setAnalysisResult(null);
     setReportHtml(null);
     setFileKey(null);
+    setNotice(null);
+  };
+
+  const handleClose = () => {
+    resetState();
     onClose();
   };
 
-  const handleFileSelect = (selectedFile: File) => {
-    const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-    if (!validTypes.includes(selectedFile.type)) {
-      alert('PDF, JPG, PNG 파일만 업로드 가능합니다.');
+  const getRiskColor = (grade: RiskGrade) => {
+    switch (grade) {
+      case 'low':
+        return COLORS.riskLow;
+      case 'medium':
+        return COLORS.riskMedium;
+      case 'high':
+        return COLORS.riskHigh;
+    }
+  };
+
+  const getRiskLabel = (grade: RiskGrade) => {
+    switch (grade) {
+      case 'low':
+        return '낮음';
+      case 'medium':
+        return '주의';
+      case 'high':
+        return '위험';
+    }
+  };
+
+  const getRiskIcon = (grade: RiskGrade) => {
+    switch (grade) {
+      case 'low':
+        return <Shield size={24} />;
+      case 'medium':
+      case 'high':
+        return <AlertTriangle size={24} />;
+    }
+  };
+
+  const setPreviewForFile = (selectedFile: File) => {
+    if (selectedFile.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        setPreviewUrl((event.target?.result as string) ?? null);
+      };
+      reader.readAsDataURL(selectedFile);
       return;
     }
 
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      alert('파일 크기는 10MB를 초과할 수 없습니다.');
+    if (selectedFile.type === 'application/pdf') {
+      setPreviewUrl('pdf');
+      return;
+    }
+
+    setPreviewUrl(null);
+  };
+
+  const handleFileSelect = (selectedFile: File) => {
+    if (!ALLOWED_FILE_TYPES.has(selectedFile.type)) {
+      setNotice({
+        kind: 'error',
+        message: 'PDF, JPG, PNG 형식만 업로드할 수 있습니다.',
+      });
+      return;
+    }
+
+    if (selectedFile.size > MAX_FILE_SIZE) {
+      setNotice({
+        kind: 'error',
+        message: '파일 크기는 10MB 이하만 업로드할 수 있습니다.',
+      });
       return;
     }
 
@@ -63,51 +150,51 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
     setAnalysisResult(null);
     setReportHtml(null);
     setFileKey(null);
-
-    if (selectedFile.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPreviewUrl(e.target?.result as string);
-      };
-      reader.readAsDataURL(selectedFile);
-    } else if (selectedFile.type === 'application/pdf') {
-      setPreviewUrl('pdf');
-    }
+    setNotice(null);
+    setPreviewForFile(selectedFile);
   };
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(true);
   };
 
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(false);
-    const droppedFile = e.dataTransfer.files[0];
+
+    const droppedFile = event.dataTransfer.files[0];
     if (droppedFile) {
       handleFileSelect(droppedFile);
     }
   };
 
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
+  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0];
+
     if (selectedFile) {
       handleFileSelect(selectedFile);
     }
+
+    event.target.value = '';
   };
 
   const handleAnalyze = async () => {
     if (!file) {
-      alert('파일을 선택해주세요.');
+      setNotice({
+        kind: 'error',
+        message: '분석할 문서를 먼저 업로드해 주세요.',
+      });
       return;
     }
 
     setIsAnalyzing(true);
+    setNotice(null);
     setReportHtml(null);
     setFileKey(null);
 
@@ -115,23 +202,37 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
       const result = await checklistAPI.analyzeDocuments([file], docType);
       setAnalysisResult(result);
 
-      if (result.success) {
-        if (result.result) {
-          setReportHtml(result.result);
-        }
-        if (result.fileKey) {
-          setFileKey(result.fileKey);
-        }
-      } else {
-        alert(result.message || '분석에 실패했습니다.');
+      if (!result.success) {
+        setNotice({
+          kind: 'error',
+          message: result.message || '문서 분석에 실패했습니다.',
+        });
+        return;
+      }
+
+      if (result.result) {
+        setReportHtml(result.result);
+      }
+
+      if (result.fileKey) {
+        setFileKey(result.fileKey);
+      }
+
+      if (!result.result) {
+        setNotice({
+          kind: 'success',
+          message: result.message || '문서 분석 결과를 불러왔습니다.',
+        });
       }
     } catch (error: any) {
-      console.error('Analysis error:', error);
-      if (error.code === 'ECONNABORTED') {
-        alert('분석 시간이 길어지고 있습니다. 잠시 후 이메일로 결과가 전송됩니다.');
-      } else {
-        alert('분석 중 오류가 발생했습니다.');
-      }
+      console.error('Document analysis request failed:', error);
+      setNotice({
+        kind: 'error',
+        message:
+          error?.code === 'ECONNABORTED'
+            ? '분석 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.'
+            : '문서 분석 중 오류가 발생했습니다.',
+      });
     } finally {
       setIsAnalyzing(false);
     }
@@ -139,93 +240,147 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
 
   const handleDownloadPDF = async () => {
     if (!analysisResult) {
-      alert('분석 결과가 없습니다.');
+      setNotice({
+        kind: 'error',
+        message: '분석 결과가 있어야 PDF를 저장할 수 있습니다.',
+      });
       return;
     }
 
     try {
       const result = await checklistAPI.exportAnalysisPDF(
         analysisResult.analysis || analysisResult,
-        fileKey || undefined
+        fileKey || undefined,
       );
 
       if (result.success && result.downloadUrl) {
         window.open(result.downloadUrl, '_blank');
-        alert('PDF가 생성되었습니다!');
-      } else {
-        alert(result.message || 'PDF 생성에 실패했습니다.');
+        setNotice({
+          kind: 'success',
+          message: 'PDF 저장 링크를 열었습니다.',
+        });
+        return;
       }
+
+      setNotice({
+        kind: 'error',
+        message: result.message || 'PDF 저장에 실패했습니다.',
+      });
     } catch (error) {
-      console.error('PDF 다운로드 실패:', error);
-      alert('PDF 다운로드 중 오류가 발생했습니다.');
+      console.error('PDF download failed:', error);
+      setNotice({
+        kind: 'error',
+        message: 'PDF 저장 중 오류가 발생했습니다.',
+      });
     }
   };
 
   const handleSendEmail = async () => {
     if (!analysisResult) {
-      alert('분석 결과가 없습니다.');
+      setNotice({
+        kind: 'error',
+        message: '분석 결과가 있어야 메일로 보낼 수 있습니다.',
+      });
       return;
     }
 
     try {
       const result = await checklistAPI.sendAnalysisEmail(
         analysisResult.analysis || analysisResult,
-        fileKey || undefined
+        fileKey || undefined,
       );
-      
-      if (result.success) {
-        alert(result.message || '이메일이 전송되었습니다!');
-      } else {
-        alert(result.message || '이메일 전송에 실패했습니다.');
-      }
+
+      setNotice({
+        kind: result.success ? 'success' : 'error',
+        message:
+          result.message || (result.success ? '메일 발송 요청을 완료했습니다.' : '메일 발송에 실패했습니다.'),
+      });
     } catch (error) {
-      console.error('이메일 전송 실패:', error);
-      alert('이메일 전송 중 오류가 발생했습니다.');
+      console.error('Analysis email request failed:', error);
+      setNotice({
+        kind: 'error',
+        message: '메일 발송 중 오류가 발생했습니다.',
+      });
     }
   };
 
-  const getRiskColor = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return COLORS.riskLow;
-      case 'medium': return COLORS.riskMedium;
-      case 'high': return COLORS.riskHigh;
-      default: return COLORS.textLight;
-    }
-  };
+  const renderNotice = () =>
+    notice ? (
+      <div
+        style={{
+          marginBottom: '20px',
+          padding: '14px 16px',
+          borderRadius: '10px',
+          backgroundColor: notice.kind === 'success' ? COLORS.successBg : COLORS.errorBg,
+          color: notice.kind === 'success' ? COLORS.successText : COLORS.errorText,
+          fontSize: '13px',
+          lineHeight: '1.6',
+          whiteSpace: 'pre-line',
+        }}
+      >
+        {notice.message}
+      </div>
+    ) : null;
 
-  const getRiskLabel = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return '안전';
-      case 'medium': return '주의';
-      case 'high': return '위험';
-      default: return '알 수 없음';
-    }
-  };
-
-  const getRiskIcon = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return <Shield size={24} />;
-      case 'medium': return <AlertTriangle size={24} />;
-      case 'high': return <AlertTriangle size={24} />;
-    }
-  };
-
-  const getDocumentTitle = () => {
-    switch (docType) {
-      case '임대차계약서': return '계약서';
-      case '등기부등본': return '등기부등본';
-      case '건축물대장': return '건축물대장';
-    }
-  };
+  const renderActionButtons = () =>
+    analysisResult ? (
+      <div
+        style={{
+          display: 'flex',
+          gap: '12px',
+          marginTop: '20px',
+        }}
+      >
+        <button
+          onClick={handleDownloadPDF}
+          style={{
+            flex: 1,
+            padding: '12px',
+            borderRadius: '8px',
+            border: `1px solid ${COLORS.primary}`,
+            backgroundColor: COLORS.bgCard,
+            color: COLORS.primary,
+            fontSize: '15px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          <Download size={18} />
+          PDF 저장
+        </button>
+        <button
+          onClick={handleSendEmail}
+          style={{
+            flex: 1,
+            padding: '12px',
+            borderRadius: '8px',
+            border: 'none',
+            backgroundColor: COLORS.primary,
+            color: '#FFFFFF',
+            fontSize: '15px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+          }}
+        >
+          <Mail size={18} />
+          메일 보내기
+        </button>
+      </div>
+    ) : null;
 
   return (
     <div
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        inset: 0,
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
         display: 'flex',
         alignItems: 'center',
@@ -238,7 +393,7 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
       {reportHtml ? (
         <div
           style={{
-            backgroundColor: COLORS.bgCard, // [수정]
+            backgroundColor: COLORS.bgCard,
             borderRadius: '16px',
             width: '100%',
             maxWidth: '900px',
@@ -247,112 +402,57 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
             flexDirection: 'column',
             overflow: 'hidden',
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-            position: 'relative'
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
-          {/* 리포트 헤더 */}
-          <div style={{
-            padding: '16px 24px',
-            borderBottom: `1px solid ${COLORS.border}`, // [수정]
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            backgroundColor: COLORS.bgCard, // [수정]
-            flexShrink: 0
-          }}>
+          <div
+            style={{
+              padding: '16px 24px',
+              borderBottom: `1px solid ${COLORS.border}`,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexShrink: 0,
+            }}
+          >
             <h2 style={{ fontSize: '18px', fontWeight: '700', margin: 0, color: COLORS.textMain }}>
-              📄 {getDocumentTitle()} 정밀 분석 리포트
+              {title} 분석 리포트
             </h2>
-            <button
-              onClick={() => {
-                setReportHtml(null);
-                handleClose();
-              }}
-              style={{ border: 'none', background: 'none', cursor: 'pointer' }}
-            >
+            <button onClick={handleClose} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>
               <X size={24} color={COLORS.textSub} />
             </button>
           </div>
 
-          {/* HTML 내용 (Iframe) */}
-          <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
+          <div style={{ padding: '16px 24px 0', flexShrink: 0 }}>{renderNotice()}</div>
+
+          <div style={{ flex: 1, overflow: 'hidden' }}>
             <iframe
               srcDoc={reportHtml}
               style={{
                 width: '100%',
                 height: '100%',
                 border: 'none',
-                backgroundColor: '#f9f9f9'
+                backgroundColor: '#f9f9f9',
               }}
               title="Analysis Report"
             />
           </div>
 
-          {/* 리포트 하단 액션 버튼 영역 */}
-          <div style={{
-            padding: '16px 24px',
-            borderTop: `1px solid ${COLORS.border}`,
-            backgroundColor: COLORS.bgCard,
-            display: 'flex',
-            gap: '12px',
-            flexShrink: 0
-          }}>
-            <button
-              onClick={handleDownloadPDF}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '8px',
-                border: `1px solid ${COLORS.primary}`, // [수정] 테두리
-                backgroundColor: COLORS.bgCard,
-                color: COLORS.primary, // [수정] 텍스트
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = COLORS.bgSub}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = COLORS.bgCard}
-            >
-              <Download size={18} />
-              PDF로 저장
-            </button>
-            <button
-              onClick={handleSendEmail}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: COLORS.primary, // [수정] 메인 버튼
-                color: 'white',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = COLORS.primaryDark}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = COLORS.primary}
-            >
-              <Mail size={18} />
-              메일로 보내기
-            </button>
+          <div
+            style={{
+              padding: '16px 24px',
+              borderTop: `1px solid ${COLORS.border}`,
+              backgroundColor: COLORS.bgCard,
+              flexShrink: 0,
+            }}
+          >
+            {renderActionButtons()}
           </div>
         </div>
       ) : (
-        /* 파일 업로드 뷰 */
         <div
           style={{
-            backgroundColor: COLORS.bgCard, // [수정]
+            backgroundColor: COLORS.bgCard,
             borderRadius: '16px',
             width: '100%',
             maxWidth: '700px',
@@ -360,27 +460,19 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
             overflow: 'auto',
             boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
           }}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
-          {/* Header */}
           <div
             style={{
               padding: '24px',
-              borderBottom: `1px solid ${COLORS.border}`, // [수정]
+              borderBottom: `1px solid ${COLORS.border}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
             }}
           >
-            <h2
-              style={{
-                fontSize: '20px',
-                fontWeight: '700',
-                color: COLORS.textMain, // [수정]
-                margin: 0,
-              }}
-            >
-              {getDocumentTitle()} 정밀 분석
+            <h2 style={{ fontSize: '20px', fontWeight: '700', color: COLORS.textMain, margin: 0 }}>
+              {title} 분석
             </h2>
             <button
               onClick={handleClose}
@@ -389,33 +481,33 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                 height: '32px',
                 borderRadius: '50%',
                 border: 'none',
-                backgroundColor: COLORS.bgSub, // [수정]
+                backgroundColor: COLORS.bgSub,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                color: COLORS.textSub, // [수정]
+                color: COLORS.textSub,
               }}
             >
               <X size={20} />
             </button>
           </div>
 
-          {/* Content */}
           <div style={{ padding: '24px' }}>
-            {/* File Upload Area */}
+            {renderNotice()}
+
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
               style={{
-                border: `2px dashed ${isDragging ? COLORS.primary : COLORS.border}`, // [수정]
+                border: `2px dashed ${isDragging ? COLORS.primary : COLORS.border}`,
                 borderRadius: '12px',
                 padding: '40px 20px',
                 textAlign: 'center',
                 cursor: 'pointer',
-                backgroundColor: isDragging ? COLORS.bgSub : '#FAFAFA', // [수정]
+                backgroundColor: isDragging ? COLORS.bgSub : '#FAFAFA',
                 transition: 'all 0.2s',
                 marginBottom: '20px',
               }}
@@ -428,53 +520,26 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                 style={{ display: 'none' }}
               />
 
-              <Upload
-                size={48}
-                color={isDragging ? COLORS.primary : '#CCCCCC'} // [수정]
-                style={{ margin: '0 auto 16px' }}
-              />
+              <Upload size={48} color={isDragging ? COLORS.primary : '#CCCCCC'} style={{ margin: '0 auto 16px' }} />
 
-              <p
-                style={{
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
-                  margin: '0 0 8px 0',
-                }}
-              >
-                {file ? file.name : '파일을 여기에 드롭하거나 클릭하여 선택하세요'}
+              <p style={{ fontSize: '16px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 8px' }}>
+                {file ? file.name : '문서를 드래그하거나 클릭해서 선택해 주세요'}
               </p>
 
-              <p
-                style={{
-                  fontSize: '13px',
-                  color: COLORS.textSub, // [수정]
-                  margin: 0,
-                }}
-              >
-                PDF, JPG, PNG (최대 10MB)
-              </p>
+              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0 }}>PDF, JPG, PNG, 최대 10MB</p>
             </div>
 
-            {/* File Preview */}
-            {previewUrl && (
+            {previewUrl ? (
               <div
                 style={{
                   marginBottom: '20px',
                   padding: '16px',
-                  backgroundColor: COLORS.bgSub, // [수정]
+                  backgroundColor: COLORS.bgSub,
                   borderRadius: '8px',
                 }}
               >
-                <h4
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: COLORS.textMain, // [수정]
-                    marginBottom: '12px',
-                  }}
-                >
-                  파일 미리보기
+                <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
+                  업로드 미리보기
                 </h4>
 
                 {previewUrl === 'pdf' ? (
@@ -484,29 +549,16 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                       alignItems: 'center',
                       gap: '12px',
                       padding: '16px',
-                      backgroundColor: COLORS.bgCard, // [수정]
+                      backgroundColor: COLORS.bgCard,
                       borderRadius: '8px',
                     }}
                   >
                     <FileText size={40} color={COLORS.riskHigh} />
                     <div>
-                      <p
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          color: COLORS.textMain, // [수정]
-                          margin: '0 0 4px 0',
-                        }}
-                      >
+                      <p style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 4px' }}>
                         {file?.name}
                       </p>
-                      <p
-                        style={{
-                          fontSize: '12px',
-                          color: COLORS.textSub, // [수정]
-                          margin: 0,
-                        }}
-                      >
+                      <p style={{ fontSize: '12px', color: COLORS.textSub, margin: 0 }}>
                         {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}
                       </p>
                     </div>
@@ -514,21 +566,35 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                 ) : (
                   <img
                     src={previewUrl}
-                    alt="미리보기"
+                    alt="문서 미리보기"
                     style={{
                       width: '100%',
                       maxHeight: '300px',
                       objectFit: 'contain',
                       borderRadius: '8px',
-                      backgroundColor: COLORS.bgCard, // [수정]
+                      backgroundColor: COLORS.bgCard,
                     }}
                   />
                 )}
               </div>
-            )}
+            ) : null}
 
-            {/* Analyze Button */}
-            {file && !analysisResult && (
+            <div
+              style={{
+                backgroundColor: COLORS.bgSub,
+                borderRadius: '10px',
+                padding: '14px 16px',
+                marginBottom: '20px',
+                fontSize: '13px',
+                lineHeight: '1.6',
+                color: COLORS.textSub,
+              }}
+            >
+              현재는 레거시 문서 분석 경로를 사용 중입니다. 문서 종류에 따라 결과 형식이 다를 수 있고,
+              리포트 생성이나 메일 발송이 지연될 수 있습니다.
+            </div>
+
+            {file && !analysisResult ? (
               <button
                 onClick={handleAnalyze}
                 disabled={isAnalyzing}
@@ -537,7 +603,7 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                   padding: '14px',
                   borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: isAnalyzing ? '#CCCCCC' : COLORS.primary, // [수정]
+                  backgroundColor: isAnalyzing ? '#CCCCCC' : COLORS.primary,
                   color: '#FFFFFF',
                   fontSize: '15px',
                   fontWeight: '600',
@@ -546,37 +612,39 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px'
+                  gap: '8px',
                 }}
               >
                 {isAnalyzing ? (
                   <>
-                    <div style={{
-                      width: '16px',
-                      height: '16px',
-                      border: '2px solid #FFFFFF',
-                      borderTopColor: 'transparent',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite'
-                    }} />
-                    <span>정밀 분석 중... (최대 3분 소요)</span>
+                    <div
+                      style={{
+                        width: '16px',
+                        height: '16px',
+                        border: '2px solid #FFFFFF',
+                        borderTopColor: 'transparent',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite',
+                      }}
+                    />
+                    <span>문서를 분석하고 있습니다...</span>
                   </>
-                ) : '분석 시작하기'}
+                ) : (
+                  '문서 분석 시작'
+                )}
               </button>
-            )}
+            ) : null}
 
-            {/* Analysis Result (기존 JSON 기반 결과 뷰 - Fallback용) */}
-            {analysisResult && !reportHtml && (
+            {analysisResult && !reportHtml ? (
               <div
                 style={{
                   padding: '24px',
                   borderRadius: '12px',
-                  backgroundColor: COLORS.bgSub, // [수정]
+                  backgroundColor: COLORS.bgSub,
                   border: `2px solid ${getRiskColor(analysisResult.analysis.riskGrade)}`,
                   marginBottom: '20px',
                 }}
               >
-                {/* Risk Badge */}
                 <div
                   style={{
                     display: 'flex',
@@ -605,99 +673,70 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                         fontSize: '18px',
                         fontWeight: '700',
                         color: getRiskColor(analysisResult.analysis.riskGrade),
-                        margin: '0 0 4px 0',
+                        margin: '0 0 4px',
                       }}
                     >
                       {getRiskLabel(analysisResult.analysis.riskGrade)}
                     </h3>
-                    <p
-                      style={{
-                        fontSize: '14px',
-                        color: COLORS.textSub, // [수정]
-                        margin: 0,
-                      }}
-                    >
-                      {getDocumentTitle()} 분석 완료
-                    </p>
+                    <p style={{ fontSize: '14px', color: COLORS.textSub, margin: 0 }}>{title} 분석 결과</p>
                   </div>
                 </div>
 
-                {/* Summary */}
                 <div
                   style={{
                     padding: '16px',
                     borderRadius: '8px',
-                    backgroundColor: COLORS.bgCard, // [수정]
-                    marginBottom: '16px',
+                    backgroundColor: COLORS.bgCard,
+                    marginBottom: analysisResult.analysis.issues.length > 0 ? '16px' : 0,
                   }}
                 >
-                  <h4
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: COLORS.textMain, // [수정]
-                      marginBottom: '8px',
-                    }}
-                  >
+                  <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '8px' }}>
                     요약
                   </h4>
-                  <p
-                    style={{
-                      fontSize: '14px',
-                      color: '#424242',
-                      lineHeight: '1.6',
-                      margin: 0,
-                    }}
-                  >
+                  <p style={{ fontSize: '14px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
                     {analysisResult.analysis.summary}
                   </p>
                 </div>
 
-                {/* Issues */}
-                {analysisResult.analysis.issues.length > 0 && (
+                {analysisResult.analysis.issues.length > 0 ? (
                   <div>
-                    <h4
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: COLORS.textMain, // [수정]
-                        marginBottom: '12px',
-                      }}
-                    >
-                      주요 발견사항
+                    <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
+                      확인이 필요한 항목
                     </h4>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {analysisResult.analysis.issues.map((issue, index) => (
                         <div
-                          key={index}
+                          key={`${issue.title}-${index}`}
                           style={{
                             padding: '12px',
                             borderRadius: '8px',
-                            backgroundColor: COLORS.bgCard, // [수정]
+                            backgroundColor: COLORS.bgCard,
                             borderLeft: `3px solid ${
                               issue.severity === 'danger' ? COLORS.riskHigh : COLORS.riskMedium
                             }`,
                           }}
                         >
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: '8px',
-                            }}
-                          >
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
                             {issue.severity === 'danger' ? (
-                              <AlertTriangle size={16} color={COLORS.riskHigh} style={{ marginTop: '2px', flexShrink: 0 }} />
+                              <AlertTriangle
+                                size={16}
+                                color={COLORS.riskHigh}
+                                style={{ marginTop: '2px', flexShrink: 0 }}
+                              />
                             ) : (
-                              <CheckCircle size={16} color={COLORS.riskMedium} style={{ marginTop: '2px', flexShrink: 0 }} />
+                              <CheckCircle
+                                size={16}
+                                color={COLORS.riskMedium}
+                                style={{ marginTop: '2px', flexShrink: 0 }}
+                              />
                             )}
                             <div style={{ flex: 1 }}>
                               <p
                                 style={{
                                   fontSize: '13px',
                                   fontWeight: '600',
-                                  color: COLORS.textMain, // [수정]
-                                  margin: '0 0 4px 0',
+                                  color: COLORS.textMain,
+                                  margin: '0 0 4px',
                                 }}
                               >
                                 {issue.title}
@@ -705,7 +744,7 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                               <p
                                 style={{
                                   fontSize: '12px',
-                                  color: COLORS.textSub, // [수정]
+                                  color: COLORS.textSub,
                                   lineHeight: '1.5',
                                   margin: 0,
                                 }}
@@ -718,9 +757,11 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
                       ))}
                     </div>
                   </div>
-                )}
+                ) : null}
+
+                {renderActionButtons()}
               </div>
-            )}
+            ) : null}
           </div>
 
           <style>{`

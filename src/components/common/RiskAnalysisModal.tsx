@@ -10,50 +10,84 @@ interface RiskAnalysisModalProps {
 
 type PropertyType = '아파트' | '오피스텔' | '연립,다세대주택' | '단독,다가구';
 
+type RiskResult = {
+  riskLevel: 'safe' | 'warning' | 'danger';
+  ratio: number;
+  message: string;
+  graphData: {
+    safeLine: number;
+    current: number;
+  };
+  extraToWarning_만원: number;
+  extraToDanger_만원: number;
+  mortgageMessage: string;
+};
+
+type Notice = {
+  kind: 'success' | 'error';
+  message: string;
+};
+
+const PROPERTY_OPTIONS: Array<{ label: string; value: PropertyType }> = [
+  { label: '아파트', value: '아파트' },
+  { label: '오피스텔', value: '오피스텔' },
+  { label: '연립·다세대', value: '연립,다세대주택' },
+  { label: '단독·다가구', value: '단독,다가구' },
+];
+
+const COLORS = {
+  bgCard: '#FFFFFF',
+  bgSub: '#F9F7F5',
+  primary: '#A68263',
+  primaryDark: '#8C6F5D',
+  textMain: '#402211',
+  textSub: '#857162',
+  border: '#E6D8CC',
+  riskHigh: '#F44336',
+  riskMedium: '#FFC107',
+  riskLow: '#4CAF50',
+  successBg: 'rgba(59, 122, 87, 0.08)',
+  successText: '#3B7A57',
+  errorBg: 'rgba(140, 7, 7, 0.08)',
+  errorText: '#8C0707',
+} as const;
+
 export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModalProps) {
   const [address, setAddress] = useState('');
   const [deposit, setDeposit] = useState('');
   const [area, setArea] = useState('');
   const [propertyType, setPropertyType] = useState<PropertyType>('아파트');
-
   const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<{
-    riskLevel: 'safe' | 'warning' | 'danger';
-    ratio: number;
-    message: string;
-    graphData: {
-      safeLine: number;
-      current: number;
-    };
-    extraToWarning_만원: number;
-    extraToDanger_만원: number;
-    mortgageMessage: string;
-  } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [result, setResult] = useState<RiskResult | null>(null);
 
-  // [수정] 컬러 팔레트 정의
-  const COLORS = {
-    bgCard: '#FFFFFF',      // 카드 배경
-    bgSub: '#F9F7F5',       // 연한 배경
-    primary: '#A68263',     // 브랜드 메인 (갈색)
-    primaryDark: '#8C6F5D', // 버튼 호버
-    textMain: '#402211',    // 메인 텍스트
-    textSub: '#857162',     // 보조 텍스트
-    textLight: '#999999',
-    border: '#E6D8CC',      // 테두리
-    riskHigh: '#F44336',
-    riskMedium: '#FFC107',
-    riskLow: '#4CAF50'
+  if (!isOpen) {
+    return null;
+  }
+
+  const handleClose = () => {
+    setAddress('');
+    setDeposit('');
+    setArea('');
+    setPropertyType('아파트');
+    setIsLoading(false);
+    setNotice(null);
+    setResult(null);
+    onClose();
   };
-
-  if (!isOpen) return null;
 
   const handleAnalyze = async () => {
     if (!address || !deposit || !area) {
-      alert('모든 항목을 입력해주세요.');
+      setNotice({
+        kind: 'error',
+        message: '주소, 보증금, 전용면적을 모두 입력해 주세요.',
+      });
       return;
     }
 
     setIsLoading(true);
+    setNotice(null);
+
     try {
       const response = await checklistAPI.analyzeRisk({
         address,
@@ -62,73 +96,99 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
         propertyType,
       });
 
-      if (response.success && response.result) {
-        setResult(response.result);
-      } else {
-        alert('분석에 실패했습니다. 다시 시도해주세요.');
+      if (!response.success || !response.result) {
+        setNotice({
+          kind: 'error',
+          message: response.message || '위험도 분석 결과를 불러오지 못했습니다.',
+        });
+        return;
       }
+
+      setResult(response.result);
+      setNotice({
+        kind: 'success',
+        message: '위험도 분석 결과를 불러왔습니다.',
+      });
     } catch (error) {
       console.error('Risk analysis error:', error);
-      alert('분석 중 오류가 발생했습니다.');
+      setNotice({
+        kind: 'error',
+        message: '위험도 분석 중 오류가 발생했습니다.',
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleClose = () => {
-    setAddress('');
-    setDeposit('');
-    setArea('');
-    setPropertyType('아파트');
-    setResult(null);
-    onClose();
-  };
-
   const getRiskColor = (level: 'safe' | 'warning' | 'danger') => {
     switch (level) {
-      case 'safe': return COLORS.riskLow;
-      case 'warning': return COLORS.riskMedium;
-      case 'danger': return COLORS.riskHigh;
-      default: return COLORS.textLight;
+      case 'safe':
+        return COLORS.riskLow;
+      case 'warning':
+        return COLORS.riskMedium;
+      case 'danger':
+        return COLORS.riskHigh;
+      default:
+        return COLORS.textSub;
     }
   };
 
   const getRiskLabel = (level: 'safe' | 'warning' | 'danger') => {
     switch (level) {
-      case 'safe': return '안전';
-      case 'warning': return '주의';
-      case 'danger': return '위험';
-      default: return '알 수 없음';
+      case 'safe':
+        return '안전';
+      case 'warning':
+        return '주의';
+      case 'danger':
+        return '위험';
+      default:
+        return '미확인';
     }
   };
 
   const getRiskIcon = (level: 'safe' | 'warning' | 'danger') => {
     switch (level) {
-      case 'safe': return <Shield size={24} />;
-      case 'warning': return <TrendingUp size={24} />;
-      case 'danger': return <AlertTriangle size={24} />;
+      case 'safe':
+        return <Shield size={24} />;
+      case 'warning':
+        return <TrendingUp size={24} />;
+      case 'danger':
+        return <AlertTriangle size={24} />;
     }
   };
 
-  // 반원형 게이지 데이터 생성
-  const getGaugeData = () => {
-    // 3개 구간: 안전(0-70), 주의(70-80), 위험(80-100)
-    return [
-      { name: '안전', value: 70, color: COLORS.riskLow },
-      { name: '주의', value: 10, color: COLORS.riskMedium },
-      { name: '위험', value: 20, color: COLORS.riskHigh },
-    ];
-  };
+  const getGaugeData = () => [
+    { name: '안전', value: 70, color: COLORS.riskLow },
+    { name: '주의', value: 10, color: COLORS.riskMedium },
+    { name: '위험', value: 20, color: COLORS.riskHigh },
+  ];
 
-  // 바늘 각도 계산 (0-100% -> -90도 ~ 90도)
   const getNeedleAngle = () => {
     const ratio = result?.ratio || 0;
-    // ratio가 100을 넘을 수 있으므로 최대값을 100으로 제한
     const normalizedRatio = Math.min(ratio, 100);
-    return -90 + (normalizedRatio * 1.8);
+    return -90 + normalizedRatio * 1.8;
   };
 
-  const propertyTypes: PropertyType[] = ['아파트', '오피스텔', '연립,다세대주택', '단독,다가구'];
+  const renderNotice = () =>
+    notice ? (
+      <div
+        style={{
+          marginBottom: '20px',
+          padding: '14px 16px',
+          borderRadius: '10px',
+          backgroundColor: notice.kind === 'success' ? COLORS.successBg : COLORS.errorBg,
+          color: notice.kind === 'success' ? COLORS.successText : COLORS.errorText,
+          fontSize: '13px',
+          lineHeight: '1.6',
+          whiteSpace: 'pre-line',
+        }}
+      >
+        {notice.message}
+      </div>
+    ) : null;
+
+  const extraToWarning = result?.extraToWarning_만원 ?? 0;
+  const extraToDanger = result?.extraToDanger_만원 ?? 0;
 
   return (
     <div
@@ -157,13 +217,12 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
           overflow: 'auto',
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
         }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* Header */}
         <div
           style={{
             padding: '24px',
-            borderBottom: `1px solid ${COLORS.border}`, // [수정]
+            borderBottom: `1px solid ${COLORS.border}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -173,11 +232,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
             style={{
               fontSize: '20px',
               fontWeight: '700',
-              color: COLORS.textMain, // [수정]
+              color: COLORS.textMain,
               margin: 0,
             }}
           >
-            깡통전세 위험도 분석
+            전세가 위험도 분석
           </h2>
           <button
             onClick={handleClose}
@@ -186,58 +245,61 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
               height: '32px',
               borderRadius: '50%',
               border: 'none',
-              backgroundColor: COLORS.bgSub, // [수정]
+              backgroundColor: COLORS.bgSub,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
-              color: COLORS.textSub, // [수정]
+              color: COLORS.textSub,
             }}
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Content */}
         <div style={{ padding: '24px' }}>
-          {/* Input Form */}
+          {renderNotice()}
+
           <div style={{ marginBottom: '24px' }}>
-            {/* 도로명 주소 */}
             <div style={{ marginBottom: '16px' }}>
               <label
                 style={{
                   display: 'block',
                   fontSize: '14px',
                   fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   marginBottom: '8px',
                 }}
               >
-                도로명 주소
+                주소
               </label>
               <input
                 type="text"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="예: 서울특별시 강남구 테헤란로 123"
+                onChange={(event) => setAddress(event.target.value)}
+                placeholder="예: 서울시 강남구 테헤란로 123"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
                   borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`, // [수정]
+                  border: `1px solid ${COLORS.border}`,
                   fontSize: '14px',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   outline: 'none',
                   boxSizing: 'border-box',
                   marginBottom: '6px',
                 }}
-                onFocus={(e) => e.currentTarget.style.borderColor = COLORS.primary}
-                onBlur={(e) => e.currentTarget.style.borderColor = COLORS.border}
+                onFocus={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.primary;
+                }}
+                onBlur={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.border;
+                }}
               />
               <p
                 style={{
                   fontSize: '12px',
-                  color: COLORS.riskHigh, // [수정]
+                  color: COLORS.riskHigh,
                   margin: 0,
                   display: 'flex',
                   alignItems: 'center',
@@ -245,84 +307,89 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 }}
               >
                 <AlertTriangle size={14} />
-                <strong>반드시 도로명 주소를 입력해주세요 (지번 주소 불가)</strong>
+                주소가 정확할수록 분석 결과가 안정적입니다.
               </p>
             </div>
 
-            {/* 보증금 */}
             <div style={{ marginBottom: '16px' }}>
               <label
                 style={{
                   display: 'block',
                   fontSize: '14px',
                   fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   marginBottom: '8px',
                 }}
               >
-                전세보증금 (만원)
+                보증금 (만원)
               </label>
               <input
                 type="number"
                 value={deposit}
-                onChange={(e) => setDeposit(e.target.value)}
-                placeholder="예: 40000 (4억원)"
+                onChange={(event) => setDeposit(event.target.value)}
+                placeholder="예: 40000"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
                   borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`, // [수정]
+                  border: `1px solid ${COLORS.border}`,
                   fontSize: '14px',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   outline: 'none',
                   boxSizing: 'border-box',
                 }}
-                onFocus={(e) => e.currentTarget.style.borderColor = COLORS.primary}
-                onBlur={(e) => e.currentTarget.style.borderColor = COLORS.border}
+                onFocus={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.primary;
+                }}
+                onBlur={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.border;
+                }}
               />
             </div>
 
-            {/* 전용면적 */}
             <div style={{ marginBottom: '16px' }}>
               <label
                 style={{
                   display: 'block',
                   fontSize: '14px',
                   fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   marginBottom: '8px',
                 }}
               >
-                전용면적 (㎡)
+                전용면적 (m²)
               </label>
               <input
                 type="number"
                 value={area}
-                onChange={(e) => setArea(e.target.value)}
+                onChange={(event) => setArea(event.target.value)}
                 placeholder="예: 84"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
                   borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`, // [수정]
+                  border: `1px solid ${COLORS.border}`,
                   fontSize: '14px',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   outline: 'none',
                   boxSizing: 'border-box',
                 }}
-                onFocus={(e) => e.currentTarget.style.borderColor = COLORS.primary}
-                onBlur={(e) => e.currentTarget.style.borderColor = COLORS.border}
+                onFocus={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.primary;
+                }}
+                onBlur={(event) => {
+                  event.currentTarget.style.borderColor = COLORS.border;
+                }}
               />
             </div>
 
-            {/* 주택 타입 */}
             <div style={{ marginBottom: '20px' }}>
               <label
                 style={{
                   display: 'block',
                   fontSize: '14px',
                   fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
+                  color: COLORS.textMain,
                   marginBottom: '8px',
                 }}
               >
@@ -335,26 +402,41 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   gap: '8px',
                 }}
               >
-                {propertyTypes.map((type) => (
+                {PROPERTY_OPTIONS.map((option) => (
                   <button
-                    key={type}
-                    onClick={() => setPropertyType(type)}
+                    key={option.value}
+                    onClick={() => setPropertyType(option.value)}
                     style={{
                       padding: '12px',
                       borderRadius: '8px',
-                      border: propertyType === type ? 'none' : `1px solid ${COLORS.border}`,
-                      backgroundColor: propertyType === type ? COLORS.primary : COLORS.bgCard,
-                      color: propertyType === type ? '#FFFFFF' : COLORS.textSub,
+                      border: propertyType === option.value ? 'none' : `1px solid ${COLORS.border}`,
+                      backgroundColor: propertyType === option.value ? COLORS.primary : COLORS.bgCard,
+                      color: propertyType === option.value ? '#FFFFFF' : COLORS.textSub,
                       fontSize: '14px',
-                      fontWeight: propertyType === type ? '600' : '500',
+                      fontWeight: propertyType === option.value ? '600' : '500',
                       cursor: 'pointer',
                       transition: 'all 0.2s',
                     }}
                   >
-                    {type}
+                    {option.label}
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: COLORS.bgSub,
+                borderRadius: '10px',
+                padding: '14px 16px',
+                marginBottom: '20px',
+                fontSize: '13px',
+                lineHeight: '1.6',
+                color: COLORS.textSub,
+              }}
+            >
+              현재는 레거시 위험도 분석 경로를 사용 중입니다. 실제 시세나 권리관계와 차이가 있을 수 있으니
+              참고용으로만 확인해 주세요.
             </div>
 
             <button
@@ -365,50 +447,57 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 padding: '14px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor:
-                  isLoading || !address || !deposit || !area
-                    ? '#CCCCCC'
-                    : COLORS.primary, // [수정] 버튼 색상
+                backgroundColor: isLoading || !address || !deposit || !area ? '#CCCCCC' : COLORS.primary,
                 color: '#FFFFFF',
                 fontSize: '15px',
                 fontWeight: '600',
-                cursor:
-                  isLoading || !address || !deposit || !area
-                    ? 'not-allowed'
-                    : 'pointer',
+                cursor: isLoading || !address || !deposit || !area ? 'not-allowed' : 'pointer',
               }}
             >
-              {isLoading ? '분석 중...' : '위험도 분석하기'}
+              {isLoading ? '분석 중...' : '위험도 분석 시작'}
             </button>
           </div>
 
-          {/* Result Display */}
-          {result && (
+          {result ? (
             <div
               style={{
                 padding: '24px',
                 borderRadius: '12px',
-                backgroundColor: COLORS.bgSub, // [수정]
+                backgroundColor: COLORS.bgSub,
                 border: `2px solid ${getRiskColor(result.riskLevel)}`,
               }}
             >
-              {/* Semi-circle Gauge Chart */}
               <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-                {/* Score and Status */}
                 <div style={{ marginBottom: '12px' }}>
-                  <div style={{ fontSize: '48px', fontWeight: '700', color: getRiskColor(result.riskLevel), lineHeight: '1' }}>
+                  <div
+                    style={{
+                      fontSize: '48px',
+                      fontWeight: '700',
+                      color: getRiskColor(result.riskLevel),
+                      lineHeight: '1',
+                    }}
+                  >
                     {result.ratio.toFixed(1)}%
                   </div>
                   <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
-                    전세가율
+                    전세가 위험 비율
                   </div>
-                  <div style={{ fontSize: '18px', fontWeight: '600', color: getRiskColor(result.riskLevel), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                  <div
+                    style={{
+                      fontSize: '18px',
+                      fontWeight: '600',
+                      color: getRiskColor(result.riskLevel),
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                    }}
+                  >
                     {getRiskIcon(result.riskLevel)}
                     {getRiskLabel(result.riskLevel)}
                   </div>
                 </div>
 
-                {/* Semi-circle Gauge */}
                 <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
                   <PieChart width={300} height={160}>
                     <Pie
@@ -423,12 +512,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       dataKey="value"
                     >
                       {getGaugeData().map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
+                        <Cell key={`cell-${entry.name}-${index}`} fill={entry.color} />
                       ))}
                     </Pie>
                   </PieChart>
 
-                  {/* Needle */}
                   <div
                     style={{
                       position: 'absolute',
@@ -436,7 +524,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       left: '50%',
                       width: '2px',
                       height: '80px',
-                      backgroundColor: COLORS.textMain, // [수정] 바늘 색상
+                      backgroundColor: COLORS.textMain,
                       transformOrigin: 'bottom center',
                       transform: `translateX(-50%) rotate(${getNeedleAngle()}deg)`,
                       transition: 'transform 0.5s ease-out',
@@ -452,12 +540,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                         height: '0',
                         borderLeft: '6px solid transparent',
                         borderRight: '6px solid transparent',
-                        borderBottom: `12px solid ${COLORS.textMain}`, // [수정] 바늘 끝 색상
+                        borderBottom: `12px solid ${COLORS.textMain}`,
                       }}
                     />
                   </div>
 
-                  {/* Center dot */}
                   <div
                     style={{
                       position: 'absolute',
@@ -467,12 +554,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       width: '12px',
                       height: '12px',
                       borderRadius: '50%',
-                      backgroundColor: COLORS.textMain, // [수정]
+                      backgroundColor: COLORS.textMain,
                     }}
                   />
                 </div>
 
-                {/* Labels */}
                 <div
                   style={{
                     display: 'flex',
@@ -482,30 +568,35 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   }}
                 >
                   <span style={{ fontSize: '12px', color: COLORS.riskLow, fontWeight: '600' }}>
-                    안전<br />0-70%
+                    안전
+                    <br />
+                    0-70%
                   </span>
                   <span style={{ fontSize: '12px', color: COLORS.riskMedium, fontWeight: '600' }}>
-                    주의<br />70-80%
+                    주의
+                    <br />
+                    70-80%
                   </span>
                   <span style={{ fontSize: '12px', color: COLORS.riskHigh, fontWeight: '600' }}>
-                    위험<br />80-100%
+                    위험
+                    <br />
+                    80-100%
                   </span>
                 </div>
               </div>
 
-              {/* Message */}
               <div
                 style={{
                   padding: '16px',
                   borderRadius: '8px',
-                  backgroundColor: COLORS.bgCard, // [수정]
+                  backgroundColor: COLORS.bgCard,
                   marginBottom: '16px',
                 }}
               >
                 <p
                   style={{
                     fontSize: '14px',
-                    color: COLORS.textMain, // [수정]
+                    color: COLORS.textMain,
                     lineHeight: '1.6',
                     margin: 0,
                   }}
@@ -514,39 +605,62 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 </p>
               </div>
 
-              {/* 추가 정보 섹션 */}
-              {(result.extraToWarning_만원 > 0 || result.extraToDanger_만원 > 0) && (
-                <div style={{ padding: '16px', borderRadius: '8px', backgroundColor: '#FFF9E6', border: '1px solid #FFE082', marginBottom: '16px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#F57C00', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {(extraToWarning > 0 || extraToDanger > 0) ? (
+                <div
+                  style={{
+                    padding: '16px',
+                    borderRadius: '8px',
+                    backgroundColor: '#FFF9E6',
+                    border: '1px solid #FFE082',
+                    marginBottom: '16px',
+                  }}
+                >
+                  <h4
+                    style={{
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#F57C00',
+                      marginBottom: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
                     <AlertTriangle size={16} />
-                    위험도 변화 예측
+                    추가 확인 금액
                   </h4>
-                  {result.extraToWarning_만원 > 0 && (
+                  {extraToWarning > 0 ? (
                     <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: '0 0 6px 0' }}>
-                      • <strong style={{ color: COLORS.riskMedium }}>주의 단계</strong>까지: 추가 근저당 <strong>{result.extraToWarning_만원.toLocaleString()}만원</strong>
+                      주의 구간까지 남은 차이: <strong>{extraToWarning.toLocaleString()}만원</strong>
                     </p>
-                  )}
-                  {result.extraToDanger_만원 > 0 && (
+                  ) : null}
+                  {extraToDanger > 0 ? (
                     <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-                      • <strong style={{ color: COLORS.riskHigh }}>위험 단계</strong>까지: 추가 근저당 <strong>{result.extraToDanger_만원.toLocaleString()}만원</strong>
+                      위험 구간까지 남은 차이: <strong>{extraToDanger.toLocaleString()}만원</strong>
                     </p>
-                  )}
+                  ) : null}
                 </div>
-              )}
+              ) : null}
 
-              {/* 근저당 안내 메시지 */}
-              {result.mortgageMessage && (
-                <div style={{ padding: '16px', borderRadius: '8px', backgroundColor: '#E3F2FD', border: '1px solid #90CAF9' }}>
+              {result.mortgageMessage ? (
+                <div
+                  style={{
+                    padding: '16px',
+                    borderRadius: '8px',
+                    backgroundColor: '#E3F2FD',
+                    border: '1px solid #90CAF9',
+                  }}
+                >
                   <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#1976D2', marginBottom: '8px' }}>
-                    💡 근저당 확인 안내
+                    근저당 참고 메모
                   </h4>
                   <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
                     {result.mortgageMessage}
                   </p>
                 </div>
-              )}
+              ) : null}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
