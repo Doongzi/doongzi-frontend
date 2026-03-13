@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import {
   Download,
   Mail,
@@ -83,6 +83,15 @@ type ChecklistTab = {
   id: 'before' | 'during' | 'after';
   name: string;
   items: ChecklistItem[];
+};
+
+type DocumentModalType = '임대차계약서' | '등기부등본' | '건축물대장';
+
+type ChecklistActionButton = NonNullable<ChecklistItem['buttons']>[number];
+
+type ActionNotice = {
+  kind: 'success' | 'error' | 'info';
+  message: string;
 };
 
 const getItemIcon = (title: string) => {
@@ -362,12 +371,11 @@ export default function ChecklistPage() {
   
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
-  const [documentModalType, setDocumentModalType] = useState<'임대차계약서' | '등기부등본' | '건축물대장' | null>(null);
+  const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
-
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [checkInsuranceDeposit, setCheckInsuranceDeposit] = useState<number | null>(null);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
 
   const currentTab = checklist.find(tab => tab.id === activeTab);
   
@@ -437,64 +445,115 @@ export default function ChecklistPage() {
   const isAllCompleted = currentTabCompleted === currentTabItems && currentTabItems > 0;
 
   const handleExportPDF = async () => {
+    setActionNotice(null);
     setIsExportingPDF(true);
     try {
       const result = await checklistAPI.exportPDF(checklist);
       if (result.success && result.downloadUrl) {
         window.open(result.downloadUrl, '_blank');
-        alert('PDF가 생성되었습니다!');
+        setActionNotice({
+          kind: 'success',
+          message: '체크리스트 PDF 링크를 열었습니다.',
+        });
       } else {
-        alert('PDF 생성에 실패했습니다.');
+        setActionNotice({
+          kind: 'error',
+          message: 'PDF 생성에 실패했습니다.',
+        });
       }
     } catch (error) {
       console.error('PDF 생성 실패:', error);
-      alert('PDF 생성 중 오류가 발생했습니다.');
+      setActionNotice({
+        kind: 'error',
+        message: 'PDF 생성 중 오류가 발생했습니다.',
+      });
     } finally {
       setIsExportingPDF(false);
     }
   };
 
   const handleSendEmail = async () => {
+    setActionNotice(null);
+    setIsSendingEmail(true);
     try {
       const result = await checklistAPI.sendEmail('user@example.com', checklist);
       if (result.success) {
-        alert(result.message || '이메일이 전송되었습니다!');
+        setActionNotice({
+          kind: 'success',
+          message: result.message || '이메일 전송 요청을 완료했습니다.',
+        });
+      } else {
+        setActionNotice({
+          kind: 'error',
+          message: result.message || '이메일 전송에 실패했습니다.',
+        });
       }
     } catch (error) {
       console.error('이메일 전송 실패:', error);
-      alert('이메일 전송 중 오류가 발생했습니다.');
+      setActionNotice({
+        kind: 'error',
+        message: '이메일 전송 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setIsSendingEmail(false);
     }
   };
 
   const handleCheckInsurance = () => {
+    setActionNotice(null);
     setIsInsuranceModalOpen(true);
   };
 
   const handleAnalyzeRisk = () => {
+    setActionNotice(null);
     setIsRiskModalOpen(true);
   };
 
-  const handleInsuranceFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files ? Array.from(e.target.files) : [];
-    if (files.length === 0 || checkInsuranceDeposit === null) return;
+  const handleOpenDocumentModal = (docType: DocumentModalType) => {
+    setActionNotice(null);
+    setDocumentModalType(docType);
+    setIsDocumentModalOpen(true);
+  };
 
-    try {
-      alert("보증보험 가입 가능 여부를 확인 중입니다. 잠시만 기다려주세요...");
-      const result = await checklistAPI.checkInsurance(files[0], files[1], checkInsuranceDeposit);
-      if (result.success) {
-        alert(`[확인 결과]\n${result.message}\n\n${result.details || ''}`);
-      } else {
-        alert(`확인 실패: ${result.message}`);
-      }
-    } catch (error) {
-      console.error('보증보험 확인 실패:', error);
-      alert('보증보험 확인 중 오류가 발생했습니다.');
-    } finally {
-      setCheckInsuranceDeposit(null);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+  const handlePendingAction = (label: string) => {
+    setActionNotice({
+      kind: 'info',
+      message: `${label} 기능은 아직 연결 전입니다.`,
+    });
+  };
+
+  const handleActionButtonClick = (button: ChecklistActionButton) => {
+    if (button.url) {
+      window.open(button.url, '_blank');
+      return;
     }
+
+    if (button.label === '보증보험 가입 가능 여부 확인') {
+      handleCheckInsurance();
+      return;
+    }
+
+    if (button.label === '깡통전세 위험도 분석') {
+      handleAnalyzeRisk();
+      return;
+    }
+
+    if (button.label === '등기부등본 분석하러가기') {
+      handleOpenDocumentModal('등기부등본');
+      return;
+    }
+
+    if (button.label === '계약서 분석하러가기') {
+      handleOpenDocumentModal('임대차계약서');
+      return;
+    }
+
+    if (button.label === '건축물대장 분석하러가기') {
+      handleOpenDocumentModal('건축물대장');
+      return;
+    }
+
+    handlePendingAction(button.label);
   };
 
   const renderSubItem = (parentId: string, subItem: SubChecklistItem) => {
@@ -718,15 +777,6 @@ export default function ChecklistPage() {
     <div style={{ minHeight: '100vh', backgroundColor: COLORS.bgMain, paddingBottom: '80px' }}>
       <Navigation />
 
-      <input 
-        type="file" 
-        multiple 
-        ref={fileInputRef} 
-        style={{ display: 'none' }} 
-        onChange={handleInsuranceFileChange}
-        accept=".pdf,.jpg,.jpeg,.png"
-      />
-
       <div style={{ textAlign: 'center', padding: '20px 20px 60px', backgroundColor: COLORS.bgMain }}>
         <div style={{
           display: 'flex',
@@ -830,15 +880,57 @@ export default function ChecklistPage() {
                     color: '#FFFFFF',
                     fontSize: '13px',
                     fontWeight: '600',
-                    cursor: 'pointer'
+                    cursor: isSendingEmail ? 'not-allowed' : 'pointer',
+                    opacity: isSendingEmail ? 0.7 : 1
                   }}
                   onClick={handleSendEmail}
+                  disabled={isSendingEmail}
                 >
-                  <Mail size={14} />
-                  메일
+                  {isSendingEmail ? (
+                    <>
+                      <div style={{
+                        width: '14px',
+                        height: '14px',
+                        border: '2px solid #FFFFFF',
+                        borderTopColor: 'transparent',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite'
+                      }} />
+                      전송 중...
+                    </>
+                  ) : (
+                    <>
+                      <Mail size={14} />
+                      메일
+                    </>
+                  )}
                 </button>
               </div>
             </div>
+
+            {actionNotice && (
+              <div style={{
+                marginBottom: '20px',
+                padding: '14px 16px',
+                borderRadius: '12px',
+                backgroundColor:
+                  actionNotice.kind === 'success'
+                    ? 'rgba(59, 122, 87, 0.08)'
+                    : actionNotice.kind === 'error'
+                      ? 'rgba(140, 7, 7, 0.08)'
+                      : 'rgba(120, 144, 156, 0.12)',
+                color:
+                  actionNotice.kind === 'success'
+                    ? '#3B7A57'
+                    : actionNotice.kind === 'error'
+                      ? '#8C0707'
+                      : '#5F6F7A',
+                fontSize: '13px',
+                lineHeight: '1.6'
+              }}>
+                {actionNotice.message}
+              </div>
+            )}
 
             <div style={{
               display: 'grid',
@@ -1040,28 +1132,7 @@ export default function ChecklistPage() {
                             {item.buttons.map((button, btnIndex) => (
                               <button
                                 key={btnIndex}
-                                onClick={() => {
-                                  if (button.url) {
-                                    window.open(button.url, '_blank');
-                                  } else if (button.label === '보증보험 가입 가능 여부 확인') {
-                                    handleCheckInsurance();
-                                  } else if (button.label === '깡통전세 위험도 분석') {
-                                    handleAnalyzeRisk();
-                                  } else if (button.label === '등기부등본 분석하러가기') {
-                                    setDocumentModalType('등기부등본');
-                                    setIsDocumentModalOpen(true);
-                                  } else if (button.label === '계약서 분석하러가기') {
-                                    setDocumentModalType('임대차계약서');
-                                    setIsDocumentModalOpen(true);
-                                  } else if (button.label === '건축물대장 분석하러가기') {
-                                    setDocumentModalType('건축물대장');
-                                    setIsDocumentModalOpen(true);
-                                  } else if (button.type === 'primary') {
-                                    console.log('문서 분석 요청:', button.label);
-                                  } else if (button.type === 'modal') {
-                                    alert('준비 중입니다.');
-                                  }
-                                }}
+                                onClick={() => handleActionButtonClick(button)}
                                 style={{
                                   flex: '1 1 auto',
                                   minWidth: '140px',
@@ -1269,28 +1340,7 @@ export default function ChecklistPage() {
                           {item.buttons.map((button, btnIndex) => (
                             <button
                               key={btnIndex}
-                              onClick={() => {
-                                if (button.url) {
-                                  window.open(button.url, '_blank');
-                                } else if (button.label === '보증보험 가입 가능 여부 확인') {
-                                  handleCheckInsurance();
-                                } else if (button.label === '깡통전세 위험도 분석') {
-                                  handleAnalyzeRisk();
-                                } else if (button.label === '등기부등본 분석하러가기') {
-                                  setDocumentModalType('등기부등본');
-                                  setIsDocumentModalOpen(true);
-                                } else if (button.label === '계약서 분석하러가기') {
-                                  setDocumentModalType('임대차계약서');
-                                  setIsDocumentModalOpen(true);
-                                } else if (button.label === '건축물대장 분석하러가기') {
-                                  setDocumentModalType('건축물대장');
-                                  setIsDocumentModalOpen(true);
-                                } else if (button.type === 'primary') {
-                                  console.log('문서 분석 요청:', button.label);
-                                } else if (button.type === 'modal') {
-                                  alert('준비 중입니다.');
-                                }
-                              }}
+                              onClick={() => handleActionButtonClick(button)}
                               style={{
                                 flex: '1 1 auto',
                                 minWidth: '140px',
