@@ -23,6 +23,7 @@ import {
   Lightbulb
 } from 'lucide-react';
 import { checklistAPI } from '../api/checklist';
+import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
 import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
@@ -772,6 +773,8 @@ export default function ChecklistPage() {
     );
   };
 
+  void renderSubItem;
+
   return (
     <div style={{ minHeight: '100vh', backgroundColor: COLORS.bgMain, paddingBottom: '80px' }}>
       <Navigation />
@@ -835,320 +838,36 @@ export default function ChecklistPage() {
           <div style={{
             padding: '20px 28px 28px'
           }}>
-            {currentTab?.items.map((item) => {
-              if (item.isGroup && item.subItems) {
-                const isGroupExpanded = expandedItems.has(item.id);
-                const groupCompleted = isGroupCompleted(item);
-                
-                return (
-                  <div key={item.id} style={{
-                    marginBottom: '16px',
-                    borderLeft: `4px solid ${COLORS.primary}`,
-                    borderTop: `1px solid ${COLORS.border}`,
-                    borderRight: `1px solid ${COLORS.border}`,
-                    borderBottom: `1px solid ${COLORS.border}`,
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: '12px',
-                    paddingLeft: '16px',
-                    paddingRight: '16px',
-                    marginRight: '2px'
-                  }}>
-                    <div
-                      style={{
-                        padding: '16px 4px 16px 4px',
-                        borderRadius: '12px',
-                        marginBottom: isGroupExpanded ? '12px' : '0',
-                        cursor: 'pointer'
-                      }}
-                      onClick={() => toggleExpand(item.id)}
-                    >
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '12px'
-                      }}>
-                        <div style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: '50%',
-                          backgroundColor: groupCompleted ? COLORS.primary : '#DBCBBF',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          color: '#FFFFFF'
-                        }}>
-                          {getItemIcon(item.title)}
-                        </div>
-
-                        <div style={{ flex: 1 }}>
-                          <h4 style={{
-                            fontSize: '15px',
-                            fontWeight: '700',
-                            color: groupCompleted ? '#999999' : COLORS.textMain,
-                            textDecoration: groupCompleted ? 'line-through' : 'none',
-                            margin: 0
-                          }}>
-                            {item.title}
-                          </h4>
-                        </div>
-
-                        <div style={{ color: COLORS.textSub }}>
-                          {isGroupExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                        </div>
-                      </div>
-                    </div>
-
-                    {isGroupExpanded && (
-                      <>
-                        {item.subItems.map(subItem => renderSubItem(item.id, subItem))}
-
-                        {item.buttons && item.buttons.length > 0 && (
-                          <div style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: '10px',
-                            marginTop: '12px',
-                            marginLeft: '4px',
-                            marginBottom: '12px'
-                          }}>
-                            {item.buttons.map((button, btnIndex) => (
-                              <button
-                                key={btnIndex}
-                                onClick={() => handleActionButtonClick(button)}
-                                style={{
-                                  flex: '1 1 auto',
-                                  minWidth: '140px',
-                                  padding: '12px 20px',
-                                  borderRadius: '8px',
-                                  // [수정] Primary(채워진) 버튼은 붉은색 배경, Secondary(테두리) 버튼은 붉은색 테두리
-                                  border: button.type === 'primary' ? 'none' : `1px solid ${COLORS.accent}`,
-                                  backgroundColor: button.type === 'primary' ? COLORS.accent : '#FFFFFF',
-                                  color: button.type === 'primary' ? '#FFFFFF' : COLORS.accent,
-                                  fontSize: '14px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                {button.label}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                );
-              }
-              
-              const isExpanded = expandedItems.has(item.id);
-              
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    marginBottom: '12px',
-                    border: `1px solid ${COLORS.border}`,
-                    borderRadius: '12px',
-                    overflow: 'hidden',
-                    backgroundColor: item.completed ? COLORS.bgSub : '#FFFFFF'
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: '16px 20px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      cursor: 'pointer'
-                    }}
-                    onClick={() => toggleExpand(item.id)}
-                  >
-                    <div style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '50%',
-                      backgroundColor: item.completed ? COLORS.primary : COLORS.iconBg,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                      color: item.completed ? '#FFFFFF' : COLORS.textSub
-                    }}>
-                      {getItemIcon(item.title)}
-                    </div>
-
-                    <div style={{ flex: 1 }}>
-                      <h4 style={{
-                        fontSize: '15px',
-                        fontWeight: '600',
-                        color: item.completed ? '#999999' : COLORS.textMain,
-                        textDecoration: item.completed ? 'line-through' : 'none',
-                        margin: 0
-                      }}>
-                        {item.title}
-                      </h4>
-                    </div>
-
-                    <div style={{ color: '#999999' }}>
-                      {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                    </div>
-
-                    <input
-                      type="checkbox"
-                      checked={item.completed || false}
-                      onChange={(e) => {
-                        e.stopPropagation();
-                        toggleItem(item.id);
-                      }}
-                      style={{
-                        width: '20px',
-                        height: '20px',
-                        cursor: 'pointer',
-                        accentColor: COLORS.primary,
-                        flexShrink: 0
-                      }}
-                    />
-                  </div>
-
-                  {isExpanded && (
-                    <div style={{
-                      padding: '0 20px 20px',
-                      borderTop: `1px solid ${COLORS.border}`
-                    }}>
-                      <div style={{
-                        backgroundColor: COLORS.infoBg,
-                        borderRadius: '8px',
-                        padding: '16px',
-                        marginTop: '16px',
-                        marginBottom: '12px'
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '8px'
-                        }}>
-                          <div style={{
-                            width: '24px',
-                            height: '24px',
-                            borderRadius: '50%',
-                            backgroundColor: '#FFFFFF',
-                            color: COLORS.infoIcon,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: '700',
-                            flexShrink: 0,
-                            border: `1px solid ${COLORS.infoIcon}`
-                          }}>
-                            <HelpCircle size={14} strokeWidth={3} />
-                          </div>
-                          <div style={{ flex: 1 }}>
-                            <h5 style={{
-                              fontSize: '13px',
-                              fontWeight: '700',
-                              color: COLORS.textMain,
-                              margin: '0 0 8px 0'
-                            }}>
-                              이게 뭐예요?
-                            </h5>
-                            <p style={{
-                              fontSize: '13px',
-                              color: '#555555',
-                              lineHeight: '1.6',
-                              margin: 0
-                            }}>
-                              {item.whatIsIt}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{
-                        backgroundColor: COLORS.whyBg,
-                        borderRadius: '8px',
-                        padding: '16px',
-                        marginBottom: '16px'
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'flex-start',
-                          gap: '8px'
-                        }}>
-                          <div style={{
-                            width: '24px',
-                            height: '24px',
-                            borderRadius: '50%',
-                            backgroundColor: '#FFFFFF',
-                            color: COLORS.whyIcon,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '12px',
-                            fontWeight: '700',
-                            flexShrink: 0,
-                            border: `1px solid ${COLORS.whyIcon}`
-                          }}>
-                            <Lightbulb size={14} strokeWidth={3} />
-                          </div>
-                          <div style={{ flex: 1 }}>
-                            <h5 style={{
-                              fontSize: '13px',
-                              fontWeight: '700',
-                              color: COLORS.textMain,
-                              margin: '0 0 8px 0'
-                            }}>
-                              왜 해야 하나요?
-                            </h5>
-                            <p style={{
-                              fontSize: '13px',
-                              color: '#555555',
-                              lineHeight: '1.6',
-                              margin: 0
-                            }}>
-                              {item.whyDoIt}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {item.buttons && item.buttons.length > 0 && (
-                        <div style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          gap: '10px',
-                          marginBottom: '12px'
-                        }}>
-                          {item.buttons.map((button, btnIndex) => (
-                            <button
-                              key={btnIndex}
-                              onClick={() => handleActionButtonClick(button)}
-                              style={{
-                                flex: '1 1 auto',
-                                minWidth: '140px',
-                                padding: '12px 20px',
-                                borderRadius: '8px',
-                                // [수정] 붉은색 테마 적용
-                                border: button.type === 'primary' ? 'none' : `1px solid ${COLORS.accent}`,
-                                backgroundColor: button.type === 'primary' ? COLORS.accent : '#FFFFFF',
-                                color: button.type === 'primary' ? '#FFFFFF' : COLORS.accent,
-                                fontSize: '14px',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              {button.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+            {currentTab?.items.map((item) => (
+              <ChecklistItemSection
+                key={item.id}
+                item={item}
+                isExpanded={expandedItems.has(item.id)}
+                expandedItems={expandedItems}
+                groupCompleted={isGroupCompleted(item)}
+                getItemIcon={getItemIcon}
+                onToggleExpand={toggleExpand}
+                onToggleItem={toggleItem}
+                onToggleSubItem={toggleSubItem}
+                onActionButtonClick={handleActionButtonClick}
+                colors={{
+                  bgCard: COLORS.bgCard,
+                  bgSub: COLORS.bgSub,
+                  primary: COLORS.primary,
+                  accent: COLORS.accent,
+                  textMain: COLORS.textMain,
+                  textSub: COLORS.textSub,
+                  border: COLORS.border,
+                  iconBg: COLORS.iconBg,
+                  infoBg: COLORS.infoBg,
+                  infoIcon: COLORS.infoIcon,
+                  whyBg: COLORS.whyBg,
+                  whyIcon: COLORS.whyIcon,
+                  noteBg: COLORS.noteBg,
+                  noteBorder: COLORS.noteBorder,
+                }}
+              />
+            ))}
           </div>
         </div>
       </div>

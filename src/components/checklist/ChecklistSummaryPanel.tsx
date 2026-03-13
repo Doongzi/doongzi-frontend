@@ -30,6 +30,15 @@ type ChecklistSummaryPanelProps = {
   };
 };
 
+const TITLE = '\uC804\uC6D4\uC138 \uACC4\uC57D \uCCB4\uD06C\uB9AC\uC2A4\uD2B8';
+const EXPORTING_LABEL = '\uC0DD\uC131 \uC911...';
+const SENDING_LABEL = '\uC804\uC1A1 \uC911...';
+const MAIL_LABEL = '\uBA54\uC77C';
+const PROGRESS_ALT = '\uC9C4\uD589 \uC911 \uC544\uC774\uCF58';
+const NEST_ALT = '\uB465\uC9C0 \uC544\uC774\uCF58';
+const COMPLETE_LABEL = '\uC644\uB8CC';
+const COMPLETE_BANNER = '\uCD95\uD558\uD569\uB2C8\uB2E4. \uC544\uAE30\uC0C8\uAC00 \uB465\uC9C0\uC5D0 \uC548\uCC29\uD588\uC5B4\uC694.';
+
 export default function ChecklistSummaryPanel({
   activeTab,
   tabs,
@@ -67,7 +76,7 @@ export default function ChecklistSummaryPanel({
             color: '#2C2C2C',
           }}
         >
-          전월세 계약 체크리스트
+          {TITLE}
         </h3>
         <div
           style={{
@@ -105,7 +114,7 @@ export default function ChecklistSummaryPanel({
                     animation: 'spin 1s linear infinite',
                   }}
                 />
-                생성 중...
+                {EXPORTING_LABEL}
               </>
             ) : (
               <>
@@ -144,12 +153,12 @@ export default function ChecklistSummaryPanel({
                     animation: 'spin 1s linear infinite',
                   }}
                 />
-                전송 중...
+                {SENDING_LABEL}
               </>
             ) : (
               <>
                 <Mail size={14} />
-                메일
+                {MAIL_LABEL}
               </>
             )}
           </button>
@@ -244,7 +253,7 @@ export default function ChecklistSummaryPanel({
           {currentTabProgress < 100 ? (
             <img
               src="/baby.png"
-              alt="진행 중 아이콘"
+              alt={PROGRESS_ALT}
               style={{
                 position: 'absolute',
                 left: `calc(${currentTabProgress}% - 25px)`,
@@ -261,7 +270,7 @@ export default function ChecklistSummaryPanel({
           ) : null}
           <img
             src={currentTabProgress >= 100 ? '/rest.png' : '/nest.png'}
-            alt="둥지 아이콘"
+            alt={NEST_ALT}
             style={{
               position: 'absolute',
               right: '-20px',
@@ -286,7 +295,7 @@ export default function ChecklistSummaryPanel({
             color: colors.textSub,
           }}
         >
-          {currentTabCompleted} / {currentTabItems} 완료
+          {currentTabCompleted} / {currentTabItems} {COMPLETE_LABEL}
         </div>
       </div>
 
@@ -307,7 +316,7 @@ export default function ChecklistSummaryPanel({
               fontWeight: '600',
             }}
           >
-            축하합니다. 아기새가 둥지에 도착했어요.
+            {COMPLETE_BANNER}
           </span>
         </div>
       ) : null}
