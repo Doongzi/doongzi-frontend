@@ -11,14 +11,23 @@ export interface RiskCheckResponse extends BaseResponse {
       safeLine: number;
       current: number;
     };
+    extraToWarningAmount?: number;
+    extraToDangerAmount?: number;
+    mortgageMessage?: string;
   };
 }
+
+export type RiskPropertyType =
+  | '\uC544\uD30C\uD2B8'
+  | '\uC624\uD53C\uC2A4\uD154'
+  | '\uC5F0\uB9BD,\uB2E4\uC138\uB300\uC8FC\uD0DD'
+  | '\uB2E8\uB3C5,\uB2E4\uAC00\uAD6C';
 
 export interface RiskAnalysisRequest {
   address: string;
   deposit: number;
   area: number;
-  propertyType: '아파트' | '오피스텔' | '연립,다세대주택' | '단독,다가구';
+  propertyType: RiskPropertyType;
 }
 
 export interface RiskAnalysisResponse extends BaseResponse {
