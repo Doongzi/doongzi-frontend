@@ -1,30 +1,18 @@
-import { useState } from 'react';
 import {
   COLORS,
-  type DocumentModalType,
   getItemIcon,
   initialChecklist,
 } from '../components/checklist/checklistContent';
-import {
-  createPendingActionMessage,
-  resolveChecklistAction,
-} from '../components/checklist/checklistActions';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
+import useChecklistActionFlow from '../components/checklist/useChecklistActionFlow';
 import useChecklistPageState from '../components/checklist/useChecklistPageState';
-import type {
-  ChecklistActionButton,
-} from '../components/checklist/types';
 import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 
 export default function ChecklistPage() {
-  const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
-  const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
-  const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
-  const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
   const {
     activeTab,
     setActiveTab,
@@ -48,55 +36,18 @@ export default function ChecklistPage() {
   } = useChecklistPageState({
     initialChecklist,
   });
-
-  const handleCheckInsurance = () => {
-    setActionNotice(null);
-    setIsInsuranceModalOpen(true);
-  };
-
-  const handleAnalyzeRisk = () => {
-    setActionNotice(null);
-    setIsRiskModalOpen(true);
-  };
-
-  const handleOpenDocumentModal = (docType: DocumentModalType) => {
-    setActionNotice(null);
-    setDocumentModalType(docType);
-    setIsDocumentModalOpen(true);
-  };
-
-  const handlePendingAction = (label: string) => {
-    setActionNotice({
-      kind: 'info',
-      message: createPendingActionMessage(label),
-    });
-  };
-
-  const handleActionButtonClick = (button: ChecklistActionButton) => {
-    const action = resolveChecklistAction(button);
-
-    if (action.kind === 'external') {
-      window.open(action.url, '_blank');
-      return;
-    }
-
-    if (action.kind === 'insurance') {
-      handleCheckInsurance();
-      return;
-    }
-
-    if (action.kind === 'risk') {
-      handleAnalyzeRisk();
-      return;
-    }
-
-    if (action.kind === 'document') {
-      handleOpenDocumentModal(action.docType);
-      return;
-    }
-
-    handlePendingAction(action.label);
-  };
+  const {
+    isRiskModalOpen,
+    isDocumentModalOpen,
+    documentModalType,
+    isInsuranceModalOpen,
+    handleActionButtonClick,
+    closeRiskModal,
+    closeDocumentModal,
+    closeInsuranceModal,
+  } = useChecklistActionFlow({
+    setActionNotice,
+  });
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: COLORS.bgMain, paddingBottom: '80px' }}>
@@ -197,23 +148,20 @@ export default function ChecklistPage() {
 
       <RiskAnalysisModal
         isOpen={isRiskModalOpen}
-        onClose={() => setIsRiskModalOpen(false)}
+        onClose={closeRiskModal}
       />
 
       {documentModalType && (
         <DocumentAnalysisModal
           isOpen={isDocumentModalOpen}
-          onClose={() => {
-            setIsDocumentModalOpen(false);
-            setDocumentModalType(null);
-          }}
+          onClose={closeDocumentModal}
           docType={documentModalType}
         />
       )}
 
       <InsuranceCheckModal
         isOpen={isInsuranceModalOpen}
-        onClose={() => setIsInsuranceModalOpen(false)}
+        onClose={closeInsuranceModal}
       />
 
       <style>{`
