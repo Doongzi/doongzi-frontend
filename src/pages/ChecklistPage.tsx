@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import {
-  Download,
-  Mail,
   ChevronDown,
   ChevronUp,
   DollarSign,
@@ -25,6 +23,7 @@ import {
   Lightbulb
 } from 'lucide-react';
 import { checklistAPI } from '../api/checklist';
+import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
 import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
@@ -810,244 +809,28 @@ export default function ChecklistPage() {
           boxShadow: '0 8px 32px rgba(166, 130, 99, 0.1)',
           overflow: 'hidden'
         }}>
-          <div style={{
-            padding: '24px 28px',
-            borderBottom: `1px solid ${COLORS.border}`
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '16px'
-            }}>
-              <h3 style={{
-                fontSize: '16px',
-                fontWeight: '600',
-                color: '#2C2C2C'
-              }}>
-                전월세 계약 체크리스트
-              </h3>
-              <div style={{
-                display: 'flex',
-                gap: '8px'
-              }}>
-                <button
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 16px',
-                    backgroundColor: '#FFFFFF',
-                    border: `1px solid ${COLORS.primary}`,
-                    borderRadius: '20px',
-                    color: COLORS.primary,
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: isExportingPDF ? 'not-allowed' : 'pointer',
-                    opacity: isExportingPDF ? 0.7 : 1
-                  }}
-                  onClick={handleExportPDF}
-                  disabled={isExportingPDF}
-                >
-                  {isExportingPDF ? (
-                    <>
-                      <div style={{
-                        width: '14px',
-                        height: '14px',
-                        border: `2px solid ${COLORS.primary}`,
-                        borderTopColor: 'transparent',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite'
-                      }} />
-                      생성 중...
-                    </>
-                  ) : (
-                    <>
-                      <Download size={14} />
-                      PDF
-                    </>
-                  )}
-                </button>
-                <button
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 16px',
-                    backgroundColor: COLORS.primary,
-                    border: 'none',
-                    borderRadius: '20px',
-                    color: '#FFFFFF',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: isSendingEmail ? 'not-allowed' : 'pointer',
-                    opacity: isSendingEmail ? 0.7 : 1
-                  }}
-                  onClick={handleSendEmail}
-                  disabled={isSendingEmail}
-                >
-                  {isSendingEmail ? (
-                    <>
-                      <div style={{
-                        width: '14px',
-                        height: '14px',
-                        border: '2px solid #FFFFFF',
-                        borderTopColor: 'transparent',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite'
-                      }} />
-                      전송 중...
-                    </>
-                  ) : (
-                    <>
-                      <Mail size={14} />
-                      메일
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {actionNotice && (
-              <div style={{
-                marginBottom: '20px',
-                padding: '14px 16px',
-                borderRadius: '12px',
-                backgroundColor:
-                  actionNotice.kind === 'success'
-                    ? 'rgba(59, 122, 87, 0.08)'
-                    : actionNotice.kind === 'error'
-                      ? 'rgba(140, 7, 7, 0.08)'
-                      : 'rgba(120, 144, 156, 0.12)',
-                color:
-                  actionNotice.kind === 'success'
-                    ? '#3B7A57'
-                    : actionNotice.kind === 'error'
-                      ? '#8C0707'
-                      : '#5F6F7A',
-                fontSize: '13px',
-                lineHeight: '1.6'
-              }}>
-                {actionNotice.message}
-              </div>
-            )}
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '8px',
-              marginBottom: '20px'
-            }}>
-              {checklist.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  style={{
-                    padding: '12px',
-                    backgroundColor: activeTab === tab.id ? COLORS.primary : '#FFFFFF',
-                    color: activeTab === tab.id ? '#FFFFFF' : '#666666',
-                    border: activeTab === tab.id ? 'none' : `1px solid ${COLORS.border}`,
-                    borderRadius: '8px',
-                    fontSize: '15px',
-                    fontWeight: activeTab === tab.id ? '700' : '500',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s'
-                  }}
-                >
-                  {tab.name}
-                </button>
-              ))}
-            </div>
-
-            <div style={{
-              position: 'relative',
-              marginBottom: '32px',
-              marginTop: '12px',
-              marginLeft: '3%'
-            }}>
-              <div style={{
-                height: '14px',
-                backgroundColor: COLORS.bgSub,
-                borderRadius: '16px',
-                width: '85%',
-                marginTop: '32px',
-                position: 'relative'
-              }}>
-                <div style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  height: '100%',
-                  width: `${currentTabProgress}%`,
-                  backgroundColor: COLORS.primary,
-                  transition: 'width 0.3s ease',
-                  borderRadius: '16px'
-                }} />
-                {currentTabProgress < 100 && (
-                  <img
-                    src="/baby.png"
-                    alt="아기새"
-                    style={{
-                      position: 'absolute',
-                      left: `calc(${currentTabProgress}% - 25px)`,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: '52px',
-                      height: '52px',
-                      objectFit: 'contain',
-                      zIndex: 2,
-                      filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.15))',
-                      transition: 'left 0.3s ease'
-                    }}
-                  />
-                )}
-                <img
-                  src={currentTabProgress >= 100 ? "/rest.png" : "/nest.png"}
-                  alt="둥지"
-                  style={{
-                    position: 'absolute',
-                    right: '-20px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '58px',
-                    height: '58px',
-                    objectFit: 'contain',
-                    zIndex: 1,
-                    filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))'
-                  }}
-                />
-              </div>
-              <div style={{
-                position: 'absolute',
-                right: '3%',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                fontSize: '15px',
-                fontWeight: '700',
-                color: COLORS.textSub
-              }}>
-                {currentTabCompleted} / {currentTabItems} 완료
-              </div>
-            </div>
-
-            {isAllCompleted && (
-              <div style={{
-                textAlign: 'center',
-                padding: '8px',
-                backgroundColor: COLORS.whyBg,
-                borderRadius: '8px',
-                marginTop: '12px'
-              }}>
-                <span style={{
-                  fontSize: '14px',
-                  color: COLORS.textMain,
-                  fontWeight: '600'
-                }}>
-                  🎉 축하합니다! 아기새가 둥지에 안착했어요!
-                </span>
-              </div>
-            )}
-          </div>
+          <ChecklistSummaryPanel
+            activeTab={activeTab}
+            tabs={checklist.map((tab) => ({ id: tab.id, name: tab.name }))}
+            currentTabCompleted={currentTabCompleted}
+            currentTabItems={currentTabItems}
+            currentTabProgress={currentTabProgress}
+            isAllCompleted={isAllCompleted}
+            isExportingPDF={isExportingPDF}
+            isSendingEmail={isSendingEmail}
+            actionNotice={actionNotice}
+            onExportPDF={handleExportPDF}
+            onSendEmail={handleSendEmail}
+            onTabChange={setActiveTab}
+            colors={{
+              bgSub: COLORS.bgSub,
+              border: COLORS.border,
+              primary: COLORS.primary,
+              textMain: COLORS.textMain,
+              textSub: COLORS.textSub,
+              whyBg: COLORS.whyBg,
+            }}
+          />
 
           <div style={{
             padding: '20px 28px 28px'
