@@ -16,6 +16,7 @@ import { PROFILE_COLORS, formatProfileDateTime } from '../components/profile/pro
 import type { ProfileLoadState } from '../components/profile/types';
 import UserInfoSection from '../components/profile/UserInfoSection';
 import { useAuth } from '../context/AuthContext';
+import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import type { NestSummary, UserProfile } from '../types';
 
@@ -46,6 +47,7 @@ const formatProfileApiError = (path: string, error: unknown) => {
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { session } = useAuth();
+  const { draftNests, selectedNestId, selectNest } = useNest();
   const accessTokenExpiresAt = session ? session.issuedAt + session.expiresIn * 1000 : null;
   const [userState, setUserState] = useState<ProfileLoadState>('loading');
   const [nestState, setNestState] = useState<ProfileLoadState>('loading');
@@ -111,6 +113,9 @@ export default function ProfilePage() {
       : nestState === 'loading'
         ? 'nests 응답 확인 중'
         : nestError ?? 'nests 연동 대기',
+    draftNests.length > 0
+      ? `local draft 둥지 ${draftNests.length}개 저장됨`
+      : 'local draft 둥지 없음',
   ];
 
   return (
@@ -143,8 +148,11 @@ export default function ProfilePage() {
         <NestListSection
           state={nestState}
           nests={nests}
+          draftNests={draftNests}
+          selectedNestId={selectedNestId}
           errorMessage={nestError}
           onCreateNest={() => navigate(routes.profileNestNew)}
+          onSelectNest={selectNest}
         />
 
         <ProfileStatusSection
