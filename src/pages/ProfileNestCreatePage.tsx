@@ -22,6 +22,11 @@ type NestCreateFormState = {
   memo: string;
 };
 
+type SelectedAddressState = {
+  roadAddress: string;
+  zonecode: string;
+} | null;
+
 const COLORS = WARM_THEME_COLORS;
 
 const cardStyle = {
@@ -87,6 +92,7 @@ export default function ProfileNestCreatePage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
+  const [selectedAddress, setSelectedAddress] = useState<SelectedAddressState>(null);
 
   const draftNestCountLabel = useMemo(() => {
     if (draftNests.length === 0) {
@@ -101,6 +107,16 @@ export default function ProfileNestCreatePage() {
   }
 
   const handleChange = <Key extends keyof NestCreateFormState>(key: Key, value: NestCreateFormState[Key]) => {
+    if (key === 'addressRoad') {
+      setSelectedAddress((currentSelectedAddress) => {
+        if (!currentSelectedAddress) {
+          return null;
+        }
+
+        return currentSelectedAddress.roadAddress === value ? currentSelectedAddress : null;
+      });
+    }
+
     setForm((currentForm) => ({
       ...currentForm,
       [key]: value,
@@ -119,6 +135,11 @@ export default function ProfileNestCreatePage() {
 
     if (!form.addressRoad.trim()) {
       setErrorMessage('도로명 주소를 입력해 주세요.');
+      return;
+    }
+
+    if (!selectedAddress || selectedAddress.roadAddress !== form.addressRoad) {
+      setErrorMessage('주소 검색을 통해 선택한 도로명 주소로만 등록할 수 있습니다.');
       return;
     }
 
@@ -168,6 +189,10 @@ export default function ProfileNestCreatePage() {
         ...currentForm,
         addressRoad: result.roadAddress,
       }));
+      setSelectedAddress({
+        roadAddress: result.roadAddress,
+        zonecode: result.zonecode,
+      });
 
       setStatusMessage(
         result.zonecode
@@ -398,6 +423,25 @@ export default function ProfileNestCreatePage() {
                   </button>
                 </div>
                 <p style={helperTextStyle}>주소 검색 버튼으로 불러오거나, 필요하면 직접 수정해서 입력할 수 있습니다.</p>
+                {selectedAddress ? (
+                  <p
+                    style={{
+                      ...helperTextStyle,
+                      color: COLORS.successText,
+                    }}
+                  >
+                    검색을 통해 선택한 주소입니다. {selectedAddress.zonecode ? `(우편번호 ${selectedAddress.zonecode})` : ''}
+                  </p>
+                ) : (
+                  <p
+                    style={{
+                      ...helperTextStyle,
+                      color: COLORS.errorText,
+                    }}
+                  >
+                    등록 전에는 주소 검색으로 도로명 주소를 먼저 선택해 주세요.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -516,6 +560,7 @@ export default function ProfileNestCreatePage() {
                 </button>
                 <button
                   type="submit"
+                  disabled={!selectedAddress || selectedAddress.roadAddress !== form.addressRoad}
                   style={{
                     padding: '14px 22px',
                     borderRadius: '12px',
@@ -524,7 +569,12 @@ export default function ProfileNestCreatePage() {
                     color: COLORS.white,
                     fontSize: '15px',
                     fontWeight: '700',
-                    cursor: 'pointer',
+                    cursor:
+                      !selectedAddress || selectedAddress.roadAddress !== form.addressRoad
+                        ? 'not-allowed'
+                        : 'pointer',
+                    opacity:
+                      !selectedAddress || selectedAddress.roadAddress !== form.addressRoad ? 0.6 : 1,
                   }}
                 >
                   둥지 등록하기
@@ -583,7 +633,7 @@ export default function ProfileNestCreatePage() {
                     marginBottom: '8px',
                   }}
                 >
-                  다음 단계
+                  등록 규칙
                 </h2>
                 <ul
                   style={{
@@ -594,9 +644,9 @@ export default function ProfileNestCreatePage() {
                     lineHeight: '1.7',
                   }}
                 >
-                  <li>다음 step에서 카카오 주소 검색을 붙여 수동 입력 부담을 줄입니다.</li>
-                  <li>프로필 페이지에서 여러 둥지 중 현재 둥지를 바꿀 수 있게 연결합니다.</li>
-                  <li>이후 체크리스트와 발급 모달이 현재 둥지를 기준으로 동작하도록 이어집니다.</li>
+                  <li>도로명 주소는 반드시 주소 검색을 통해 선택해야 합니다.</li>
+                  <li>검색 후 주소를 직접 수정하면 다시 검증이 풀리므로 재검색이 필요합니다.</li>
+                  <li>상세 주소와 메모는 사용자가 세대 구분과 작업 맥락을 위해 직접 입력합니다.</li>
                 </ul>
               </article>
             </div>
