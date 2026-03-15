@@ -1,113 +1,210 @@
-import { apiClient } from './index';
-import { env } from '../config/env';
-import type { ChecklistTab, ScanResponse, InsuranceCheckResponse } from '../types';
+import type { ScanResponse } from '../types/analysis';
+import type {
+  ChecklistTab,
+  InsuranceCheckItem,
+  InsuranceCheckResponse,
+  RiskAnalysisRequest,
+  RiskCheckResponse,
+} from '../types/checklist';
+import {
+  createLegacyFailureScanResponse,
+  LEGACY_TEST_USER_ID,
+  normalizeLegacyScanResponse,
+  postLegacyChecklistJson,
+  postLegacyScanMultipart,
+} from './legacy';
 
-/**
- * 체크리스트 관련 API
- * 모든 요청은 동일한 웹훅 URL로 전송되며, actionType으로 분기됨
- */
+export type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
+
+type LegacyRiskResponse = RiskCheckResponse & {
+  result: RiskCheckResponse['result'] & {
+    extraToWarning_만원: number;
+    extraToDanger_만원: number;
+    mortgageMessage: string;
+  };
+};
+
+type UnknownRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === 'object' && value !== null;
+
+const isInsuranceItemArray = (value: unknown): value is InsuranceCheckItem[] => Array.isArray(value);
+
+const createRiskFailureResponse = (message: string): LegacyRiskResponse => ({
+  success: false,
+  message,
+  result: {
+    riskLevel: 'warning',
+    ratio: 0,
+    message,
+    graphData: {
+      safeLine: 70,
+      current: 0,
+    },
+    extraToWarning_만원: 0,
+    extraToDanger_만원: 0,
+    mortgageMessage: '',
+  },
+});
+
+const createInsuranceFailureResponse = (message: string): InsuranceCheckResponse => ({
+  success: false,
+  message,
+  results: [],
+});
+
+const normalizeInsuranceResponse = (payload: unknown): InsuranceCheckResponse => {
+  if (isInsuranceItemArray(payload)) {
+    return {
+      success: true,
+      message: '보증보험 점검 결과를 불러왔습니다.',
+      results: payload,
+    };
+  }
+
+  if (!isRecord(payload)) {
+    return createInsuranceFailureResponse('보증보험 가능 여부를 확인하지 못했습니다.');
+  }
+
+  const results = isInsuranceItemArray(payload.results)
+    ? payload.results
+    : isInsuranceItemArray(payload.result)
+      ? payload.result
+      : undefined;
+
+  return {
+    success: typeof payload.success === 'boolean' ? payload.success : Boolean(results),
+    message:
+      typeof payload.message === 'string' && payload.message.trim()
+        ? payload.message
+        : results
+          ? '보증보험 점검 결과를 불러왔습니다.'
+          : '보증보험 가능 여부를 확인하지 못했습니다.',
+    results,
+    details: typeof payload.details === 'string' ? payload.details : undefined,
+  };
+};
+
+const normalizeRiskResponse = (payload: unknown): LegacyRiskResponse => {
+  if (!isRecord(payload) || !isRecord(payload.result)) {
+    return createRiskFailureResponse('위험도 분석 결과를 불러오지 못했습니다.');
+  }
+
+  const result = payload.result;
+  const graphData = isRecord(result.graphData) ? result.graphData : null;
+
+  return {
+    success: typeof payload.success === 'boolean' ? payload.success : true,
+    message: typeof payload.message === 'string' ? payload.message : undefined,
+    result: {
+      riskLevel:
+        result.riskLevel === 'safe' || result.riskLevel === 'warning' || result.riskLevel === 'danger'
+          ? result.riskLevel
+          : 'warning',
+      ratio: typeof result.ratio === 'number' ? result.ratio : 0,
+      message:
+        typeof result.message === 'string' && result.message.trim()
+          ? result.message
+          : '위험도 분석 결과를 불러오지 못했습니다.',
+      graphData:
+        graphData &&
+        typeof graphData.safeLine === 'number' &&
+        typeof graphData.current === 'number'
+          ? {
+              safeLine: graphData.safeLine,
+              current: graphData.current,
+            }
+          : {
+              safeLine: 70,
+              current: 0,
+            },
+      extraToWarning_만원:
+        typeof result.extraToWarning_만원 === 'number' ? result.extraToWarning_만원 : 0,
+      extraToDanger_만원:
+        typeof result.extraToDanger_만원 === 'number' ? result.extraToDanger_만원 : 0,
+      mortgageMessage: typeof result.mortgageMessage === 'string' ? result.mortgageMessage : '',
+    },
+  };
+};
+
 export const checklistAPI = {
-/**
-   * 문서 정밀 분석 (계약서, 등기부등본, 건축물대장 꼼꼼히 살펴보기)
-   * actionType: "analyzeDocuments"
-   * n8n Workflow: 문서로직0500.json -> Switch Node (analyzeDocuments)
-   */
-  analyzeDocuments: async (files: File[], docType: '임대차계약서' | '등기부등본' | '건축물대장'): Promise<ScanResponse> => {
+  analyzeDocuments: async (files: File[], docType: LegacyDocumentType): Promise<ScanResponse> => {
     try {
       const formData = new FormData();
-
-      // actionType 및 docType 추가
       formData.append('actionType', 'analyzeDocuments');
       formData.append('docType', docType);
 
-      // 파일들 추가 (n8n Webhook의 binaryPropertyName: "file" 설정에 따름)
       files.forEach((file) => {
         formData.append('file', file);
       });
 
-      // 문서 분석은 Scan Webhook Endpoint 사용
-      const response = await apiClient.post(env.scanWebhookUrl, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
+      const response = await postLegacyScanMultipart(formData);
 
-      return response.data;
+      return normalizeLegacyScanResponse(response, {
+        fallbackMessage: `${docType} 분석 응답을 불러왔습니다.`,
+        fallbackSummary: '현재는 레거시 분석 경로를 통해 요약 결과만 확인할 수 있습니다.',
+      });
     } catch (error) {
-      console.error('Failed to analyze document:', error);
-      // Mock response for development or error fallback
-      return {
-        success: false,
-        message: '문서 정밀 분석 서버와 연결할 수 없습니다.',
-        analysis: {
-          riskGrade: 'low',
-          summary: '서버 연결 오류',
-          issues: [
-            {
-              title: '서버 연결 오류',
-              description: '문서 정밀 분석 서버와 연결할 수 없습니다.',
-              severity: 'warning',
-            },
-          ],
-          autoCheckItems: [],
-        },
-      };
+      console.error('Failed to analyze legacy document:', error);
+      return createLegacyFailureScanResponse(`${docType} 분석 서비스와 연결할 수 없습니다.`);
     }
   },
 
-  /**
-   * PDF 다운로드
-   * actionType: "exportPDF"
-   */
   exportPDF: async (checklistData: ChecklistTab[]): Promise<{ success: boolean; downloadUrl?: string }> => {
     try {
-      const response = await apiClient.post(env.checklistWebhookUrl, {
+      const response = await postLegacyChecklistJson<{
+        success?: boolean;
+        downloadUrl?: string;
+      }>({
         actionType: 'exportPDF',
-        // 해커톤 데모용 Hardcoded User ID (API_USAGE.md 참고)
-        userId: '61a8fc1d-67b0-45db-b913-602654b45c3c',
+        userId: LEGACY_TEST_USER_ID,
         checklistData,
       });
 
-      return response.data;
+      return {
+        success: response?.success ?? false,
+        downloadUrl: response?.downloadUrl,
+      };
     } catch (error) {
-      console.error('Failed to export PDF:', error);
+      console.error('Failed to export legacy checklist PDF:', error);
       return { success: false };
     }
   },
 
-  /**
-   * 이메일 전송
-   * actionType: "sendEmail"
-   */
-  sendEmail: async (email: string, checklistData: ChecklistTab[]): Promise<{ success: boolean; message: string }> => {
+  sendEmail: async (
+    email: string,
+    checklistData: ChecklistTab[],
+  ): Promise<{ success: boolean; message: string }> => {
     try {
-      const response = await apiClient.post(env.checklistWebhookUrl, {
+      const response = await postLegacyChecklistJson<{
+        success?: boolean;
+        message?: string;
+      }>({
         actionType: 'sendEmail',
-        // 해커톤 데모용 Hardcoded User ID
-        userId: '61a8fc1d-67b0-45db-b913-602654b45c3c',
+        userId: LEGACY_TEST_USER_ID,
         email,
         checklistData,
       });
 
-      return response.data;
+      return {
+        success: response?.success ?? false,
+        message: response?.message || '체크리스트 메일 전송에 실패했습니다.',
+      };
     } catch (error) {
-      console.error('Failed to send email:', error);
+      console.error('Failed to send legacy checklist email:', error);
       return {
         success: false,
-        message: '이메일 전송에 실패했습니다.',
+        message: '체크리스트 메일 전송에 실패했습니다.',
       };
     }
   },
 
-  /**
-   * 보증보험 가입 가능 여부 확인
-   * actionType: "checkInsurance"
-   */
   checkInsurance: async (
     registryFile: File,
     buildingFile: File,
-    deposit: number
-  ): Promise<InsuranceCheckResponse> => { // 반환 타입이 변경된 인터페이스를 따름
+    deposit: number,
+  ): Promise<InsuranceCheckResponse> => {
     try {
       const formData = new FormData();
       formData.append('actionType', 'checkInsurance');
@@ -115,147 +212,86 @@ export const checklistAPI = {
       formData.append('building', buildingFile);
       formData.append('deposit', deposit.toString());
 
-      const response = await apiClient.post(env.scanWebhookUrl, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      // API 응답이 배열인 경우 results에 담아서 반환
-      if (Array.isArray(response.data)) {
-        return {
-          success: true,
-          results: response.data,
-          message: '분석이 완료되었습니다.'
-        };
-      }
-      
-      // API 응답이 객체이고 result 필드에 배열이 있는 경우
-      if (response.data.result && Array.isArray(response.data.result)) {
-         return {
-            success: true,
-            results: response.data.result,
-            message: response.data.message || '분석이 완료되었습니다.'
-         };
-      }
-
-      // 그 외의 경우 (기존 BaseResponse 형태 등)
-      return response.data;
-
+      const response = await postLegacyScanMultipart(formData);
+      return normalizeInsuranceResponse(response);
     } catch (error) {
-      console.error('Failed to check insurance:', error);
-      return {
-        success: false,
-        message: '보증보험 가입 가능 여부 확인 중 오류가 발생했습니다.',
-        results: [], // 빈 배열 제공
-      };
+      console.error('Failed to check legacy insurance flow:', error);
+      return createInsuranceFailureResponse('보증보험 점검 중 오류가 발생했습니다.');
     }
   },
-  
-  /**
-   * 깡통전세 위험도 분석
-   * n8n 요구 변수명: address, exclusiveArea, type, deposit
-   */
-  analyzeRisk: async (propertyInfo: {
-    address: string;
-    deposit: number;
-    area: number;
-    propertyType: '아파트' | '오피스텔' | '연립,다세대주택' | '단독,다가구';
-  }): Promise<{
-    success: boolean;
-    result: {
-      riskLevel: 'safe' | 'warning' | 'danger';
-      ratio: number;
-      message: string;
-      graphData: {
-        safeLine: number;
-        current: number;
-      };
-      extraToWarning_만원: number;
-      extraToDanger_만원: number;
-      mortgageMessage: string;
-    };
-  }> => {
+
+  analyzeRisk: async (propertyInfo: RiskAnalysisRequest): Promise<LegacyRiskResponse> => {
     try {
-      const response = await apiClient.post(env.checklistWebhookUrl, {
+      const response = await postLegacyChecklistJson({
         actionType: 'analyzeRisk',
-        // n8n 변수명 매핑
-        'address': propertyInfo.address,
-        'deposit': propertyInfo.deposit,
-        'exclusiveArea': propertyInfo.area,
-        'type': propertyInfo.propertyType,
+        address: propertyInfo.address,
+        deposit: propertyInfo.deposit,
+        exclusiveArea: propertyInfo.area,
+        type: propertyInfo.propertyType,
       });
 
-      return response.data;
+      return normalizeRiskResponse(response);
     } catch (error) {
-      console.error('Failed to analyze risk:', error);
-      return {
-        success: false,
-        result: {
-          riskLevel: 'warning',
-          ratio: 0,
-          message: '위험도 분석에 실패했습니다.',
-          graphData: {
-            safeLine: 70,
-            current: 0,
-          },
-          extraToWarning_만원: 0,
-          extraToDanger_만원: 0,
-          mortgageMessage: '',
-        },
-      };
+      console.error('Failed to analyze legacy risk flow:', error);
+      return createRiskFailureResponse('위험도 분석에 실패했습니다.');
     }
   },
 
-  /**
-   * [통합됨] 분석 결과 PDF 다운로드
-   * n8n actionType: exportAnalysisPDF
-   */
-  exportAnalysisPDF: async (analysisResult: any, fileKey?: string): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
+  exportAnalysisPDF: async (
+    analysisResult: unknown,
+    fileKey?: string,
+  ): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
     try {
-      const payload = {
+      const response = await postLegacyChecklistJson<{
+        success?: boolean;
+        downloadUrl?: string;
+        message?: string;
+      }>({
         actionType: 'exportAnalysisPDF',
         analysisResult,
         ...(fileKey && { fileKey }),
+      });
+
+      return {
+        success: response?.success ?? false,
+        downloadUrl: response?.downloadUrl,
+        message: response?.message,
       };
-
-      console.log('=== exportAnalysisPDF API Call ===');
-      console.log('Payload:', JSON.stringify(payload, null, 2));
-      console.log('fileKey included:', !!fileKey);
-
-      const response = await apiClient.post(env.checklistWebhookUrl, payload);
-
-      console.log('API Response:', response.data);
-      return response.data;
-    } catch (error: any) {
-      console.error('Failed to export document analysis PDF:', error);
-      console.error('Error details:', error.response?.data);
+    } catch (error) {
+      console.error('Failed to export legacy analysis PDF:', error);
       return {
         success: false,
-        message: error.response?.data?.message || '문서 분석 결과 PDF 생성에 실패했습니다.',
+        message: '문서 분석 결과 PDF 저장 링크를 준비하지 못했습니다.',
       };
     }
   },
 
-  /**
-   * [통합됨] 분석 결과 이메일 전송
-   * n8n actionType: sendAnalysisEmail
-   */
-  sendAnalysisEmail: async (analysisResult: any, fileKey?: string): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
+  sendAnalysisEmail: async (
+    analysisResult: unknown,
+    fileKey?: string,
+  ): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
     try {
-      const response = await apiClient.post(env.checklistWebhookUrl, {
+      const response = await postLegacyChecklistJson<{
+        success?: boolean;
+        downloadUrl?: string;
+        message?: string;
+      }>({
         actionType: 'sendAnalysisEmail',
         analysisResult,
-        ...(fileKey && { fileKey }), // fileKey가 있을 때만 포함
+        ...(fileKey && { fileKey }),
       });
 
-      return response.data;
+      return {
+        success: response?.success ?? false,
+        downloadUrl: response?.downloadUrl,
+        message: response?.message,
+      };
     } catch (error) {
-      console.error('Failed to send document analysis email:', error);
+      console.error('Failed to send legacy analysis email:', error);
       return {
         success: false,
-        message: '문서 분석 결과 이메일 전송에 실패했습니다.',
+        message: '문서 분석 결과 메일 발송 요청에 실패했습니다.',
       };
     }
-  }
+  },
 };

@@ -1,15 +1,81 @@
-import { useState } from 'react';
-import { Header } from '../components/common/Header';
-import { Upload, FileText, AlertCircle } from 'lucide-react';
+import { type ChangeEvent, type DragEvent, useState } from 'react';
+import { AlertCircle, FileText, Upload } from 'lucide-react';
 import { scanAPI } from '../api/scan';
+import { Header } from '../components/common/Header';
+
+type Notice = {
+  kind: 'success' | 'error';
+  message: string;
+};
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
+
+const getFileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
+
+const validateFile = (file: File) => {
+  if (!ALLOWED_FILE_TYPES.has(file.type)) {
+    return `${file.name}: PDF, JPG, PNG 파일만 업로드할 수 있습니다.`;
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return `${file.name}: 파일 크기는 10MB를 초과할 수 없습니다.`;
+  }
+
+  return '';
+};
 
 export default function ScanPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
+  const addFiles = (nextFiles: File[]) => {
+    if (nextFiles.length === 0) {
+      return;
+    }
+
+    const errors: string[] = [];
+    const acceptedFiles: File[] = [];
+
+    nextFiles.forEach((file) => {
+      const validationMessage = validateFile(file);
+
+      if (validationMessage) {
+        errors.push(validationMessage);
+        return;
+      }
+
+      acceptedFiles.push(file);
+    });
+
+    if (acceptedFiles.length > 0) {
+      setUploadedFiles((prev) => {
+        const existingKeys = new Set(prev.map(getFileKey));
+        const uniqueFiles = acceptedFiles.filter((file) => !existingKeys.has(getFileKey(file)));
+
+        return [...prev, ...uniqueFiles];
+      });
+      setNotice(
+        errors.length > 0
+          ? {
+              kind: 'error',
+              message: errors.join('\n'),
+            }
+          : null,
+      );
+      return;
+    }
+
+    setNotice({
+      kind: 'error',
+      message: errors.join('\n'),
+    });
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(true);
   };
 
@@ -17,76 +83,103 @@ export default function ScanPage() {
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
     setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files);
-    setUploadedFiles(prev => [...prev, ...files]);
+    addFiles(Array.from(event.dataTransfer.files));
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const files = Array.from(e.target.files);
-      setUploadedFiles(prev => [...prev, ...files]);
+  const handleFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files) {
+      return;
     }
+
+    addFiles(Array.from(event.target.files));
+    event.target.value = '';
+  };
+
+  const handleRemoveFile = (index: number) => {
+    setUploadedFiles((prev) => prev.filter((_, fileIndex) => fileIndex !== index));
   };
 
   const handleAnalyze = async () => {
-    if (uploadedFiles.length === 0) return;
-    
+    if (uploadedFiles.length === 0) {
+      setNotice({
+        kind: 'error',
+        message: '분석할 파일을 먼저 업로드해 주세요.',
+      });
+      return;
+    }
+
     setIsAnalyzing(true);
+    setNotice(null);
 
     try {
-      // [수정] 비동기 요청: 결과 데이터(riskGrade 등)를 기다리지 않음
       const result = await scanAPI.scanDocuments(uploadedFiles);
 
       if (result.success) {
-        // [수정] 즉시 완료 메시지 및 이메일 안내 표시
-        alert(`[분석 요청 완료]\n\n${result.message}\n분석이 완료되면 이메일로 리포트가 발송됩니다.`);
-        setUploadedFiles([]); // 파일 목록 초기화
-      } else {
-        alert(`요청 실패: ${result.message}`);
+        setNotice({
+          kind: 'success',
+          message:
+            `${result.message || '문서 분석 요청을 접수했습니다.'}\n` +
+            '현재는 상세 결과를 이 화면에서 바로 보여주지 않습니다. 결과 확인 흐름은 후속 연동 단계에서 정리할 예정입니다.',
+        });
+        setUploadedFiles([]);
+        return;
       }
+
+      setNotice({
+        kind: 'error',
+        message: result.message || '문서 분석 요청에 실패했습니다.',
+      });
     } catch (error) {
       console.error('문서 분석 요청 실패:', error);
-      alert('서버 연결 중 오류가 발생했습니다.');
+      setNotice({
+        kind: 'error',
+        message: '서버 연결 중 오류가 발생했습니다.',
+      });
     } finally {
       setIsAnalyzing(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      backgroundColor: 'var(--color-bg-primary)'
-    }}>
-      <Header title="메인으로" showBack showLogin />
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: 'var(--color-bg-primary)',
+      }}
+    >
+      <Header title="문서 스캔" showBack showLogin />
 
-      {/* Page Header */}
-      <div style={{
-        padding: 'var(--spacing-lg)',
-        textAlign: 'center',
-        backgroundColor: 'var(--color-bg-white)',
-        borderBottom: '1px solid var(--color-border)'
-      }}>
-        <div style={{ fontSize: '48px', marginBottom: 'var(--spacing-sm)' }}>
-          🔍
-        </div>
-        <h2 style={{ marginBottom: 'var(--spacing-sm)' }}>둥지 스캔하기</h2>
-        <p style={{ 
-          fontSize: '14px', 
-          color: 'var(--color-text-secondary)' 
-        }}>
-          등기부등본, 임대차계약서, 토지대장을 분석해드려요
+      <div
+        style={{
+          padding: 'var(--spacing-lg)',
+          textAlign: 'center',
+          backgroundColor: 'var(--color-bg-white)',
+          borderBottom: '1px solid var(--color-border)',
+        }}
+      >
+        <div style={{ fontSize: '48px', marginBottom: 'var(--spacing-sm)' }}>문서</div>
+        <h2 style={{ marginBottom: 'var(--spacing-sm)' }}>문서 분석 접수</h2>
+        <p
+          style={{
+            fontSize: '14px',
+            color: 'var(--color-text-secondary)',
+            lineHeight: '1.6',
+          }}
+        >
+          등기부등본, 임대차계약서, 건축물대장 파일을 업로드해 레거시 분석 접수를 보낼 수 있습니다.
         </p>
       </div>
 
-      <div style={{
-        padding: 'var(--spacing-lg)',
-        maxWidth: '800px',
-        margin: '0 auto'
-      }}>
-        {/* Upload Area */}
+      <div
+        style={{
+          padding: 'var(--spacing-lg)',
+          maxWidth: '800px',
+          margin: '0 auto',
+        }}
+      >
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -96,27 +189,25 @@ export default function ScanPage() {
             borderRadius: 'var(--radius-lg)',
             padding: 'var(--spacing-2xl)',
             textAlign: 'center',
-            backgroundColor: isDragging 
-              ? 'var(--color-accent-green-light)' 
-              : 'var(--color-bg-white)',
+            backgroundColor: isDragging ? 'var(--color-accent-green-light)' : 'var(--color-bg-white)',
             transition: 'all 0.2s ease',
-            marginBottom: 'var(--spacing-lg)'
+            marginBottom: 'var(--spacing-lg)',
           }}
         >
-          <Upload 
-            size={48} 
+          <Upload
+            size={48}
             color={isDragging ? 'var(--color-accent-green)' : 'var(--color-text-light)'}
             style={{ margin: '0 auto var(--spacing-md)' }}
           />
-          <h3 style={{ marginBottom: 'var(--spacing-sm)' }}>
-            파일을 드래그하거나 선택해주세요
-          </h3>
-          <p style={{ 
-            fontSize: '14px', 
-            color: 'var(--color-text-secondary)',
-            marginBottom: 'var(--spacing-md)'
-          }}>
-            PDF, JPG, PNG 파일 (최대 10MB)
+          <h3 style={{ marginBottom: 'var(--spacing-sm)' }}>파일을 드래그하거나 선택해 주세요</h3>
+          <p
+            style={{
+              fontSize: '14px',
+              color: 'var(--color-text-secondary)',
+              marginBottom: 'var(--spacing-md)',
+            }}
+          >
+            PDF, JPG, PNG 파일만 업로드할 수 있으며 파일당 최대 크기는 10MB입니다.
           </p>
           <input
             type="file"
@@ -124,61 +215,91 @@ export default function ScanPage() {
             accept=".pdf,.jpg,.jpeg,.png"
             onChange={handleFileSelect}
             style={{ display: 'none' }}
-            id="file-upload"
+            id="scan-file-upload"
           />
-          <label htmlFor="file-upload">
-            <button
-              onClick={() => document.getElementById('file-upload')?.click()}
+          <label htmlFor="scan-file-upload">
+            <span
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 padding: '12px 24px',
                 borderRadius: 'var(--radius-md)',
                 border: '1px solid var(--color-accent-green)',
                 backgroundColor: 'var(--color-accent-green)',
                 color: 'white',
                 fontWeight: '600',
-                cursor: 'pointer'
+                cursor: 'pointer',
               }}
             >
               파일 선택
-            </button>
+            </span>
           </label>
         </div>
 
-        {/* Info Box */}
-        <div style={{
-          backgroundColor: 'var(--color-info)' + '20',
-          border: '1px solid var(--color-info)',
-          borderRadius: 'var(--radius-md)',
-          padding: 'var(--spacing-md)',
-          marginBottom: 'var(--spacing-lg)',
-          display: 'flex',
-          gap: 'var(--spacing-sm)'
-        }}>
+        <div
+          style={{
+            backgroundColor: 'var(--color-info)20',
+            border: '1px solid var(--color-info)',
+            borderRadius: 'var(--radius-md)',
+            padding: 'var(--spacing-md)',
+            marginBottom: 'var(--spacing-lg)',
+            display: 'flex',
+            gap: 'var(--spacing-sm)',
+          }}
+        >
           <AlertCircle size={20} color="var(--color-info)" style={{ flexShrink: 0 }} />
           <div>
             <p style={{ fontSize: '13px', lineHeight: '1.6' }}>
-              <strong>분석 가능한 서류:</strong> 등기부등본, 임대차계약서, 건축물대장
+              <strong>현재 상태:</strong> 이 화면은 업로드와 접수까지만 연결되어 있습니다.
             </p>
-            <p style={{ fontSize: '13px', lineHeight: '1.6', marginTop: 'var(--spacing-xs)', color: 'var(--color-text-secondary)' }}>
-              * 파일 업로드 시 분석이 시작되며, 결과는 이메일로 발송됩니다.
+            <p
+              style={{
+                fontSize: '13px',
+                lineHeight: '1.6',
+                marginTop: 'var(--spacing-xs)',
+                color: 'var(--color-text-secondary)',
+              }}
+            >
+              상세 결과 조회 UI와 서버 저장은 아직 후속 연동 단계에 남아 있습니다.
             </p>
           </div>
         </div>
 
-        {/* Uploaded Files */}
-        {uploadedFiles.length > 0 && (
-          <div style={{
-            backgroundColor: 'var(--color-bg-white)',
-            borderRadius: 'var(--radius-lg)',
-            padding: 'var(--spacing-md)',
-            marginBottom: 'var(--spacing-lg)'
-          }}>
-            <h3 style={{ marginBottom: 'var(--spacing-md)' }}>
-              업로드된 파일 ({uploadedFiles.length})
-            </h3>
+        {notice ? (
+          <div
+            style={{
+              backgroundColor:
+                notice.kind === 'success' ? 'rgba(59, 122, 87, 0.08)' : 'rgba(140, 7, 7, 0.08)',
+              border: `1px solid ${
+                notice.kind === 'success' ? 'rgba(59, 122, 87, 0.2)' : 'rgba(140, 7, 7, 0.2)'
+              }`,
+              borderRadius: 'var(--radius-md)',
+              padding: 'var(--spacing-md)',
+              marginBottom: 'var(--spacing-lg)',
+              color: notice.kind === 'success' ? '#3B7A57' : '#8C0707',
+              whiteSpace: 'pre-line',
+              fontSize: '14px',
+              lineHeight: '1.6',
+            }}
+          >
+            {notice.message}
+          </div>
+        ) : null}
+
+        {uploadedFiles.length > 0 ? (
+          <div
+            style={{
+              backgroundColor: 'var(--color-bg-white)',
+              borderRadius: 'var(--radius-lg)',
+              padding: 'var(--spacing-md)',
+              marginBottom: 'var(--spacing-lg)',
+            }}
+          >
+            <h3 style={{ marginBottom: 'var(--spacing-md)' }}>업로드한 파일 ({uploadedFiles.length})</h3>
             {uploadedFiles.map((file, index) => (
               <div
-                key={index}
+                key={getFileKey(file)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -186,23 +307,26 @@ export default function ScanPage() {
                   padding: 'var(--spacing-sm)',
                   borderRadius: 'var(--radius-sm)',
                   backgroundColor: 'var(--color-bg-secondary)',
-                  marginBottom: 'var(--spacing-sm)'
+                  marginBottom: index === uploadedFiles.length - 1 ? 0 : 'var(--spacing-sm)',
                 }}
               >
                 <FileText size={20} color="var(--color-accent-green)" />
-                <span style={{ flex: 1, fontSize: '14px' }}>{file.name}</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600 }}>{file.name}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </div>
+                </div>
                 <button
-                  onClick={() => {
-                    setUploadedFiles(prev => prev.filter((_, i) => i !== index));
-                  }}
+                  onClick={() => handleRemoveFile(index)}
                   style={{
                     padding: '4px 8px',
                     borderRadius: 'var(--radius-sm)',
                     border: 'none',
-                    backgroundColor: 'var(--color-warning)' + '20',
+                    backgroundColor: 'var(--color-warning)20',
                     color: 'var(--color-warning)',
                     fontSize: '12px',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
                   }}
                 >
                   삭제
@@ -210,10 +334,9 @@ export default function ScanPage() {
               </div>
             ))}
           </div>
-        )}
+        ) : null}
 
-        {/* Analyze Button */}
-        {uploadedFiles.length > 0 && (
+        {uploadedFiles.length > 0 ? (
           <button
             onClick={handleAnalyze}
             disabled={isAnalyzing}
@@ -222,43 +345,44 @@ export default function ScanPage() {
               padding: '16px',
               borderRadius: 'var(--radius-md)',
               border: 'none',
-              backgroundColor: isAnalyzing 
-                ? 'var(--color-text-light)' 
-                : 'var(--color-accent-green)',
+              backgroundColor: isAnalyzing ? 'var(--color-text-light)' : 'var(--color-accent-green)',
               color: 'white',
               fontWeight: '600',
               fontSize: '16px',
               cursor: isAnalyzing ? 'not-allowed' : 'pointer',
-              transition: 'all 0.2s ease'
+              transition: 'all 0.2s ease',
             }}
           >
-            {isAnalyzing ? '전송 중...' : '🔍 둥지 스캔 시작하기'}
+            {isAnalyzing ? '요청 전송 중...' : '문서 분석 요청하기'}
           </button>
-        )}
+        ) : null}
 
-        {/* Processing Indicator */}
-        {isAnalyzing && (
-          <div style={{
-            marginTop: 'var(--spacing-lg)',
-            backgroundColor: 'var(--color-bg-white)',
-            borderRadius: 'var(--radius-lg)',
-            padding: 'var(--spacing-lg)',
-            textAlign: 'center'
-          }}>
-            <div style={{
-              width: '48px',
-              height: '48px',
-              margin: '0 auto var(--spacing-md)',
-              border: '4px solid var(--color-accent-green)',
-              borderTopColor: 'transparent',
-              borderRadius: '50%',
-              animation: 'spin 1s linear infinite'
-            }} />
-            <p style={{ color: 'var(--color-text-secondary)' }}>
-              서류를 전송하고 있습니다...
+        {isAnalyzing ? (
+          <div
+            style={{
+              marginTop: 'var(--spacing-lg)',
+              backgroundColor: 'var(--color-bg-white)',
+              borderRadius: 'var(--radius-lg)',
+              padding: 'var(--spacing-lg)',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                margin: '0 auto var(--spacing-md)',
+                border: '4px solid var(--color-accent-green)',
+                borderTopColor: 'transparent',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite',
+              }}
+            />
+            <p style={{ color: 'var(--color-text-secondary)', lineHeight: '1.6' }}>
+              업로드한 문서를 레거시 분석 접수 흐름으로 전달하고 있습니다.
             </p>
           </div>
-        )}
+        ) : null}
       </div>
 
       <style>{`

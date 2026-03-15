@@ -1,25 +1,29 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/HomePage';
-import ChatbotPage from './pages/ChatbotPage';
 import ChecklistPage from './pages/ChecklistPage';
 import ScanPage from './pages/ScanPage';
-import MyPage from './pages/MyPage';
-import SearchPage from './pages/SearchPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
+import ProfilePage from './pages/ProfilePage';
+import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
 import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './routes/ProtectedRoute';
+import { routes } from './routes/paths';
 
 function AppContent() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route path="/chatbot" element={<ChatbotPage />} />
-      <Route path="/checklist" element={<ChecklistPage />} />
-      <Route path="/scan" element={<ScanPage />} />
-      <Route path="/mypage" element={<MyPage />} />
-      <Route path="/search" element={<SearchPage />} />
+      <Route path={routes.home} element={<HomePage />} />
+      <Route path={routes.login} element={<LoginPage />} />
+      <Route path={routes.signup} element={<SignupPage />} />
+      <Route path={routes.profileNestNew} element={<ProfileNestCreatePage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path={routes.checklist} element={<ChecklistPage />} />
+        <Route path={routes.scan} element={<ScanPage />} />
+        <Route path={routes.profile} element={<ProfilePage />} />
+      </Route>
+      <Route path={routes.legacyMyPage} element={<Navigate to={routes.profile} replace />} />
+      <Route path="*" element={<Navigate to={routes.home} replace />} />
     </Routes>
   );
 }

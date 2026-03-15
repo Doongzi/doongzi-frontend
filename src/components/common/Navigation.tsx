@@ -1,67 +1,84 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { authAPI } from '../../api/auth';
 import { useAuth } from '../../context/AuthContext';
+import { isProfileRoute, routes } from '../../routes/paths';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
+
+const COLORS = WARM_THEME_COLORS;
 
 export default function Navigation() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isLoggedIn, logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // 컬러 팔레트 정의 (메인 테마 Earth Tone 적용)
-  const COLORS = {
-    bgTranslucent: 'rgba(242, 229, 213, 0.3)', // [수정] 메인 배경색(#F2E5D5) 기반 투명 배경
-    primary: '#A68263',     // 브랜드 메인 (갈색)
-    primaryDark: '#8C6F5D', // 진한 갈색
-    textMain: '#402211',    // 메인 텍스트 (짙은 고동색)
-    textSub: '#857162',     // 보조 텍스트
-    border: 'rgba(166, 130, 99, 0.2)', // 테두리 (브랜드 컬러 기반 은은하게)
-    activeBg: 'rgba(166, 130, 99, 0.1)', // 활성 탭 배경
-    white: '#FFFFFF'
+  const isActivePath = (path: string) => {
+    if (path === routes.profile) {
+      return isProfileRoute(location.pathname);
+    }
+
+    return location.pathname === path;
   };
 
-  // 활성화된 탭 스타일링 헬퍼
   const getLinkStyle = (path: string) => ({
     background: 'none',
     border: 'none',
-    color: location.pathname === path ? COLORS.textMain : COLORS.textSub, // 활성: 짙은색, 비활성: 연한색
+    color: isActivePath(path) ? COLORS.textMain : COLORS.textSub,
     fontSize: '15px',
     cursor: 'pointer',
     padding: '8px 12px',
-    fontWeight: location.pathname === path ? '700' : '500',
+    fontWeight: isActivePath(path) ? '700' : '500',
     borderRadius: '12px',
     transition: 'all 0.2s ease',
-    backgroundColor: location.pathname === path ? COLORS.activeBg : 'transparent',
+    backgroundColor: isActivePath(path) ? COLORS.activeBg : 'transparent',
   });
 
+  const handleLogout = async () => {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      await authAPI.logout();
+    } catch (error) {
+      console.error('Failed to logout from backend:', error);
+    } finally {
+      logout();
+      navigate(routes.home, { replace: true });
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
-    <nav style={{
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      backgroundColor: COLORS.bgTranslucent, // [수정] 배경색 변경
-      backdropFilter: 'blur(10px)',
-      borderBottom: `1px solid ${COLORS.border}`, // [수정] 테두리 색상 변경
-      padding: '16px 40px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      boxShadow: '0 4px 20px rgba(64, 34, 17, 0.05)' // 그림자 톤 조정
-    }}>
-      {/* Left Menu */}
+    <nav
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+        backgroundColor: COLORS.bgTranslucent,
+        backdropFilter: 'blur(10px)',
+        borderBottom: `1px solid ${COLORS.borderTranslucent}`,
+        padding: '16px 40px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        boxShadow: WARM_THEME_SHADOWS.subtle,
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <button onClick={() => navigate('/checklist')} style={getLinkStyle('/checklist')}>
+        <button onClick={() => navigate(routes.checklist)} style={getLinkStyle(routes.checklist)}>
           체크리스트
         </button>
-        <button onClick={() => navigate('/chatbot')} style={getLinkStyle('/chatbot')}>
-          AI 챗봇
-        </button>
-        <button onClick={() => navigate('/mypage')} style={getLinkStyle('/mypage')}>
-          마이페이지
+        <button onClick={() => navigate(routes.profile)} style={getLinkStyle(routes.profile)}>
+          프로필
         </button>
       </div>
 
-      {/* Center Logo */}
-      <div 
-        onClick={() => navigate('/')}
+      <div
+        onClick={() => navigate(routes.home)}
         style={{
           position: 'absolute',
           left: '50%',
@@ -69,7 +86,7 @@ export default function Navigation() {
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          cursor: 'pointer'
+          cursor: 'pointer',
         }}
       >
         <img
@@ -77,23 +94,28 @@ export default function Navigation() {
           alt="둥지 로고"
           style={{ width: '50px', height: '50px', objectFit: 'contain' }}
         />
-        {/* 텍스트 베이스라인 정렬을 위한 컨테이너 추가 */}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-          <span style={{ fontSize: '24px', fontWeight: '800', color: COLORS.textMain, letterSpacing: '-0.5px' }}>
+          <span
+            style={{
+              fontSize: '24px',
+              fontWeight: '800',
+              color: COLORS.textMain,
+              letterSpacing: '-0.5px',
+            }}
+          >
             둥지
           </span>
-          <span style={{ fontSize: '20px', fontWeight: '500', color: COLORS.textSub}}>
-            집 찾는 아기새
+          <span style={{ fontSize: '20px', fontWeight: '500', color: COLORS.textSub }}>
+            전세 사기 예방
           </span>
         </div>
       </div>
 
-      {/* Right Buttons */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         {!isLoggedIn ? (
           <>
             <button
-              onClick={() => navigate('/login')}
+              onClick={() => navigate(routes.login)}
               style={{
                 background: 'none',
                 border: 'none',
@@ -101,13 +123,13 @@ export default function Navigation() {
                 fontSize: '14px',
                 fontWeight: '600',
                 cursor: 'pointer',
-                padding: '8px 16px'
+                padding: '8px 16px',
               }}
             >
               로그인
             </button>
             <button
-              onClick={() => navigate('/signup')}
+              onClick={() => navigate(routes.signup)}
               style={{
                 backgroundColor: COLORS.primary,
                 border: 'none',
@@ -117,16 +139,16 @@ export default function Navigation() {
                 cursor: 'pointer',
                 padding: '10px 24px',
                 borderRadius: '20px',
-                boxShadow: '0 4px 12px rgba(166, 130, 99, 0.2)',
+                boxShadow: WARM_THEME_SHADOWS.subtle,
                 transition: 'transform 0.2s',
               }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
+              onMouseEnter={(event) => {
+                event.currentTarget.style.transform = 'translateY(-1px)';
+                event.currentTarget.style.backgroundColor = COLORS.primaryDark;
               }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.backgroundColor = COLORS.primary;
+              onMouseLeave={(event) => {
+                event.currentTarget.style.transform = 'translateY(0)';
+                event.currentTarget.style.backgroundColor = COLORS.primary;
               }}
             >
               회원가입
@@ -134,19 +156,21 @@ export default function Navigation() {
           </>
         ) : (
           <button
-            onClick={logout}
+            onClick={handleLogout}
+            disabled={isLoggingOut}
             style={{
               backgroundColor: COLORS.activeBg,
-              border: `1px solid ${COLORS.border}`,
-              color: COLORS.primary, // 텍스트는 브랜드 컬러 유지
+              border: `1px solid ${COLORS.borderTranslucent}`,
+              color: COLORS.primary,
               fontSize: '14px',
               fontWeight: '600',
-              cursor: 'pointer',
+              cursor: isLoggingOut ? 'not-allowed' : 'pointer',
               padding: '8px 20px',
-              borderRadius: '20px'
+              borderRadius: '20px',
+              opacity: isLoggingOut ? 0.7 : 1,
             }}
           >
-            로그아웃
+            {isLoggingOut ? '로그아웃 중...' : '로그아웃'}
           </button>
         )}
       </div>

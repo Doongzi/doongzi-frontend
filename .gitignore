@@ -49,3 +49,4 @@ vite.config.d.ts
 
 # Claude Code
 .claude/
+references/

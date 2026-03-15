@@ -1,166 +1,98 @@
-# 체크리스트 ActionType 연결 현황
+# Checklist Actions
 
-## 총 6개 ActionType → CHECKLIST Webhook 사용
+현재 체크리스트 화면은 예전 `actionType` 중심 문서와 다르게 동작합니다. 지금 기준의 핵심은 아래 두 가지입니다.
 
-Endpoint: `VITE_N8N_CHECKLIST_WEBHOOK_URL` (`/api/checklist`)
+- 화면 버튼은 `label`이 아니라 `actionId` 중심으로 해석합니다.
+- 실제 처리 경로는 `legacy checklist webhook`과 `backend analysis issuance`가 혼재합니다.
 
-통합된 ActionType은 dataType 필드를 사용하여 보고서의 종류(registry, contract, building)를 구분합니다.
+## 현재 action 해석 구조
 
----
+관련 파일:
 
-## 1. 페이지 상단 (2개)
+- `src/components/checklist/types.ts`
+- `src/components/checklist/checklistContent.tsx`
+- `src/components/checklist/checklistActions.ts`
+- `src/components/checklist/useChecklistActionFlow.ts`
 
-### 1.1 체크리스트 전체 PDF 다운로드
-- **ActionType:** `exportPDF`
-- **API:** `checklistAPI.exportPDF(checklist)`
-- **요청 데이터:** `{ actionType: 'exportPDF', checklistData }`
-- **응답:** `{ success, pdfUrl }`
+주요 `actionId`:
 
-### 1.2 체크리스트 전체 이메일 전송
-- **ActionType:** `sendEmail`
-- **API:** `checklistAPI.sendEmail(email, checklist)`
-- **요청 데이터:** `{ actionType: 'sendEmail', email, checklistData }`
-- **응답:** `{ success, message }`
+- `risk`
+- `insurance`
+- `registry`
+- `contract`
+- `building`
 
----
+## 버튼별 현재 동작
 
-## 2. 체크리스트 항목 버튼 (2개)
+### risk
 
-### 2.1 깡통전세 위험도 분석
-- **ActionType:** `analyzeRisk`
-- **API:** `checklistAPI.analyzeRisk(propertyInfo)`
-- **요청 데이터:** `{ actionType: 'analyzeRisk', propertyInfo: { address, deposit, area, propertyType } }`
-- **응답:** `{ success, riskLevel, riskScore, message, recommendations }`
+- `RiskAnalysisModal`을 엽니다.
+- 실제 분석 요청은 레거시 checklist webhook 경계를 사용합니다.
 
-### 2.2 보증보험 가입 가능 여부 확인
-- **ActionType:** `checkInsurance`
-- **API:** `checklistAPI.checkInsurance(propertyInfo)`
-- **요청 데이터:** `{ actionType: 'checkInsurance', propertyInfo: { address, deposit, monthlyRent } }`
-- **응답:** `{ success, eligible, message, details }`
+### insurance
 
----
+- `InsuranceCheckModal`을 엽니다.
+- 실제 보증보험 점검은 레거시 checklist webhook 경계를 사용합니다.
+- `VITE_DEV_NEST_ID`가 있으면 dev용 문서 발급을 보조적으로 사용할 수 있습니다.
 
-## 3. 문서 분석 결과 후속 처리 (2개)
+### registry
 
-### 3.1 분석결과 PDF 다운로드
-- **ActionType:** `exportAnalysisPDF`
-- **요청 데이터:**
-  ```json
-  {
-    "actionType": "exportAnalysisPDF",
-    "dataType": "registry" | "contract" | "building", // 보고서 유형
-    "analysisResult": { ... } 
-  }
-  ```
-- **응답:** `{ success, pdfUrl, message }`
+- `DocumentAnalysisModal`을 열고 등기부등본 관련 흐름을 시작합니다.
+- 기본 분석 흐름은 기존 레거시 경계를 유지합니다.
+- `VITE_DEV_NEST_ID`가 있으면 새 백엔드 발급 API를 통해 발급 요청 및 상태 조회를 테스트할 수 있습니다.
 
-### 3.2 분석결과 이메일 전송
-- **ActionType:** `sendAnalysisEmail`
-- **요청 데이터:** 
-  ```json
-  {
-    "actionType": "sendAnalysisEmail",
-    "dataType": "registry" | "contract" | "building", // 보고서 유형
-    "email": "user@example.com",
-    "analysisResult": { ... }
-  }
-  ```
-- **응답:** `{ success, message }`
+### building
 
----
+- `DocumentAnalysisModal`을 열고 건축물대장 관련 흐름을 시작합니다.
+- dev 환경에서는 새 백엔드 발급 API 테스트가 가능합니다.
 
-## n8n Switch 노드 설정
+### contract
 
-### 1. Webhook 노드 → Switch 노드 연결
+- `DocumentAnalysisModal`을 열고 계약서 관련 분석 흐름을 시작합니다.
+- 현재는 레거시 checklist webhook 경계가 기본입니다.
 
-### 2. Switch 노드 설정
-- **Mode:** `Rules`
-- **Data Property Name:** `actionType` (또는 `{{ $json.actionType }}`)
+## 상단 액션
 
-### 3. 6개 분기 규칙 추가
+체크리스트 화면 상단에는 별도 페이지 액션이 있습니다.
 
-각 규칙마다:
-- **Condition:** `Equal`
-- **Value:** actionType 값 입력
+### PDF 내보내기
 
-```
-Rule 0:  actionType = "exportPDF"                      → Output 0
-Rule 1:  actionType = "sendEmail"                      → Output 1
-Rule 2:  actionType = "analyzeRisk"                    → Output 2
-Rule 3:  actionType = "checkInsurance"                 → Output 3
-Rule 4:  actionType = "exportAnalysisPDF"              → Output 4
-Rule 5:  actionType = "sendAnalysisEmail"              → Output 5
-```
+- 현재는 레거시 checklist 연동 경계를 사용합니다.
+- 서버 저장 기반 리포트 API로 아직 바뀌지 않았습니다.
 
-### 4. 통합 Output 내부 처리 로직 (예시: Output 4)
-```
-Output 4 (exportAnalysisPDF)
-  ↓
-Switch (dataType 분기)
-  ├─ Condition: dataType = "registry"  → 레지스트리 PDF 생성 로직
-  ├─ Condition: dataType = "contract"  → 계약서 PDF 생성 로직
-  └─ Condition: dataType = "building"  → 건축물대장 PDF 생성 로직
-```
+### 메일 보내기
 
----
+- 현재는 레거시 checklist 연동 경계를 사용합니다.
 
-## 플로우 다이어그램
+## 저장 상태
 
-```
-Webhook (CHECKLIST)
-  ↓
-Switch (actionType 분기 - 6 branches)
-  ├─ Output 0 (exportPDF)           → PDF 생성 → 응답
-  ├─ Output 1 (sendEmail)           → 이메일 전송 → 응답
-  ├─ Output 2 (analyzeRisk)         → 위험도 분석 → 응답
-  ├─ Output 3 (checkInsurance)      → 보험 확인 → 응답
-  ├─ Output 4 (exportAnalysisPDF)   → Sub-Switch (dataType) → PDF 생성 → 응답
-  └─ Output 5 (sendAnalysisEmail)   → Sub-Switch (dataType) → 이메일 전송 → 응답
-```
+체크리스트 체크 상태는 아직 서버 저장이 아닙니다.
 
----
+- `src/components/checklist/checklistAdapter.ts`
+- 현재 동작: 브라우저 localStorage fallback
 
-## API 파일 위치
-- **API 함수:** `src/api/checklist.ts` (기존 6개 함수 제거 및 2개 통합 함수 추가 필요)
-- **타입 정의:** `src/types/index.ts` (`ActionType` Enum에 통합된 타입 추가 필요)
-- **axios 설정:** `src/api/index.ts`
+즉:
 
----
+- 새로고침 후 상태는 브라우저 기준으로 복원될 수 있음
+- 다른 기기나 다른 브라우저와는 동기화되지 않음
+- 화면에는 서버 저장 미연결 안내를 노출함
 
-## 통합 요청 예시 및 응답 스펙
+## 현재 문서 타입 연결
 
-### 분석 결과 PDF 다운로드 (`exportAnalysisPDF`)
-- 등기부, 계약서, 건축물대장 분석 결과를 PDF로 생성 및 다운로드 링크 반환
+`DocumentAnalysisModal`에서 다루는 문서 타입은 현재 아래 기준입니다.
 
-```json
-// 요청 예시 (Request Body)
-{
-  "actionType": "exportAnalysisPDF",
-  "dataType": "registry", // 'registry' | 'contract' | 'building' 중 하나
-  "fileKey": "doongzi/1764137808434"
-}
+- 등기부등본
+- 임대차계약서
+- 건축물대장
 
-// 응답 예시 (Response Body)
-{
-  "success": true,
-  "pdfUrl": "https://n8n-server.com/files/registry_report_20241126.pdf",
-  "message": "PDF가 성공적으로 생성되었습니다."
-}
-```
+이 중 `등기부등본`, `건축물대장`은 dev 환경에서 새 백엔드 발급 API 테스트 경로가 있습니다.
 
-### 분석 결과 이메일 전송 (`sendAnalysisEmail`)
+## 정리
 
-```json
-// 요청 예시 (Request Body)
-{
-  "actionType": "sendAnalysisEmail",
-  "dataType": "contract", // 'registry' | 'contract' | 'building' 중 하나
-  "fileKey": "doongzi/1764137808434"
-}
+현재 체크리스트 액션 구조는 `완전한 백엔드 전환` 상태가 아닙니다.
 
-// 응답 예시 (Response Body)
-{
-  "success": true,
-  "message": "user@example.com으로 보고서가 성공적으로 발송되었습니다."
-}
-```
+- 화면 액션 해석은 feature 내부 helper와 hook으로 정리됨
+- 실제 호출은 legacy와 backend가 병행됨
+- 저장은 local fallback
+
+이 문서는 이후 checklist 서버 API가 열리면 다시 갱신해야 합니다.
