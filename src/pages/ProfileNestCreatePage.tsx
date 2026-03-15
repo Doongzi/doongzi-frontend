@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
-import type { PropertyType } from '../types';
+import { openAddressSearch } from '../utils/addressSearch';
 
 type ProfileNestCreateLocationState = {
   fromSignup?: boolean;
@@ -17,21 +17,12 @@ type NestCreateFormState = {
   name: string;
   addressRoad: string;
   addressDetail: string;
-  propertyType: PropertyType | '';
   deposit: string;
   rent: string;
   memo: string;
 };
 
 const COLORS = WARM_THEME_COLORS;
-
-const PROPERTY_TYPE_OPTIONS: Array<{ value: PropertyType; label: string }> = [
-  { value: 'APARTMENT', label: '아파트' },
-  { value: 'OFFICETEL', label: '오피스텔' },
-  { value: 'VILLA', label: '연립·다세대' },
-  { value: 'DETACHED', label: '단독·다가구' },
-  { value: 'MULTI_FAMILY', label: '다중주택·기타' },
-];
 
 const cardStyle = {
   backgroundColor: COLORS.card,
@@ -89,13 +80,13 @@ export default function ProfileNestCreatePage() {
     name: '',
     addressRoad: '',
     addressDetail: '',
-    propertyType: '',
     deposit: '',
     rent: '',
     memo: '',
   });
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const [isSearchingAddress, setIsSearchingAddress] = useState(false);
 
   const draftNestCountLabel = useMemo(() => {
     if (draftNests.length === 0) {
@@ -148,7 +139,6 @@ export default function ProfileNestCreatePage() {
       name: form.name,
       addressRoad: form.addressRoad,
       addressDetail: form.addressDetail,
-      propertyType: form.propertyType || null,
       deposit,
       rent,
       memo: form.memo,
@@ -164,6 +154,37 @@ export default function ProfileNestCreatePage() {
           }
         : undefined,
     });
+  };
+
+  const handleAddressSearch = async () => {
+    setErrorMessage('');
+    setStatusMessage('');
+    setIsSearchingAddress(true);
+
+    try {
+      const result = await openAddressSearch();
+
+      setForm((currentForm) => ({
+        ...currentForm,
+        addressRoad: result.roadAddress,
+      }));
+
+      setStatusMessage(
+        result.zonecode
+          ? `주소를 불러왔습니다. 우편번호 ${result.zonecode} 기준입니다.`
+          : '주소를 불러왔습니다.',
+      );
+    } catch (error) {
+      if (error instanceof Error && error.message === '주소 검색 창이 닫혔습니다.') {
+        setStatusMessage('주소 검색이 취소되었습니다.');
+      } else if (error instanceof Error) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage('주소 검색 중 알 수 없는 오류가 발생했습니다.');
+      }
+    } finally {
+      setIsSearchingAddress(false);
+    }
   };
 
   const handleRequireLogin = () => {
@@ -324,7 +345,7 @@ export default function ProfileNestCreatePage() {
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gridTemplateColumns: 'minmax(0, 1fr)',
                   gap: '20px',
                 }}
               >
@@ -338,34 +359,45 @@ export default function ProfileNestCreatePage() {
                   />
                   <p style={helperTextStyle}>목록에서 빠르게 구분할 수 있는 이름을 추천합니다.</p>
                 </div>
-
-                <div>
-                  <label style={labelStyle}>주택 유형</label>
-                  <select
-                    value={form.propertyType}
-                    onChange={(event) => handleChange('propertyType', event.target.value as PropertyType | '')}
-                    style={inputStyle}
-                  >
-                    <option value="">선택 안 함</option>
-                    {PROPERTY_TYPE_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <p style={helperTextStyle}>나중에 체크리스트 분기와 문서 정리에 활용할 수 있습니다.</p>
-                </div>
               </div>
 
               <div>
                 <label style={labelStyle}>도로명 주소</label>
-                <input
-                  value={form.addressRoad}
-                  onChange={(event) => handleChange('addressRoad', event.target.value)}
-                  placeholder="예: 서울특별시 마포구 독막로 123"
-                  style={inputStyle}
-                />
-                <p style={helperTextStyle}>다음 단계에서 카카오 주소 검색을 붙일 예정이라 지금은 수동 입력으로 받습니다.</p>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto',
+                    gap: '12px',
+                    alignItems: 'start',
+                  }}
+                >
+                  <input
+                    value={form.addressRoad}
+                    onChange={(event) => handleChange('addressRoad', event.target.value)}
+                    placeholder="예: 서울특별시 마포구 독막로 123"
+                    style={inputStyle}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddressSearch}
+                    disabled={isSearchingAddress}
+                    style={{
+                      padding: '14px 18px',
+                      borderRadius: '12px',
+                      border: `1px solid ${COLORS.border}`,
+                      backgroundColor: COLORS.card,
+                      color: COLORS.textMain,
+                      fontSize: '14px',
+                      fontWeight: '700',
+                      cursor: isSearchingAddress ? 'not-allowed' : 'pointer',
+                      opacity: isSearchingAddress ? 0.7 : 1,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {isSearchingAddress ? '검색 중...' : '주소 검색'}
+                  </button>
+                </div>
+                <p style={helperTextStyle}>주소 검색 버튼으로 불러오거나, 필요하면 직접 수정해서 입력할 수 있습니다.</p>
               </div>
 
               <div>
@@ -376,6 +408,7 @@ export default function ProfileNestCreatePage() {
                   placeholder="예: 101동 1203호"
                   style={inputStyle}
                 />
+                <p style={helperTextStyle}>동, 호수, 층수처럼 같은 건물 안에서 세대를 구분할 정보를 입력해 주세요.</p>
               </div>
 
               <div
@@ -424,6 +457,7 @@ export default function ProfileNestCreatePage() {
                     fontFamily: 'inherit',
                   }}
                 />
+                <p style={helperTextStyle}>사용자 메모는 추후 둥지 목록과 작업 맥락을 구분하는 데 활용할 수 있습니다.</p>
               </div>
 
               {errorMessage ? (

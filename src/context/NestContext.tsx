@@ -20,7 +20,6 @@ interface CreateLocalNestDraftInput {
   name: string;
   addressRoad: string;
   addressDetail?: string | null;
-  propertyType?: LocalNestDraft['propertyType'];
   deposit?: number | null;
   rent?: number | null;
   memo?: string | null;
@@ -46,7 +45,6 @@ const createDraftNest = (input: CreateLocalNestDraftInput): LocalNestDraft => {
     name: input.name.trim(),
     addressRoad: input.addressRoad.trim(),
     addressDetail: input.addressDetail?.trim() || null,
-    propertyType: input.propertyType ?? null,
     deposit: input.deposit ?? null,
     rent: input.rent ?? null,
     memo: input.memo?.trim() || null,
