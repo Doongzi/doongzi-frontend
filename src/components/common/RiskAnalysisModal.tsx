@@ -10,8 +10,8 @@ interface RiskAnalysisModalProps {
 }
 
 type RiskResult = RiskCheckResponse['result'] & {
-  ['extraToWarning_\uB9CC\uC6D0']?: number;
-  ['extraToDanger_\uB9CC\uC6D0']?: number;
+  extraToWarning_만원?: number;
+  extraToDanger_만원?: number;
 };
 
 type Notice = {
@@ -20,16 +20,16 @@ type Notice = {
 };
 
 const PROPERTY_OPTIONS: Array<{ label: string; value: RiskPropertyType }> = [
-  { label: '\uC544\uD30C\uD2B8', value: '\uC544\uD30C\uD2B8' },
-  { label: '\uC624\uD53C\uC2A4\uD154', value: '\uC624\uD53C\uC2A4\uD154' },
-  { label: '\uC5F0\uB9BD,\uB2E4\uC138\uB300\uC8FC\uD0DD', value: '\uC5F0\uB9BD,\uB2E4\uC138\uB300\uC8FC\uD0DD' },
-  { label: '\uB2E8\uB3C5,\uB2E4\uAC00\uAD6C', value: '\uB2E8\uB3C5,\uB2E4\uAC00\uAD6C' },
+  { label: '아파트', value: '아파트' },
+  { label: '오피스텔', value: '오피스텔' },
+  { label: '연립,다세대주택', value: '연립,다세대주택' },
+  { label: '단독,다가구', value: '단독,다가구' },
 ];
 
 const GAUGE_DATA = [
-  { name: '\uC548\uC804', value: 70, color: '#4CAF50' },
-  { name: '\uC8FC\uC758', value: 10, color: '#FFC107' },
-  { name: '\uC704\uD5D8', value: 20, color: '#F44336' },
+  { name: '안전', value: 70, color: '#4CAF50' },
+  { name: '주의', value: 10, color: '#FFC107' },
+  { name: '위험', value: 20, color: '#F44336' },
 ];
 
 const COLORS = {
@@ -64,11 +64,11 @@ const getRiskColor = (level: 'safe' | 'warning' | 'danger') => {
 const getRiskLabel = (level: 'safe' | 'warning' | 'danger') => {
   switch (level) {
     case 'safe':
-      return '\uC548\uC804';
+      return '안전';
     case 'warning':
-      return '\uC8FC\uC758';
+      return '주의';
     case 'danger':
-      return '\uC704\uD5D8';
+      return '위험';
   }
 };
 
@@ -89,16 +89,16 @@ const getNeedleAngle = (ratio: number) => {
 };
 
 const getExtraToWarning = (result: RiskResult | null) =>
-  Number(result?.extraToWarningAmount ?? result?.['extraToWarning_\uB9CC\uC6D0'] ?? 0);
+  Number(result?.extraToWarningAmount ?? result?.extraToWarning_만원 ?? 0);
 
 const getExtraToDanger = (result: RiskResult | null) =>
-  Number(result?.extraToDangerAmount ?? result?.['extraToDanger_\uB9CC\uC6D0'] ?? 0);
+  Number(result?.extraToDangerAmount ?? result?.extraToDanger_만원 ?? 0);
 
 export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModalProps) {
   const [address, setAddress] = useState('');
   const [deposit, setDeposit] = useState('');
   const [area, setArea] = useState('');
-  const [propertyType, setPropertyType] = useState<RiskPropertyType>('\uC544\uD30C\uD2B8');
+  const [propertyType, setPropertyType] = useState<RiskPropertyType>('아파트');
   const [isLoading, setIsLoading] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [result, setResult] = useState<RiskResult | null>(null);
@@ -114,7 +114,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
     setAddress('');
     setDeposit('');
     setArea('');
-    setPropertyType('\uC544\uD30C\uD2B8');
+    setPropertyType('아파트');
     setIsLoading(false);
     setNotice(null);
     setResult(null);
@@ -125,7 +125,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
     if (!address.trim() || !deposit.trim() || !area.trim()) {
       setNotice({
         kind: 'error',
-        message: '\uC8FC\uC18C, \uBCF4\uC99D\uAE08, \uC804\uC6A9\uBA74\uC801\uC744 \uBAA8\uB450 \uC785\uB825\uD574 \uC8FC\uC138\uC694.',
+        message: '주소, 보증금, 전용면적을 모두 입력해 주세요.',
       });
       return;
     }
@@ -136,7 +136,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
     if (!Number.isFinite(depositNumber) || depositNumber <= 0) {
       setNotice({
         kind: 'error',
-        message: '\uBCF4\uC99D\uAE08\uC740 0\uBCF4\uB2E4 \uD070 \uC22B\uC790\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.',
+        message: '보증금은 0보다 큰 숫자로 입력해 주세요.',
       });
       return;
     }
@@ -144,7 +144,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
     if (!Number.isFinite(areaNumber) || areaNumber <= 0) {
       setNotice({
         kind: 'error',
-        message: '\uC804\uC6A9\uBA74\uC801\uC740 0\uBCF4\uB2E4 \uD070 \uC22B\uC790\uB85C \uC785\uB825\uD574 \uC8FC\uC138\uC694.',
+        message: '전용면적은 0보다 큰 숫자로 입력해 주세요.',
       });
       return;
     }
@@ -163,9 +163,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
       if (!response.success || !response.result) {
         setNotice({
           kind: 'error',
-          message:
-            response.message ||
-            '\uB808\uAC70\uC2DC \uC704\uD5D8\uB3C4 \uBD84\uC11D \uC751\uB2F5\uC744 \uBD88\uB7EC\uC624\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.',
+          message: response.message || '레거시 위험도 분석 응답을 불러오지 못했습니다.',
         });
         return;
       }
@@ -174,13 +172,13 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
       setNotice({
         kind: 'success',
         message:
-          '\uB808\uAC70\uC2DC \uC704\uD5D8\uB3C4 \uBD84\uC11D \uACB0\uACFC\uB97C \uBD88\uB7EC\uC654\uC2B5\uB2C8\uB2E4. \uC785\uB825 \uAE30\uBC18 \uCC38\uACE0\uC6A9 \uACB0\uACFC\uB85C \uD655\uC778\uD574 \uC8FC\uC138\uC694.',
+          '레거시 위험도 분석 결과를 불러왔습니다. 입력 기반 참고용 결과로 확인해 주세요.',
       });
     } catch (error) {
       console.error('Risk analysis error:', error);
       setNotice({
         kind: 'error',
-        message: '\uC704\uD5D8\uB3C4 \uBD84\uC11D \uC911 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD588\uC2B5\uB2C8\uB2E4.',
+        message: '위험도 분석 중 오류가 발생했습니다.',
       });
     } finally {
       setIsLoading(false);
@@ -258,7 +256,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
               margin: 0,
             }}
           >
-            \uC804\uC138 \uC704\uD5D8\uB3C4 \uBD84\uC11D
+            전세 위험도 분석
           </h2>
           <button
             onClick={handleClose}
@@ -293,9 +291,8 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
               color: COLORS.textSub,
             }}
           >
-            \uD604\uC7AC \uC704\uD5D8\uB3C4 \uBD84\uC11D\uC740 \uB808\uAC70\uC2DC checklist \uACBD\uB85C \uAE30\uBC18\uC758 \uCC38\uACE0\uC6A9 \uACC4\uC0B0\uC785\uB2C8\uB2E4.
-            \uC8FC\uC18C \uC720\uD6A8\uC131 \uAC80\uC99D, \uC2E4\uC2DC\uC138 \uC5F0\uB3D9, \uC0C8 \uBC31\uC5D4\uB4DC risk API \uACB0\uACFC\uC640\uB294
-            \uB2E4\uB985\uB2C8\uB2E4.
+            현재 위험도 분석은 레거시 checklist 경로 기반의 참고용 계산입니다. 주소 유효성 검증,
+            실시세 연동, 새 백엔드 risk API 결과와는 다릅니다.
           </div>
 
           <div style={{ marginBottom: '24px' }}>
@@ -309,13 +306,13 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   marginBottom: '8px',
                 }}
               >
-                \uC8FC\uC18C
+                주소
               </label>
               <input
                 type="text"
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
-                placeholder="\uC608: \uC11C\uC6B8\uD2B9\uBCC4\uC2DC \uB9C8\uD3EC\uAD6C \uB3C5\uB9C9\uB85C 123"
+                placeholder="예: 서울특별시 마포구 독막로 123"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
@@ -339,8 +336,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 }}
               >
                 <AlertTriangle size={14} />
-                \uC785\uB825\uD55C \uC8FC\uC18C\uB97C \uADF8\uB300\uB85C \uC804\uB2EC\uD558\uBA70, \uBCC4\uB3C4 \uC815\uD569\uC131 \uAC80\uC99D\uC740 \uD558\uC9C0
-                \uC54A\uC2B5\uB2C8\uB2E4.
+                입력한 주소를 그대로 전달하며, 별도 정합성 검증은 하지 않습니다.
               </p>
             </div>
 
@@ -354,13 +350,13 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   marginBottom: '8px',
                 }}
               >
-                \uBCF4\uC99D\uAE08 (\uB9CC\uC6D0)
+                보증금 (만원)
               </label>
               <input
                 type="number"
                 value={deposit}
                 onChange={(event) => setDeposit(event.target.value)}
-                placeholder="\uC608: 40000"
+                placeholder="예: 40000"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
@@ -384,13 +380,13 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   marginBottom: '8px',
                 }}
               >
-                \uC804\uC6A9\uBA74\uC801 (m\u00B2)
+                전용면적 (m²)
               </label>
               <input
                 type="number"
                 value={area}
                 onChange={(event) => setArea(event.target.value)}
-                placeholder="\uC608: 84"
+                placeholder="예: 84"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
@@ -414,7 +410,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   marginBottom: '8px',
                 }}
               >
-                \uC8FC\uD0DD \uC720\uD615
+                주택 유형
               </label>
               <div
                 style={{
@@ -465,7 +461,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                     : 'pointer',
               }}
             >
-              {isLoading ? '\uB808\uAC70\uC2DC \uC704\uD5D8\uB3C4 \uACC4\uC0B0 \uC911...' : '\uB808\uAC70\uC2DC \uC704\uD5D8\uB3C4 \uBD84\uC11D \uC2E4\uD589'}
+              {isLoading ? '레거시 위험도 계산 중...' : '레거시 위험도 분석 실행'}
             </button>
           </div>
 
@@ -491,7 +487,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                     {result.ratio.toFixed(1)}%
                   </div>
                   <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
-                    \uC785\uB825 \uAE30\uBC18 \uC804\uC138 \uC704\uD5D8 \uBE44\uC728
+                    입력 기반 전세 위험 비율
                   </div>
                   <div
                     style={{
@@ -579,17 +575,17 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   }}
                 >
                   <span style={{ fontSize: '12px', color: COLORS.riskLow, fontWeight: '600' }}>
-                    \uC548\uC804
+                    안전
                     <br />
                     0-70%
                   </span>
                   <span style={{ fontSize: '12px', color: COLORS.riskMedium, fontWeight: '600' }}>
-                    \uC8FC\uC758
+                    주의
                     <br />
                     70-80%
                   </span>
                   <span style={{ fontSize: '12px', color: COLORS.riskHigh, fontWeight: '600' }}>
-                    \uC704\uD5D8
+                    위험
                     <br />
                     80-100%
                   </span>
@@ -616,7 +612,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 </p>
               </div>
 
-              {(extraToWarning > 0 || extraToDanger > 0) ? (
+              {extraToWarning > 0 || extraToDanger > 0 ? (
                 <div
                   style={{
                     padding: '16px',
@@ -638,16 +634,16 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                     }}
                   >
                     <AlertTriangle size={16} />
-                    \uAD6C\uAC04 \uBCC4 \uCC28\uC774
+                    구간 별 차이
                   </h4>
                   {extraToWarning > 0 ? (
                     <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: '0 0 6px 0' }}>
-                      \uC8FC\uC758 \uAD6C\uAC04\uAE4C\uC9C0 \uB0A8\uC740 \uCC28\uC774: <strong>{extraToWarning.toLocaleString()}\uB9CC\uC6D0</strong>
+                      주의 구간까지 남은 차이: <strong>{extraToWarning.toLocaleString()}만원</strong>
                     </p>
                   ) : null}
                   {extraToDanger > 0 ? (
                     <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-                      \uC704\uD5D8 \uAD6C\uAC04\uAE4C\uC9C0 \uB0A8\uC740 \uCC28\uC774: <strong>{extraToDanger.toLocaleString()}\uB9CC\uC6D0</strong>
+                      위험 구간까지 남은 차이: <strong>{extraToDanger.toLocaleString()}만원</strong>
                     </p>
                   ) : null}
                 </div>
@@ -663,7 +659,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   }}
                 >
                   <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#1976D2', marginBottom: '8px' }}>
-                    \uADFC\uC800\uB2F9 \uCC38\uACE0
+                    근저당 참고
                   </h4>
                   <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
                     {result.mortgageMessage}
