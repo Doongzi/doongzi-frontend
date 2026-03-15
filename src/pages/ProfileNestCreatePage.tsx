@@ -1,43 +1,172 @@
 import { Home, LockKeyhole, MapPinned, UserRound } from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
+import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
+import type { PropertyType } from '../types';
 
 type ProfileNestCreateLocationState = {
   fromSignup?: boolean;
   signupEmail?: string;
 };
 
+type NestCreateFormState = {
+  name: string;
+  addressRoad: string;
+  addressDetail: string;
+  propertyType: PropertyType | '';
+  deposit: string;
+  rent: string;
+  memo: string;
+};
+
 const COLORS = WARM_THEME_COLORS;
+
+const PROPERTY_TYPE_OPTIONS: Array<{ value: PropertyType; label: string }> = [
+  { value: 'APARTMENT', label: '아파트' },
+  { value: 'OFFICETEL', label: '오피스텔' },
+  { value: 'VILLA', label: '연립·다세대' },
+  { value: 'DETACHED', label: '단독·다가구' },
+  { value: 'MULTI_FAMILY', label: '다중주택·기타' },
+];
+
+const cardStyle = {
+  backgroundColor: COLORS.card,
+  borderRadius: '20px',
+  border: `1px solid ${COLORS.border}`,
+  boxShadow: WARM_THEME_SHADOWS.floating,
+} as const;
+
+const inputStyle: CSSProperties = {
+  width: '100%',
+  padding: '14px 16px',
+  borderRadius: '12px',
+  border: `1px solid ${COLORS.border}`,
+  backgroundColor: COLORS.card,
+  color: COLORS.textMain,
+  fontSize: '14px',
+  lineHeight: '1.5',
+  boxSizing: 'border-box',
+};
+
+const labelStyle: CSSProperties = {
+  display: 'block',
+  fontSize: '14px',
+  fontWeight: '700',
+  color: COLORS.textMain,
+  marginBottom: '8px',
+};
+
+const helperTextStyle: CSSProperties = {
+  marginTop: '8px',
+  marginBottom: 0,
+  fontSize: '12px',
+  lineHeight: '1.5',
+  color: COLORS.textSub,
+};
+
+const parseCurrencyInput = (value: string) => {
+  if (!value.trim()) {
+    return null;
+  }
+
+  const parsed = Number(value.replace(/,/g, ''));
+  return Number.isFinite(parsed) ? parsed : null;
+};
 
 export default function ProfileNestCreatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isBootstrapped, isLoggedIn } = useAuth();
+  const { draftNests, addDraftNest } = useNest();
   const locationState = location.state as ProfileNestCreateLocationState | null;
   const isFromSignup = locationState?.fromSignup === true;
   const signupEmail = typeof locationState?.signupEmail === 'string' ? locationState.signupEmail : '';
+  const [form, setForm] = useState<NestCreateFormState>({
+    name: '',
+    addressRoad: '',
+    addressDetail: '',
+    propertyType: '',
+    deposit: '',
+    rent: '',
+    memo: '',
+  });
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+
+  const draftNestCountLabel = useMemo(() => {
+    if (draftNests.length === 0) {
+      return '등록된 둥지가 아직 없습니다.';
+    }
+
+    return `현재 임시 둥지 ${draftNests.length}개가 저장되어 있습니다.`;
+  }, [draftNests.length]);
 
   if (!isBootstrapped) {
     return null;
   }
 
-  const cardStyle = {
-    backgroundColor: COLORS.card,
-    borderRadius: '20px',
-    border: `1px solid ${COLORS.border}`,
-    boxShadow: WARM_THEME_SHADOWS.floating,
-  } as const;
+  const handleChange = <Key extends keyof NestCreateFormState>(key: Key, value: NestCreateFormState[Key]) => {
+    setForm((currentForm) => ({
+      ...currentForm,
+      [key]: value,
+    }));
+  };
 
-  const primaryActionLabel = isLoggedIn ? '프로필 허브로 이동' : '로그인하고 둥지 흐름 보기';
-  const primaryAction = () => {
-    if (isLoggedIn) {
-      navigate(routes.profile);
+  const handleCreateNest = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage('');
+    setStatusMessage('');
+
+    if (!form.name.trim()) {
+      setErrorMessage('둥지 이름을 입력해 주세요.');
       return;
     }
 
+    if (!form.addressRoad.trim()) {
+      setErrorMessage('도로명 주소를 입력해 주세요.');
+      return;
+    }
+
+    const deposit = parseCurrencyInput(form.deposit);
+    const rent = parseCurrencyInput(form.rent);
+
+    if (form.deposit.trim() && deposit === null) {
+      setErrorMessage('보증금은 숫자로 입력해 주세요.');
+      return;
+    }
+
+    if (form.rent.trim() && rent === null) {
+      setErrorMessage('월세는 숫자로 입력해 주세요.');
+      return;
+    }
+
+    addDraftNest({
+      name: form.name,
+      addressRoad: form.addressRoad,
+      addressDetail: form.addressDetail,
+      propertyType: form.propertyType || null,
+      deposit,
+      rent,
+      memo: form.memo,
+    });
+
+    setStatusMessage('둥지를 등록했고 현재 작업 둥지로 선택했습니다.');
+
+    navigate(isFromSignup ? routes.checklist : routes.profile, {
+      replace: true,
+      state: isFromSignup
+        ? {
+            firstNestCreated: true,
+          }
+        : undefined,
+    });
+  };
+
+  const handleRequireLogin = () => {
     navigate(routes.login, {
       state: {
         from: {
@@ -47,37 +176,13 @@ export default function ProfileNestCreatePage() {
     });
   };
 
-  const headline = isFromSignup
-    ? '회원가입이 완료됐습니다'
-    : isLoggedIn
-      ? '둥지 등록 흐름은 아직 준비 중입니다'
-      : '로그인 후 둥지 등록 흐름을 확인할 수 있습니다';
-
-  const description = isFromSignup
-    ? '현재 백엔드에는 실제 둥지 생성 API가 아직 열려 있지 않습니다. 대신 가입 직후 사용자가 어디로 들어와야 하는지와 이후 동선을 이 페이지에서 먼저 안내합니다.'
-    : isLoggedIn
-      ? '프로필과 인증 흐름은 정리됐지만, 실제 둥지 생성 API는 아직 백엔드 구현 대기 상태입니다. 이 페이지는 그 사이의 진입점 역할만 합니다.'
-      : '둥지 등록은 로그인 이후 진행됩니다. 로그인 후 다시 이 페이지로 돌아오도록 연결돼 있습니다.';
-
-  const steps = isLoggedIn
-    ? [
-        '현재 로그인 세션 기준으로 프로필 허브와 체크리스트, 스캔 화면으로 이동할 수 있습니다.',
-        '실제 둥지 생성 API가 열리면 이 페이지가 프로필 생성 폼의 시작점으로 바뀔 예정입니다.',
-        '그 전까지는 문서 발급 테스트와 체크리스트 흐름을 먼저 확인하면 됩니다.',
-      ]
-    : [
-        '로그인 후 다시 이 경로로 복귀하도록 보호 라우트 흐름이 연결돼 있습니다.',
-        '실제 둥지 등록은 백엔드 nests API 구현 이후 활성화됩니다.',
-        '지금은 인증과 체크리스트, 스캔 흐름부터 먼저 확인할 수 있습니다.',
-      ];
-
   return (
     <div style={{ minHeight: '100vh', backgroundColor: COLORS.bg }}>
       <Navigation />
 
       <main
         style={{
-          maxWidth: '960px',
+          maxWidth: '1080px',
           margin: '0 auto',
           padding: '48px 24px 64px',
         }}
@@ -134,151 +239,335 @@ export default function ProfileNestCreatePage() {
               marginBottom: '12px',
             }}
           >
-            {headline}
+            {isLoggedIn ? '새 둥지 등록' : '로그인 후 둥지를 등록할 수 있어요'}
           </h1>
           <p
             style={{
               fontSize: '16px',
               lineHeight: '1.6',
               color: COLORS.textSub,
-              marginBottom: '28px',
+              marginBottom: 0,
             }}
           >
-            {description}
+            {isLoggedIn
+              ? '둥지 이름과 주소를 먼저 저장해 두면 이후 체크리스트와 발급 흐름을 같은 둥지 기준으로 이어갈 수 있습니다.'
+              : '둥지 등록은 로그인한 사용자만 진행할 수 있습니다. 로그인 후 이 페이지로 다시 돌아오도록 연결해 두었습니다.'}
           </p>
+        </section>
 
-          <div
+        {!isLoggedIn ? (
+          <section
             style={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: '12px',
-              flexWrap: 'wrap',
+              ...cardStyle,
+              padding: '32px',
+              display: 'grid',
+              gap: '20px',
             }}
           >
-            <button
-              onClick={primaryAction}
+            <article
               style={{
-                padding: '14px 22px',
-                borderRadius: '12px',
-                border: 'none',
-                backgroundColor: COLORS.primary,
-                color: COLORS.white,
-                fontSize: '15px',
-                fontWeight: '700',
-                cursor: 'pointer',
-              }}
-              onMouseEnter={(event) => {
-                event.currentTarget.style.backgroundColor = COLORS.primaryDark;
-              }}
-              onMouseLeave={(event) => {
-                event.currentTarget.style.backgroundColor = COLORS.primary;
-              }}
-            >
-              {primaryActionLabel}
-            </button>
-            <button
-              onClick={() => navigate(routes.checklist)}
-              style={{
-                padding: '14px 22px',
-                borderRadius: '12px',
+                padding: '24px',
+                borderRadius: '16px',
+                backgroundColor: COLORS.cardSoft,
                 border: `1px solid ${COLORS.border}`,
-                backgroundColor: COLORS.card,
-                color: COLORS.textMain,
-                fontSize: '15px',
-                fontWeight: '700',
-                cursor: 'pointer',
               }}
             >
-              체크리스트로 이동
-            </button>
-            <button
-              onClick={() => navigate(routes.home)}
+              <LockKeyhole size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
+              <h2
+                style={{
+                  fontSize: '18px',
+                  fontWeight: '700',
+                  color: COLORS.textMain,
+                  marginBottom: '8px',
+                }}
+              >
+                로그인 후 계속하기
+              </h2>
+              <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub, marginBottom: '16px' }}>
+                로그인하면 다시 이 페이지로 돌아와서 둥지 등록을 이어갈 수 있습니다.
+              </p>
+              <button
+                onClick={handleRequireLogin}
+                style={{
+                  padding: '14px 22px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  backgroundColor: COLORS.primary,
+                  color: COLORS.white,
+                  fontSize: '15px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                }}
+              >
+                로그인하러 가기
+              </button>
+            </article>
+          </section>
+        ) : (
+          <section
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1.6fr) minmax(280px, 1fr)',
+              gap: '24px',
+              alignItems: 'start',
+            }}
+          >
+            <form
+              onSubmit={handleCreateNest}
               style={{
-                padding: '14px 22px',
-                borderRadius: '12px',
-                border: `1px solid ${COLORS.border}`,
-                backgroundColor: COLORS.card,
-                color: COLORS.textMain,
-                fontSize: '15px',
-                fontWeight: '700',
-                cursor: 'pointer',
+                ...cardStyle,
+                padding: '32px',
+                display: 'grid',
+                gap: '20px',
               }}
             >
-              홈으로 이동
-            </button>
-          </div>
-        </section>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: '20px',
+                }}
+              >
+                <div>
+                  <label style={labelStyle}>둥지 이름</label>
+                  <input
+                    value={form.name}
+                    onChange={(event) => handleChange('name', event.target.value)}
+                    placeholder="예: 합정역 도보 8분 둥지"
+                    style={inputStyle}
+                  />
+                  <p style={helperTextStyle}>목록에서 빠르게 구분할 수 있는 이름을 추천합니다.</p>
+                </div>
 
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '16px',
-          }}
-        >
-          <article style={{ ...cardStyle, padding: '24px' }}>
-            <LockKeyhole size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
-            <h2
-              style={{
-                fontSize: '18px',
-                fontWeight: '700',
-                color: COLORS.textMain,
-                marginBottom: '8px',
-              }}
-            >
-              현재 상태
-            </h2>
-            <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub }}>
-              {isLoggedIn
-                ? '로그인 세션은 살아 있지만 실제 둥지 생성 API는 아직 백엔드에서 준비 중입니다.'
-                : '먼저 로그인해야 이후 둥지 등록 흐름을 확인할 수 있습니다.'}
-            </p>
-          </article>
+                <div>
+                  <label style={labelStyle}>주택 유형</label>
+                  <select
+                    value={form.propertyType}
+                    onChange={(event) => handleChange('propertyType', event.target.value as PropertyType | '')}
+                    style={inputStyle}
+                  >
+                    <option value="">선택 안 함</option>
+                    {PROPERTY_TYPE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p style={helperTextStyle}>나중에 체크리스트 분기와 문서 정리에 활용할 수 있습니다.</p>
+                </div>
+              </div>
 
-          <article style={{ ...cardStyle, padding: '24px' }}>
-            <UserRound size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
-            <h2
-              style={{
-                fontSize: '18px',
-                fontWeight: '700',
-                color: COLORS.textMain,
-                marginBottom: '8px',
-              }}
-            >
-              다음 단계
-            </h2>
-            <ul
-              style={{
-                margin: 0,
-                paddingLeft: '18px',
-                color: COLORS.textSub,
-                fontSize: '14px',
-                lineHeight: '1.7',
-              }}
-            >
-              {steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ul>
-          </article>
+              <div>
+                <label style={labelStyle}>도로명 주소</label>
+                <input
+                  value={form.addressRoad}
+                  onChange={(event) => handleChange('addressRoad', event.target.value)}
+                  placeholder="예: 서울특별시 마포구 독막로 123"
+                  style={inputStyle}
+                />
+                <p style={helperTextStyle}>다음 단계에서 카카오 주소 검색을 붙일 예정이라 지금은 수동 입력으로 받습니다.</p>
+              </div>
 
-          <article style={{ ...cardStyle, padding: '24px' }}>
-            <Home size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
-            <h2
-              style={{
-                fontSize: '18px',
-                fontWeight: '700',
-                color: COLORS.textMain,
-                marginBottom: '8px',
-              }}
-            >
-              연결 상태
-            </h2>
-            <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub }}>
-              실제 둥지 생성과 조회는 백엔드 nests API가 준비되면 붙습니다. 그 전까지는 프로필, 스캔, 체크리스트 흐름만 먼저 확인합니다.
-            </p>
-          </article>
-        </section>
+              <div>
+                <label style={labelStyle}>상세 주소</label>
+                <input
+                  value={form.addressDetail}
+                  onChange={(event) => handleChange('addressDetail', event.target.value)}
+                  placeholder="예: 101동 1203호"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: '20px',
+                }}
+              >
+                <div>
+                  <label style={labelStyle}>보증금</label>
+                  <input
+                    inputMode="numeric"
+                    value={form.deposit}
+                    onChange={(event) => handleChange('deposit', event.target.value)}
+                    placeholder="예: 400000000"
+                    style={inputStyle}
+                  />
+                  <p style={helperTextStyle}>단위는 원 기준으로 저장합니다.</p>
+                </div>
+
+                <div>
+                  <label style={labelStyle}>월세</label>
+                  <input
+                    inputMode="numeric"
+                    value={form.rent}
+                    onChange={(event) => handleChange('rent', event.target.value)}
+                    placeholder="예: 700000"
+                    style={inputStyle}
+                  />
+                  <p style={helperTextStyle}>전세라면 비워두셔도 됩니다.</p>
+                </div>
+              </div>
+
+              <div>
+                <label style={labelStyle}>메모</label>
+                <textarea
+                  value={form.memo}
+                  onChange={(event) => handleChange('memo', event.target.value)}
+                  placeholder="예: 등기부등본 먼저 확인할 둥지"
+                  rows={4}
+                  style={{
+                    ...inputStyle,
+                    resize: 'vertical',
+                    minHeight: '112px',
+                    fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+
+              {errorMessage ? (
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    backgroundColor: COLORS.errorBg,
+                    color: COLORS.errorText,
+                    fontSize: '13px',
+                    lineHeight: '1.5',
+                  }}
+                >
+                  {errorMessage}
+                </div>
+              ) : null}
+
+              {statusMessage ? (
+                <div
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    backgroundColor: COLORS.successBg,
+                    color: COLORS.successText,
+                    fontSize: '13px',
+                    lineHeight: '1.5',
+                  }}
+                >
+                  {statusMessage}
+                </div>
+              ) : null}
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate(routes.profile)}
+                  style={{
+                    padding: '14px 20px',
+                    borderRadius: '12px',
+                    border: `1px solid ${COLORS.border}`,
+                    backgroundColor: COLORS.card,
+                    color: COLORS.textMain,
+                    fontSize: '15px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                  }}
+                >
+                  프로필로 돌아가기
+                </button>
+                <button
+                  type="submit"
+                  style={{
+                    padding: '14px 22px',
+                    borderRadius: '12px',
+                    border: 'none',
+                    backgroundColor: COLORS.primary,
+                    color: COLORS.white,
+                    fontSize: '15px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                  }}
+                >
+                  둥지 등록하기
+                </button>
+              </div>
+            </form>
+
+            <div style={{ display: 'grid', gap: '16px' }}>
+              <article style={{ ...cardStyle, padding: '24px' }}>
+                <Home size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
+                <h2
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: '700',
+                    color: COLORS.textMain,
+                    marginBottom: '8px',
+                  }}
+                >
+                  저장 방식
+                </h2>
+                <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub, marginBottom: '8px' }}>
+                  지금 등록하는 둥지는 프론트 임시 저장소에 먼저 보관됩니다.
+                </p>
+                <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub, margin: 0 }}>
+                  이후 `nests` API가 열리면 같은 구조로 서버 저장으로 바꿔 붙일 예정입니다.
+                </p>
+              </article>
+
+              <article style={{ ...cardStyle, padding: '24px' }}>
+                <UserRound size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
+                <h2
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: '700',
+                    color: COLORS.textMain,
+                    marginBottom: '8px',
+                  }}
+                >
+                  현재 상태
+                </h2>
+                <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub, marginBottom: '12px' }}>
+                  {draftNestCountLabel}
+                </p>
+                <p style={{ fontSize: '14px', lineHeight: '1.6', color: COLORS.textSub, margin: 0 }}>
+                  새 둥지를 저장하면 자동으로 현재 선택 둥지로 설정됩니다.
+                </p>
+              </article>
+
+              <article style={{ ...cardStyle, padding: '24px' }}>
+                <MapPinned size={22} color={COLORS.primary} style={{ marginBottom: '12px' }} />
+                <h2
+                  style={{
+                    fontSize: '18px',
+                    fontWeight: '700',
+                    color: COLORS.textMain,
+                    marginBottom: '8px',
+                  }}
+                >
+                  다음 단계
+                </h2>
+                <ul
+                  style={{
+                    margin: 0,
+                    paddingLeft: '18px',
+                    color: COLORS.textSub,
+                    fontSize: '14px',
+                    lineHeight: '1.7',
+                  }}
+                >
+                  <li>다음 step에서 카카오 주소 검색을 붙여 수동 입력 부담을 줄입니다.</li>
+                  <li>프로필 페이지에서 여러 둥지 중 현재 둥지를 바꿀 수 있게 연결합니다.</li>
+                  <li>이후 체크리스트와 발급 모달이 현재 둥지를 기준으로 동작하도록 이어집니다.</li>
+                </ul>
+              </article>
+            </div>
+          </section>
+        )}
       </main>
     </div>
   );
