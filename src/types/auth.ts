@@ -14,9 +14,7 @@ export interface EmailVerifyRequest {
   code: string;
 }
 
-export interface EmailVerifyData {
-  verified: boolean;
-}
+export type EmailVerifyData = null;
 
 export interface RandomNicknameData {
   nickname: string;
@@ -29,9 +27,7 @@ export interface SignUpRequest {
   birth: string;
 }
 
-export interface SignUpData {
-  url: string;
-}
+export type SignUpData = null;
 
 export interface LoginRequest {
   email: string;
@@ -43,7 +39,7 @@ export interface LoginData {
   refresh_token: string;
   token_type: string;
   expires_in: number;
-  redirect_url: string;
+  has_nest: boolean;
 }
 
 export interface TokenRefreshRequest {
@@ -57,9 +53,7 @@ export interface TokenRefreshData {
   expires_in: number;
 }
 
-export interface LogoutData {
-  logged_out: boolean;
-}
+export type LogoutData = null;
 
 export interface PasswordResetRequest {
   email: string;
@@ -67,9 +61,7 @@ export interface PasswordResetRequest {
   new_password: string;
 }
 
-export interface PasswordResetData {
-  password_updated: boolean;
-}
+export type PasswordResetData = null;
 
 export interface AuthSession {
   accessToken: string;

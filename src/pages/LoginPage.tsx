@@ -21,15 +21,19 @@ const COLORS = WARM_THEME_COLORS;
 
 const buildRedirectTarget = (
   redirectState: LoginPageLocationState | null,
-  fallbackUrl?: string,
+  hasNest = true,
 ) => {
+  if (!hasNest) {
+    return routes.profileNestNew;
+  }
+
   const from = redirectState?.from;
 
   if (from?.pathname) {
     return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`;
   }
 
-  return fallbackUrl || routes.home;
+  return routes.profile;
 };
 
 export default function LoginPage() {
@@ -60,7 +64,7 @@ export default function LoginPage() {
       });
 
       login(createAuthSession(loginData));
-      navigate(buildRedirectTarget(redirectState, loginData.redirect_url), { replace: true });
+      navigate(buildRedirectTarget(redirectState, loginData.has_nest), { replace: true });
     } catch (error) {
       if (isAxiosError(error)) {
         const message =
