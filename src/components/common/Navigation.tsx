@@ -73,7 +73,7 @@ export default function Navigation() {
           체크리스트
         </button>
         <button onClick={() => navigate(routes.profile)} style={getLinkStyle(routes.profile)}>
-          프로필
+          마이페이지
         </button>
       </div>
 
