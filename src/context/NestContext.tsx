@@ -15,11 +15,20 @@ import {
   writeStoredDraftNests,
   writeStoredSelectedNestId,
 } from '../utils/nestStorage';
+import type { PostcodeSelectedAddress } from '../types/nestAddress';
+import type { ValidatedNestAddressSnapshot } from '../types/nestDraft';
 
 interface CreateLocalNestDraftInput {
   name: string;
   addressRoad: string;
   addressDetail?: string | null;
+  fullAddress?: string | null;
+  zonecode?: string | null;
+  jibunAddress?: string | null;
+  buildingName?: string | null;
+  detailValidated?: boolean;
+  postcodeSelection?: PostcodeSelectedAddress | null;
+  validatedAddress?: ValidatedNestAddressSnapshot | null;
   deposit?: number | null;
   rent?: number | null;
   memo?: string | null;
@@ -45,6 +54,13 @@ const createDraftNest = (input: CreateLocalNestDraftInput): LocalNestDraft => {
     name: input.name.trim(),
     addressRoad: input.addressRoad.trim(),
     addressDetail: input.addressDetail?.trim() || null,
+    fullAddress: input.fullAddress?.trim() || null,
+    zonecode: input.zonecode?.trim() || null,
+    jibunAddress: input.jibunAddress?.trim() || null,
+    buildingName: input.buildingName?.trim() || null,
+    detailValidated: input.detailValidated ?? false,
+    postcodeSelection: input.postcodeSelection ?? null,
+    validatedAddress: input.validatedAddress ?? null,
     deposit: input.deposit ?? null,
     rent: input.rent ?? null,
     memo: input.memo?.trim() || null,
@@ -106,6 +122,8 @@ export function NestProvider({ children }: { children: ReactNode }) {
       name: selectedNest.name,
       addressRoad: selectedNest.addressRoad,
       addressDetail: selectedNest.addressDetail,
+      fullAddress: selectedNest.fullAddress ?? null,
+      zonecode: selectedNest.zonecode ?? null,
     };
   }, [draftNests, selectedNestId]);
 
@@ -135,7 +153,7 @@ export function NestProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setSelectedNestId(draftNests.some((nest) => nest.id === nestId) ? nestId : null);
+    setSelectedNestId(nestId);
   };
 
   const clearNestState = () => {

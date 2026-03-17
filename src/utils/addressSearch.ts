@@ -1,11 +1,10 @@
+import type { PostcodeSelectedAddress } from '../types/nestAddress';
+
 const DAUM_POSTCODE_SCRIPT_ID = 'daum-postcode-script';
 const DAUM_POSTCODE_SCRIPT_URL =
   'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
 
-export interface AddressSearchResult {
-  roadAddress: string;
-  zonecode: string;
-}
+export type AddressSearchResult = PostcodeSelectedAddress;
 
 const loadDaumPostcodeScript = () =>
   new Promise<void>((resolve, reject) => {
@@ -51,8 +50,14 @@ export const openAddressSearch = async (): Promise<AddressSearchResult> => {
     const postcode = new window.daum!.Postcode({
       oncomplete: (data) => {
         resolve({
-          roadAddress: data.roadAddress || data.address,
+          address: data.address,
+          addressType: data.addressType,
+          bname: data.bname,
+          buildingName: data.buildingName,
+          apartment: data.apartment,
           zonecode: data.zonecode,
+          jibunAddress: data.jibunAddress,
+          roadAddress: data.roadAddress || data.address,
         });
       },
       onclose: (state) => {

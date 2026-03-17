@@ -1,0 +1,34 @@
+export interface PostcodeSelectedAddress {
+  address: string;
+  addressType: 'R' | 'J';
+  bname: string;
+  buildingName: string;
+  apartment: 'Y' | 'N';
+  zonecode: string;
+  jibunAddress: string;
+  roadAddress: string;
+}
+
+export interface ValidateNestAddressRequest {
+  selectedAddress: PostcodeSelectedAddress;
+  addressDetail: string;
+}
+
+export interface ValidateNestAddressData {
+  road_address: string;
+  jibun_address: string | null;
+  zonecode: string | null;
+  building_name: string | null;
+  address_detail: string | null;
+  full_address: string;
+  detail_validated: boolean;
+  dong: string | null;
+  floor: string | null;
+  ho: string | null;
+  adm_cd: string;
+  rn_mgt_sn: string;
+  udrt_yn: string;
+  buld_mnnm: string;
+  buld_slno: string;
+  bd_mgt_sn: string | null;
+}
