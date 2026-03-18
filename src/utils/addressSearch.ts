@@ -6,6 +6,30 @@ const DAUM_POSTCODE_SCRIPT_URL =
 
 export type AddressSearchResult = PostcodeSelectedAddress;
 
+const trimAddress = (value: string | null | undefined) => value?.trim() ?? '';
+
+export const normalizePostcodeSelectedAddress = (data: DaumPostcodeAddressData): AddressSearchResult => {
+  const userSelectedType = data.userSelectedType || data.addressType;
+  const explicitRoadAddress = trimAddress(data.roadAddress);
+  const autoRoadAddress = trimAddress(data.autoRoadAddress);
+  const normalizedRoadAddress = explicitRoadAddress || autoRoadAddress;
+
+  return {
+    // 도로명이 없으면 원본 address(지번 등)를 유지 — 백엔드가 행안부 검색으로 판단
+    address: normalizedRoadAddress || trimAddress(data.address),
+    addressType: normalizedRoadAddress ? 'R' : data.addressType,
+    userSelectedType,
+    bname: data.bname,
+    buildingName: data.buildingName,
+    apartment: data.apartment,
+    zonecode: data.zonecode,
+    jibunAddress: trimAddress(data.jibunAddress) || trimAddress(data.autoJibunAddress),
+    roadAddress: normalizedRoadAddress,
+    autoJibunAddress: trimAddress(data.autoJibunAddress),
+    autoRoadAddress,
+  };
+};
+
 const loadDaumPostcodeScript = () =>
   new Promise<void>((resolve, reject) => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -49,20 +73,11 @@ export const openAddressSearch = async (): Promise<AddressSearchResult> => {
   return new Promise<AddressSearchResult>((resolve, reject) => {
     const postcode = new window.daum!.Postcode({
       oncomplete: (data) => {
-        resolve({
-          address: data.address,
-          addressType: data.addressType,
-          bname: data.bname,
-          buildingName: data.buildingName,
-          apartment: data.apartment,
-          zonecode: data.zonecode,
-          jibunAddress: data.jibunAddress,
-          roadAddress: data.roadAddress || data.address,
-        });
+        resolve(normalizePostcodeSelectedAddress(data));
       },
       onclose: (state) => {
-        if (state === 'FORCE_CLOSE') {
-          reject(new Error('주소 검색 창이 닫혔습니다.'));
+        if (state !== 'COMPLETE_CLOSE') {
+          reject(new Error('주소 검색이 취소되었습니다.'));
         }
       },
     });

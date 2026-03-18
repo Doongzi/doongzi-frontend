@@ -60,7 +60,12 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
     },
     (error) => {
       if (env.debug) {
-        console.error(`[${label}] response error`, error.response?.status, error.message);
+        console.error(
+          `[${label}] response error`,
+          error.response?.status,
+          error.message,
+          error.response?.data
+        );
       }
 
       return Promise.reject(error);
