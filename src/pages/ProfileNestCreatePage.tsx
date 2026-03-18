@@ -112,6 +112,7 @@ export default function ProfileNestCreatePage() {
   const [statusMessage, setStatusMessage] = useState('');
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showAddressConfirm, setShowAddressConfirm] = useState(false);
 
   const hints = useMemo(() => validationLines(validatedAddress), [validatedAddress]);
 
@@ -158,7 +159,7 @@ export default function ProfileNestCreatePage() {
     }
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage('');
     setStatusMessage('');
@@ -186,6 +187,13 @@ export default function ProfileNestCreatePage() {
       return;
     }
 
+    setShowAddressConfirm(true);
+  };
+
+  const handleConfirmSave = async () => {
+    if (!selectedAddress) return;
+
+    setShowAddressConfirm(false);
     setIsSubmitting(true);
 
     try {
@@ -195,6 +203,9 @@ export default function ProfileNestCreatePage() {
       });
 
       setValidatedAddress(validation);
+
+      const deposit = parseCurrencyInput(form.deposit);
+      const rent = parseCurrencyInput(form.rent);
 
       const createdNest = addDraftNest({
         name: form.name,
@@ -732,6 +743,96 @@ export default function ProfileNestCreatePage() {
           </aside>
         </form>
       </main>
+
+      {showAddressConfirm && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+          }}
+          onClick={() => setShowAddressConfirm(false)}
+        >
+          <div
+            style={{
+              backgroundColor: COLORS.card,
+              borderRadius: '20px',
+              maxWidth: '440px',
+              width: '100%',
+              padding: '32px 28px 24px',
+              boxShadow: '0 20px 48px rgba(0,0,0,0.28)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 8px', color: COLORS.textMain, fontSize: '20px', fontWeight: 800 }}>
+              이 주소가 맞나요?
+            </h3>
+            <p style={{ margin: '0 0 20px', color: COLORS.textSub, fontSize: '14px', lineHeight: 1.6 }}>
+              입력한 주소로 등기부등본·건축물대장을 발급합니다. 정확한지 한 번 더 확인해 주세요.
+            </p>
+
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: RADII.md,
+                backgroundColor: COLORS.cardSoft,
+                marginBottom: '24px',
+              }}
+            >
+              <div style={{ color: COLORS.textMain, fontSize: '15px', fontWeight: 700, lineHeight: 1.6 }}>
+                {form.addressRoad}
+              </div>
+              {form.addressDetail.trim() && (
+                <div style={{ color: COLORS.textSub, fontSize: '14px', marginTop: '4px', lineHeight: 1.6 }}>
+                  {form.addressDetail.trim()}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={() => setShowAddressConfirm(false)}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 20px',
+                  borderRadius: RADII.md,
+                  border: `1px solid ${COLORS.border}`,
+                  backgroundColor: COLORS.card,
+                  color: COLORS.textMain,
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                아니오, 수정할게요
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSave}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 20px',
+                  borderRadius: RADII.md,
+                  border: 'none',
+                  backgroundColor: COLORS.primary,
+                  color: COLORS.white,
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                네, 맞아요
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
