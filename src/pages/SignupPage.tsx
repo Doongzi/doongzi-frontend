@@ -261,14 +261,14 @@ export default function SignupPage() {
     setIsSubmitting(true);
 
     try {
-      const signupData = await authAPI.signup({
+      await authAPI.signup({
         email: email.trim(),
         password,
         nickname: nickname.trim(),
         birth,
       });
 
-      navigate(signupData.url || routes.profileNestNew, {
+      navigate(routes.profileNestNew, {
         replace: true,
         state: {
           fromSignup: true,

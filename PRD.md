@@ -32,7 +32,6 @@
 
 ```bash
 # .env
-VITE_N8N_CHATBOT_WEBHOOK_URL=      # 어미새 챗봇 + 법률 사전
 VITE_N8N_SCAN_WEBHOOK_URL=       # 둥지 스캔 (문서 분석/OCR)
 VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, 이메일 등)
 ```
@@ -48,38 +47,12 @@ VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, �
 **구성 요소**:
 
 - 서비스 소개 섹션
-- 4개 카드: "둥지 스캔하기", "둥지 짓기 플랜", "어미새 챗봇", "똑똑한 법률 사전"
+- 2개 카드: "둥지 스캔하기", "둥지 짓기 플랜"
 - 각 카드 클릭 시 해당 페이지로 이동
 
 ------
 
-### 4.2 ChatbotPage (어미새 챗봇)
-
-**경로**: `/chatbot`
-
-#### UI 구성
-
-- 채팅 인터페이스 (카카오톡 스타일)
-- 사용자 메시지 (오른쪽):
-  - 배경색: Primary Green (#8FBF4D)
-  - 텍스트: White (#FFFFFF) 또는 가독성을 고려한 Text Black (#333333)
-- AI 메시지 (왼쪽):
-  - 배경색: Card White (#FFFFFF) (그림자 효과 적용)
-  - 텍스트: Text Black (#333333)
-- 하단 고정 제안 질문 3개 버튼:
-  - "확정일자 관련 질문이 어떤게 있나요?"
-    - 답변(System Prompt): "확정일자는 보증금을 지키기 위한 필수 안전장치예요! 주로 이런 것들을 물어보세요: \n1. 확정일자는 어디서 받나요? \n2. 이사 당일에 바로 받아야 하나요? \n3. 확정일자와 전세권 설정의 차이는 뭔가요?"
-  - "전세사기 위험징후는 뭘까요?"
-    - 답변(System Prompt): "가장 대표적인 위험 신호 3가지입니다. \n1. 깡통전세: 매매가 대비 전세가가 80%를 넘을 때 \n2. 선순위 채권: 집주인의 빚(근저당)이 너무 많을 때 \n3. 신탁 등기: 집주인이 소유권을 신탁회사에 넘겼는데 알리지 않았을 때 \n'둥지 스캔' 기능을 쓰시면 이 서류들을 제가 대신 봐드릴 수 있어요!"
-  - "반전세는 뭘까요?"
-    - 답변(System Prompt): "전세와 월세가 섞인 형태를 말해요. 보통 전세 보증금을 조금 낮추는 대신, 그 차액만큼 매달 월세를 내는 방식이죠. '보증부 월세'라고도 불리며, 전세 대출 이자가 부담스러울 때 많이 선택하는 방법이에요."
-- 입력창 영역:
-  - 입력창 배경: Card White (#FFFFFF)
-  - 전송 버튼: Primary Green (#8FBF4D) (비행기 아이콘)
-
-------
-
-### 4.3 ScanPage (둥지 스캔하기)
+### 4.2 ScanPage (둥지 스캔하기)
 
 **경로**: `/scan`
 
@@ -109,7 +82,7 @@ VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, �
 
 ------
 
-### 4.4 ChecklistPage (둥지 짓기 플랜)
+### 4.3 ChecklistPage (둥지 짓기 플랜)
 
 **경로**: `/checklist`
 
@@ -120,7 +93,7 @@ VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, �
   - 체크박스
   - 제목
   - 설명 (접기/펼치기)
-  - "AI 챗봇에게 자세히 물어보기" 버튼 → 어미새 챗봇 페이지로 이동
+  - 설명 텍스트 (접기/펼치기)
 - 진행률 표시: "n/n 완료"
 - 진행률 프로그레스 바 (아기새가 둥지에 가까워지는 시각 효과)
 - 상단 버튼:
@@ -412,21 +385,7 @@ VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, �
 
 ------
 
-### 4.5 SearchPage (똑똑한 법률 사전)
-
-**경로**: `/search`
-
-#### UI 구성
-
-- 검색창
-- 검색 결과 리스트 (하드코딩 2개)
-- 결과 클릭 시 상세 내용 표시
-
-**참고**: 검색 기능 없이 정적 데이터만 표시하거나 챗봇으로 리다이렉트
-
-------
-
-### 4.6 MyPage (마이페이지)
+### 4.4 MyPage (마이페이지)
 
 **경로**: `/mypage`
 
@@ -439,8 +398,6 @@ VITE_N8N_CHECKLIST_WEBHOOK_URL= # 둥지 짓기 플랜 (위험도 분석, PDF, �
     - 등기부등본
     - 건축물대장
 
-
-- 대화 기록 (가짜 데이터)
 
 **참고**: 비핵심 기능, Mock 데이터로 UI 구현한 정적 페이지로만 구현
 
@@ -459,14 +416,11 @@ doongzi-frontend/
 │   │   └── env.ts        # 환경 변수 관리
 │   ├── pages/
 │   │   ├── HomePage.tsx
-│   │   ├── ChatbotPage.tsx
 │   │   ├── ChecklistPage.tsx
 │   │   ├── ScanPage.tsx
-│   │   ├── SearchPage.tsx
 │   │   └── MyPage.tsx
 │   ├── components/
 │   │   ├── FileUpload.tsx
-│   │   ├── ChatMessage.tsx
 │   │   ├── ChecklistItem.tsx
 │   │   ├── ProgressBar.tsx
 │   │   ├── RiskGauge.tsx
@@ -474,7 +428,6 @@ doongzi-frontend/
 │   │   └── Layout.tsx
 │   ├── api/
 │   │   ├── index.ts      # Axios 설정
-│   │   ├── chat.ts
 │   │   ├── scan.ts
 │   │   └── checklist.ts
 │   ├── types/
@@ -500,8 +453,7 @@ doongzi-frontend/
 // ==========================================
 // 1. Common & Base Types
 // ==========================================
-export type ActionType = 
-  | 'sendMessage' | 'searchLegal'          // Chat Service
+export type ActionType =
   | 'scanDocuments' | 'deepAnalyzeContract' // Document Service
   | 'analyzeRisk' | 'exportPDF' | 'sendEmail'; // Checklist Service
 
@@ -511,32 +463,7 @@ export interface BaseResponse {
 }
 
 // ==========================================
-// 2. Chat Service Types (어미새 챗봇 & 법률 사전)
-// ==========================================
-export type ChatMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp?: Date;
-};
-
-export type LegalSearchResult = {
-  title: string;
-  summary: string;
-  link: string;
-};
-
-// API Response Types
-export interface ChatReplyResponse extends BaseResponse {
-  reply: string;
-  conversation_id?: string;
-}
-
-export interface LegalSearchResponse extends BaseResponse {
-  results: LegalSearchResult[];
-}
-
-// ==========================================
-// 3. Document Service Types (둥지 스캔)
+// 2. Document Service Types (둥지 스캔)
 // ==========================================
 export type RiskGrade = 'low' | 'medium' | 'high';
 export type IssueSeverity = 'warning' | 'danger';
@@ -579,7 +506,7 @@ export interface DeepAnalysisResponse extends BaseResponse {
 }
 
 // ==========================================
-// 4. Checklist Service Types (둥지 짓기 플랜)
+// 3. Checklist Service Types (둥지 짓기 플랜)
 // ==========================================
 // UI Management Types
 export type ChecklistItem = {
@@ -587,7 +514,6 @@ export type ChecklistItem = {
   title: string;
   description?: string;
   completed: boolean;
-  helpKeyword?: string; // 챗봇 질문용 키워드
 };
 
 export type ChecklistTab = {
@@ -641,12 +567,11 @@ export interface RiskAnalysisResult {
 ```typescript
 // src/utils/mockData.ts
 
-import { 
-  ScanResponse, 
-  DeepAnalysisResponse, 
-  RiskCheckResponse, 
+import {
+  ScanResponse,
+  DeepAnalysisResponse,
+  RiskCheckResponse,
   ChecklistTab,
-  ChatReplyResponse
 } from '../types';
 
 // ------------------------------------------------------------------
@@ -730,16 +655,7 @@ export const MOCK_RISK_CHECK_RESPONSE: RiskCheckResponse = {
 };
 
 // ------------------------------------------------------------------
-// 4. 챗봇 응답 (Chat Service - sendMessage)
-// ------------------------------------------------------------------
-export const MOCK_CHAT_RESPONSE: ChatReplyResponse = {
-  success: true,
-  reply: '확정일자란 임대차 계약 문서가 특정 날짜에 존재했음을 공적으로 증명하는 법률상의 날짜입니다. 이를 받으면 경매 시 우선변제권을 확보할 수 있어 매우 중요해요!',
-  conversation_id: 'mock-conv-12345'
-};
-
-// ------------------------------------------------------------------
-// 5. 체크리스트 UI 데이터 (ChecklistTab[])
+// 4. 체크리스트 UI 데이터 (ChecklistTab[])
 // ------------------------------------------------------------------
 export const mockChecklistData: ChecklistTab[] = [
   {
@@ -750,22 +666,19 @@ export const mockChecklistData: ChecklistTab[] = [
         id: 'price-check',
         title: '매매가격 확인하기',
         description: '호가가 아닌 국토부 실거래가를 기준으로 시세를 파악하세요.',
-        completed: false,
-        helpKeyword: '매매가격'
+        completed: false
       },
       {
         id: 'insurance-check',
         title: '보증보험 가입 가능 여부',
         description: 'HUG 또는 SGI 보증보험 가입 조건에 부합하는지 확인하세요.',
-        completed: false,
-        helpKeyword: '보증보험'
+        completed: false
       },
       {
         id: 'owner_match', // scanDocuments 결과와 매핑될 ID
         title: '소유자 일치 여부 확인',
         description: '신분증과 등기부등본상의 소유자가 같은 사람인지 확인하세요.',
-        completed: false, // 둥지 스캔 후 true로 변경됨
-        helpKeyword: '소유자 확인'
+        completed: false // 둥지 스캔 후 true로 변경됨
       }
     ]
   },
@@ -777,8 +690,7 @@ export const mockChecklistData: ChecklistTab[] = [
         id: 'contract-paper',
         title: '표준임대차계약서 사용',
         description: '법적 보호를 받기 쉬운 표준 계약서를 사용하는 것이 좋습니다.',
-        completed: false,
-        helpKeyword: '표준계약서'
+        completed: false
       }
     ]
   },
@@ -790,8 +702,7 @@ export const mockChecklistData: ChecklistTab[] = [
         id: 'report-date',
         title: '전입신고 및 확정일자',
         description: '이사 당일 즉시 주민센터를 방문하거나 정부24로 신고하세요.',
-        completed: false,
-        helpKeyword: '확정일자'
+        completed: false
       }
     ]
   }

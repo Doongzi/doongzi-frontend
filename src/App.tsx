@@ -7,6 +7,7 @@ import SignupPage from './pages/SignupPage';
 import ProfilePage from './pages/ProfilePage';
 import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
 import { AuthProvider } from './context/AuthContext';
+import { NestProvider } from './context/NestContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { routes } from './routes/paths';
 
@@ -32,7 +33,9 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <AppContent />
+        <NestProvider>
+          <AppContent />
+        </NestProvider>
       </AuthProvider>
     </Router>
   );

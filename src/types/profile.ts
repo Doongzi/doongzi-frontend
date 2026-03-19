@@ -1,16 +1,13 @@
-export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
-export type UserRole = 'USER' | 'ADMIN';
 export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'MULTI_FAMILY';
+export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
 
 export interface UserProfile {
-  id: string;
+  user_id: string;
   email: string | null;
   nickname: string;
-  provider: UserProvider;
-  role: UserRole;
+  provider?: UserProvider | null;
   profile_url: string | null;
   created_at: string;
-  updated_at: string;
 }
 
 export interface UpdateMeRequest {
@@ -48,6 +45,4 @@ export interface CreateNestRequest {
 
 export interface UpdateNestRequest extends Partial<CreateNestRequest> {}
 
-export interface DeleteNestData {
-  deleted: boolean;
-}
+export type DeleteNestData = null;

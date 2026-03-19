@@ -15,6 +15,8 @@ const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
   return response.data;
 };
 
+const unwrapNullableResponseData = <T>(response: ApiEnvelope<T>) => response.data;
+
 export const nestsAPI = {
   list: async (): Promise<NestSummary[]> => {
     const response = await apiClient.get<ApiEnvelope<NestSummary[]>>('/nests');
@@ -38,6 +40,6 @@ export const nestsAPI = {
 
   remove: async (nestId: string): Promise<DeleteNestData> => {
     const response = await apiClient.delete<ApiEnvelope<DeleteNestData>>(`/nests/${nestId}`);
-    return unwrapResponseData(response.data);
+    return unwrapNullableResponseData(response.data);
   },
 };
