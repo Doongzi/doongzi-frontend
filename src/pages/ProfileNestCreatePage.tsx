@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, CirclePlus, House, LockKeyhole, MapPinned, Spa
 import { useMemo, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { nestAddressAPI } from '../api/nestAddress';
+import { nestsAPI } from '../api/nests';
 import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
@@ -27,6 +28,15 @@ type FormState = {
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
+
+const parseFloorNo = (floor: string | null | undefined): number | null => {
+  if (!floor) return null;
+  const basementMatch = floor.match(/지하\s*(\d+)/);
+  if (basementMatch) return -parseInt(basementMatch[1]);
+  const floorMatch = floor.match(/(\d+)/);
+  if (floorMatch) return parseInt(floorMatch[1]);
+  return null;
+};
 
 const parseCurrencyInput = (value: string) => {
   if (!value.trim()) {
@@ -93,7 +103,7 @@ export default function ProfileNestCreatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isBootstrapped, isLoggedIn } = useAuth();
-  const { draftNests, addDraftNest, selectNest } = useNest();
+  const { draftNests, selectNest } = useNest();
   const locationState = (location.state as LocationState | null) ?? null;
   const isFromSignup = locationState?.fromSignup === true;
   const signupEmail = locationState?.signupEmail ?? '';
@@ -207,43 +217,24 @@ export default function ProfileNestCreatePage() {
       const deposit = parseCurrencyInput(form.deposit);
       const rent = parseCurrencyInput(form.rent);
 
-      const createdNest = addDraftNest({
+      const floorNo = parseFloorNo(validation.floor);
+
+      const serverNest = await nestsAPI.create({
         name: form.name,
-        addressRoad: validation.road_address,
-        addressDetail: validation.address_detail ?? (form.addressDetail.trim() || null),
-        fullAddress: validation.full_address,
-        zonecode: validation.zonecode,
-        jibunAddress: validation.jibun_address,
-        buildingName: validation.building_name,
-        detailValidated: validation.detail_validated,
-        postcodeSelection: selectedAddress,
-        validatedAddress: {
-          fullAddress: validation.full_address,
-          jibunAddress: validation.jibun_address,
-          zonecode: validation.zonecode,
-          buildingName: validation.building_name,
-          detailValidated: validation.detail_validated,
-          dong: validation.dong,
-          floor: validation.floor,
-          ho: validation.ho,
-          admCd: validation.adm_cd,
-          rnMgtSn: validation.rn_mgt_sn,
-          udrtYn: validation.udrt_yn,
-          buldMnnm: validation.buld_mnnm,
-          buldSlno: validation.buld_slno,
-          bdMgtSn: validation.bd_mgt_sn,
-        },
+        address_road: validation.road_address,
+        address_detail: validation.address_detail ?? (form.addressDetail.trim() || null),
+        floor_no: floorNo,
         deposit,
         rent,
-        memo: form.memo,
+        memo: form.memo.trim() || null,
       });
 
-      selectNest(createdNest.id);
+      selectNest(serverNest.id);
       navigate(isFromSignup ? routes.checklist : routes.profile, {
         replace: true,
         state: isFromSignup
           ? { firstNestCreated: true }
-          : { justCreatedNestId: createdNest.id, savedMode: 'local' },
+          : { justCreatedNestId: serverNest.id },
       });
     } catch (error) {
       setErrorMessage(formatValidationError(error));

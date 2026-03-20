@@ -28,15 +28,14 @@ export interface NestSummary {
   memo: string | null;
   image_url: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at: string | null;
 }
 
 export interface CreateNestRequest {
   name: string;
-  type_id?: number | null;
-  property_type?: PropertyType | null;
   address_road: string;
   address_detail?: string | null;
+  floor_no?: number | null;
   deposit?: number | null;
   rent?: number | null;
   memo?: string | null;

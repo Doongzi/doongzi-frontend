@@ -151,7 +151,7 @@ const mapServerNest = (nest: NestSummary): DisplayNest => {
     source: 'server',
     badgeLabel: 'SERVER',
     metaLabel: nest.property_type ? PROPERTY_TYPE_LABELS[nest.property_type] : paymentLabel,
-    updatedAt: nest.updated_at,
+    updatedAt: nest.updated_at ?? nest.created_at,
   };
 };
 
