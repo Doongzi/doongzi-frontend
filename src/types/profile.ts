@@ -26,7 +26,6 @@ export interface NestSummary {
   deposit: number | null;
   rent: number | null;
   memo: string | null;
-  image_url: string | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -39,7 +38,6 @@ export interface CreateNestRequest {
   deposit?: number | null;
   rent?: number | null;
   memo?: string | null;
-  image_url?: string | null;
 }
 
 export interface UpdateNestRequest extends Partial<CreateNestRequest> {
