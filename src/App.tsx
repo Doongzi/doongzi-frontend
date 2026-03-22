@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ProfilePage from './pages/ProfilePage';
 import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
+import ProfileNestDetailPage from './pages/ProfileNestDetailPage';
 import { AuthProvider } from './context/AuthContext';
 import { NestProvider } from './context/NestContext';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -22,6 +23,7 @@ function AppContent() {
         <Route path={routes.checklist} element={<ChecklistPage />} />
         <Route path={routes.scan} element={<ScanPage />} />
         <Route path={routes.profile} element={<ProfilePage />} />
+        <Route path={routes.profileNestDetail} element={<ProfileNestDetailPage />} />
       </Route>
       <Route path={routes.legacyMyPage} element={<Navigate to={routes.profile} replace />} />
       <Route path="*" element={<Navigate to={routes.home} replace />} />

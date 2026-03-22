@@ -1,4 +1,4 @@
-export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'MULTI_FAMILY';
+export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'MULTI_FAMILY' | 'OTHERS';
 export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
 
 export interface UserProfile {
@@ -42,6 +42,8 @@ export interface CreateNestRequest {
   image_url?: string | null;
 }
 
-export interface UpdateNestRequest extends Partial<CreateNestRequest> {}
+export interface UpdateNestRequest extends Partial<CreateNestRequest> {
+  property_type?: PropertyType | null;
+}
 
 export type DeleteNestData = null;

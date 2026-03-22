@@ -14,7 +14,7 @@ import { usersAPI } from '../api/users';
 import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
-import { routes } from '../routes/paths';
+import { nestDetailPath, routes } from '../routes/paths';
 import type { LocalNestDraft } from '../types/nestDraft';
 import type { NestSummary, PropertyType, UserProfile } from '../types/profile';
 import './ProfilePage.css';
@@ -49,6 +49,7 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   VILLA: '빌라',
   DETACHED: '단독주택',
   MULTI_FAMILY: '다가구',
+  OTHERS: '기타',
 };
 
 const NEST_PALETTES = [
@@ -417,12 +418,19 @@ export default function ProfilePage() {
     const [fromColor, toColor] = pickNestPalette(nest.id);
     const isSelected = selectedNestId === nest.id;
 
+    const handleCardClick = () => {
+      selectNest(nest.id);
+      if (nest.source === 'server') {
+        navigate(nestDetailPath(nest.id));
+      }
+    };
+
     return (
       <button
         key={nest.id}
         type="button"
         className={`profile-nest-card${isSelected ? ' is-selected' : ''}`}
-        onClick={() => selectNest(nest.id)}
+        onClick={handleCardClick}
       >
         <div className="profile-nest-card__shell">
           <div
