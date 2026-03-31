@@ -3,13 +3,17 @@ import {
   DOCUMENT_MODAL_TYPES,
   type DocumentModalType,
 } from './checklistContent';
-import type { ChecklistActionButton, ChecklistActionId } from './types';
+import type {
+  ChecklistActionButton,
+  ChecklistActionId,
+  DocumentActionMode,
+} from './types';
 
 export type ResolvedChecklistAction =
   | { kind: 'external'; url: string }
   | { kind: 'insurance' }
   | { kind: 'risk' }
-  | { kind: 'document'; docType: DocumentModalType }
+  | { kind: 'document'; docType: DocumentModalType; mode: DocumentActionMode }
   | { kind: 'pending'; label: string };
 
 export const createPendingActionMessage = (label: string) =>
@@ -26,6 +30,10 @@ const resolveActionId = (button: ChecklistActionButton): ChecklistActionId | nul
 
   if (button.label === ACTION_LABELS.risk) {
     return 'risk';
+  }
+
+  if (button.label === ACTION_LABELS.registryIssue) {
+    return 'registryIssue';
   }
 
   if (button.label === ACTION_LABELS.registry) {
@@ -46,11 +54,11 @@ const resolveActionId = (button: ChecklistActionButton): ChecklistActionId | nul
 export const resolveChecklistAction = (
   button: ChecklistActionButton,
 ): ResolvedChecklistAction => {
-  if (button.url) {
+  const actionId = resolveActionId(button);
+
+  if (!actionId && button.url) {
     return { kind: 'external', url: button.url };
   }
-
-  const actionId = resolveActionId(button);
 
   if (actionId === 'insurance') {
     return { kind: 'insurance' };
@@ -60,10 +68,19 @@ export const resolveChecklistAction = (
     return { kind: 'risk' };
   }
 
+  if (actionId === 'registryIssue') {
+    return {
+      kind: 'document',
+      docType: DOCUMENT_MODAL_TYPES.registry,
+      mode: 'issuance',
+    };
+  }
+
   if (actionId === 'registry') {
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.registry,
+      mode: 'analysis',
     };
   }
 
@@ -71,6 +88,7 @@ export const resolveChecklistAction = (
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.contract,
+      mode: 'analysis',
     };
   }
 
@@ -78,6 +96,7 @@ export const resolveChecklistAction = (
     return {
       kind: 'document',
       docType: DOCUMENT_MODAL_TYPES.building,
+      mode: 'analysis',
     };
   }
 
