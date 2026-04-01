@@ -78,7 +78,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const deleteNotification = useCallback(async (notificationId: string) => {
     try {
       await notificationAPI.deleteNotification(notificationId);
-      setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+      setNotifications((prev) => {
+        const target = prev.find((n) => n.id === notificationId);
+        if (target && !target.is_read) {
+          setUnreadCount((c) => Math.max(0, c - 1));
+        }
+        return prev.filter((n) => n.id !== notificationId);
+      });
       setTotal((prev) => Math.max(0, prev - 1));
     } catch {
       // 실패 무시
