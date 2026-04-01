@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ArrowLeft, CheckCircle2, CirclePlus, House, LockKeyhole, MapPinned, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, House, LockKeyhole, MapPinned, Sparkles } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { nestAddressAPI } from '../api/nestAddress';
@@ -32,9 +32,9 @@ const RADII = WARM_THEME_RADII;
 const parseFloorNo = (floor: string | null | undefined): number | null => {
   if (!floor) return null;
   const basementMatch = floor.match(/지하\s*(\d+)/);
-  if (basementMatch) return -parseInt(basementMatch[1]);
+  if (basementMatch) return -parseInt(basementMatch[1], 10);
   const floorMatch = floor.match(/(\d+)/);
-  if (floorMatch) return parseInt(floorMatch[1]);
+  if (floorMatch) return parseInt(floorMatch[1], 10);
   return null;
 };
 
@@ -60,7 +60,7 @@ const formatValidationError = (error: unknown) => {
     return error.message;
   }
 
-  return '주소를 검증하는 중 문제가 생겼어요.';
+  return '둥지 정보를 저장하는 중 오류가 발생했습니다.';
 };
 
 const suggestNestName = (selectedAddress: PostcodeSelectedAddress) => {
@@ -68,34 +68,23 @@ const suggestNestName = (selectedAddress: PostcodeSelectedAddress) => {
   return roadAddress || '새 둥지';
 };
 
-const palettes = [
-  ['#76d19a', '#d2f6df'],
-  ['#3d7692', '#93d2ef'],
-  ['#d7665f', '#f7c4bd'],
-  ['#dbb242', '#ffe7a5'],
-  ['#845fd1', '#d8caf8'],
-];
-
-const pickPalette = (seed: string) => {
-  const sum = Array.from(seed).reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return palettes[sum % palettes.length];
-};
-
 const validationLines = (validatedAddress: ValidateNestAddressData | null) => {
   if (!validatedAddress) {
     return [
-      '선택한 도로명주소와 입력한 상세주소를 함께 백엔드에서 재검증합니다.',
-      '검증 결과는 이후 둥지 생성과 수정에서 같은 기준으로 사용할 수 있어요.',
+      '주소를 검색하고 상세주소를 입력하면 서버 저장 전에 검증 결과를 확인할 수 있어요.',
+      '등기부등본, 건축물대장 발급에 사용할 주소이므로 동·층·호 정보를 정확히 입력해 주세요.',
     ];
   }
 
   return [
     `표준 주소: ${validatedAddress.road_address}`,
     validatedAddress.detail_validated
-      ? `상세주소 확인: ${[validatedAddress.dong, validatedAddress.floor, validatedAddress.ho]
-          .filter(Boolean)
-          .join(' ') || '구조화 완료'}`
-      : '상세주소는 입력 원문 기준으로 저장됩니다.',
+      ? `상세 주소 확인: ${
+          [validatedAddress.dong, validatedAddress.floor, validatedAddress.ho]
+            .filter(Boolean)
+            .join(' ') || '추출 완료'
+        }`
+      : '상세 주소는 자동 검증되지 않았습니다. 입력값을 다시 확인해 주세요.',
   ];
 };
 
@@ -103,7 +92,7 @@ export default function ProfileNestCreatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isBootstrapped, isLoggedIn } = useAuth();
-  const { draftNests, selectNest } = useNest();
+  const { selectNest } = useNest();
   const locationState = (location.state as LocationState | null) ?? null;
   const isFromSignup = locationState?.fromSignup === true;
   const signupEmail = locationState?.signupEmail ?? '';
@@ -155,14 +144,16 @@ export default function ProfileNestCreatePage() {
       }));
       setStatusMessage(
         result.zonecode
-          ? `주소를 선택했어요. 우편번호 ${result.zonecode} 기준으로 다시 검증합니다.`
-          : '주소를 선택했어요. 저장 전에 다시 검증합니다.'
+          ? `주소를 선택했습니다. 우편번호 ${result.zonecode} 기준으로 저장됩니다.`
+          : '주소를 선택했습니다. 상세주소를 이어서 입력해 주세요.',
       );
     } catch (error) {
       if (error instanceof Error && error.message === '주소 검색이 취소되었습니다.') {
-        setStatusMessage('주소 검색을 취소했어요.');
+        setStatusMessage('주소 검색이 취소되었습니다.');
       } else {
-        setErrorMessage(error instanceof Error ? error.message : '주소 검색을 여는 중 문제가 생겼어요.');
+        setErrorMessage(
+          error instanceof Error ? error.message : '주소 검색 중 오류가 발생했습니다.',
+        );
       }
     } finally {
       setIsSearchingAddress(false);
@@ -175,12 +166,12 @@ export default function ProfileNestCreatePage() {
     setStatusMessage('');
 
     if (!form.name.trim()) {
-      setErrorMessage('둥지 이름을 먼저 입력해 주세요.');
+      setErrorMessage('둥지 이름을 입력해 주세요.');
       return;
     }
 
     if (!selectedAddress) {
-      setErrorMessage('다음 주소검색으로 도로명주소를 선택해 주세요.');
+      setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
       return;
     }
 
@@ -188,12 +179,12 @@ export default function ProfileNestCreatePage() {
     const rent = parseCurrencyInput(form.rent);
 
     if (form.deposit.trim() && deposit === null) {
-      setErrorMessage('보증금은 숫자만 입력해 주세요.');
+      setErrorMessage('보증금은 숫자로 입력해 주세요.');
       return;
     }
 
     if (form.rent.trim() && rent === null) {
-      setErrorMessage('월세는 숫자만 입력해 주세요.');
+      setErrorMessage('월세는 숫자로 입력해 주세요.');
       return;
     }
 
@@ -216,7 +207,6 @@ export default function ProfileNestCreatePage() {
 
       const deposit = parseCurrencyInput(form.deposit);
       const rent = parseCurrencyInput(form.rent);
-
       const floorNo = parseFloorNo(validation.floor);
 
       const serverNest = await nestsAPI.create({
@@ -274,7 +264,7 @@ export default function ProfileNestCreatePage() {
               <LockKeyhole size={36} />
             </div>
             <h1 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '34px', fontWeight: 800 }}>
-              로그인 후 둥지를 만들 수 있어요
+              로그인 후 둥지를 등록할 수 있어요.
             </h1>
             <button
               onClick={() =>
@@ -343,7 +333,7 @@ export default function ProfileNestCreatePage() {
               }}
             >
               <Sparkles size={16} />
-              가입 직후 첫 둥지를 만드는 중이에요
+              회원가입을 마쳤어요. 첫 둥지를 등록해 보세요.
               {signupEmail ? ` · ${signupEmail}` : ''}
             </div>
           ) : null}
@@ -358,72 +348,19 @@ export default function ProfileNestCreatePage() {
               fontWeight: 800,
             }}
           >
-            어느 둥지를 등록할까요?
+            새 둥지를 등록해 보세요
           </h1>
-          <p style={{ margin: '0 0 28px', color: 'rgba(255,255,255,0.7)', fontSize: '16px', lineHeight: 1.7 }}>
-            다음 주소검색 결과와 사용자가 입력한 상세주소를 합쳐 백엔드에서 다시 확인합니다.
+          <p
+            style={{
+              margin: '0 0 28px',
+              color: 'rgba(255,255,255,0.7)',
+              fontSize: '16px',
+              lineHeight: 1.7,
+            }}
+          >
+            주소를 검증한 뒤 서버에 저장합니다. 저장이 끝나면 체크리스트와 문서 발급에서 바로
+            사용할 수 있어요.
           </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '22px' }}>
-            {draftNests.map((nest) => {
-              const [fromColor, toColor] = pickPalette(nest.id);
-
-              return (
-                <button
-                  key={nest.id}
-                  onClick={() => {
-                    selectNest(nest.id);
-                    navigate(routes.profile);
-                  }}
-                  style={{ border: 'none', background: 'transparent', color: '#ffffff', textAlign: 'left', cursor: 'pointer', padding: 0 }}
-                >
-                  <div
-                    style={{
-                      aspectRatio: '1 / 1',
-                      borderRadius: '22px',
-                      overflow: 'hidden',
-                      background: `linear-gradient(160deg, ${fromColor} 0%, ${toColor} 100%)`,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '34px',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {nest.name.trim().slice(0, 2) || '둥지'}
-                  </div>
-                  <div style={{ paddingTop: '14px', display: 'grid', gap: '6px' }}>
-                    <strong style={{ fontSize: '28px', lineHeight: 1.15, letterSpacing: '-0.04em' }}>{nest.name}</strong>
-                    <span style={{ color: 'rgba(255,255,255,0.68)', fontSize: '14px', lineHeight: 1.5 }}>
-                      {nest.fullAddress || [nest.addressRoad, nest.addressDetail].filter(Boolean).join(' ')}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-
-            <div style={{ color: '#ffffff' }}>
-              <div
-                style={{
-                  aspectRatio: '1 / 1',
-                  borderRadius: '22px',
-                  border: '2px solid rgba(255,255,255,0.22)',
-                  background: 'linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <CirclePlus size={50} />
-              </div>
-              <div style={{ paddingTop: '14px', display: 'grid', gap: '6px' }}>
-                <strong style={{ fontSize: '28px', lineHeight: 1.15, letterSpacing: '-0.04em' }}>새 둥지</strong>
-                <span style={{ color: 'rgba(255,255,255,0.68)', fontSize: '14px', lineHeight: 1.5 }}>
-                  지금 입력 중인 둥지를 주소 검증과 함께 추가합니다.
-                </span>
-              </div>
-            </div>
-          </div>
         </section>
 
         <form
@@ -457,42 +394,70 @@ export default function ProfileNestCreatePage() {
                 <House size={14} />
                 둥지 기본 정보
               </div>
-              <h2 style={{ margin: '0 0 8px', color: COLORS.textMain, fontSize: 'clamp(2rem, 4vw, 2.125rem)', lineHeight: 1.15, fontWeight: 800 }}>
-                실제로 저장할 정보를 입력해 주세요
+              <h2
+                style={{
+                  margin: '0 0 8px',
+                  color: COLORS.textMain,
+                  fontSize: 'clamp(2rem, 4vw, 2.125rem)',
+                  lineHeight: 1.15,
+                  fontWeight: 800,
+                }}
+              >
+                주소와 기본 정보를 입력해 주세요
               </h2>
             </div>
 
-            {[
-              { key: 'name', label: '둥지 이름', value: form.name, placeholder: '예: 방학동 첫 둥지' },
-            ].map((field) => (
-              <div key={field.key}>
-                <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>{field.label}</label>
-                <input
-                  value={field.value}
-                  onChange={(event) => updateField('name', event.target.value)}
-                  placeholder={field.placeholder}
-                  style={{
-                    width: '100%',
-                    minHeight: '52px',
-                    borderRadius: RADII.md,
-                    border: `1px solid ${COLORS.border}`,
-                    backgroundColor: COLORS.card,
-                    padding: '0 16px',
-                    color: COLORS.textMain,
-                    fontSize: '15px',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-            ))}
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                둥지 이름
+              </label>
+              <input
+                value={form.name}
+                onChange={(event) => updateField('name', event.target.value)}
+                placeholder="예: 성북구 반석드림빌"
+                style={{
+                  width: '100%',
+                  minHeight: '52px',
+                  borderRadius: RADII.md,
+                  border: `1px solid ${COLORS.border}`,
+                  backgroundColor: COLORS.card,
+                  padding: '0 16px',
+                  color: COLORS.textMain,
+                  fontSize: '15px',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
 
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>도로명주소</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '12px' }}>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                기본 주소
+              </label>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  gap: '12px',
+                }}
+              >
                 <input
                   value={form.addressRoad}
                   readOnly
-                  placeholder="다음 주소검색으로 선택해 주세요"
+                  placeholder="주소 검색으로 기본 주소를 선택해 주세요."
                   style={{
                     width: '100%',
                     minHeight: '52px',
@@ -522,17 +487,26 @@ export default function ProfileNestCreatePage() {
                     opacity: isSearchingAddress ? 0.75 : 1,
                   }}
                 >
-                  {isSearchingAddress ? '검색 중...' : selectedAddress ? '다시 검색' : '주소 검색'}
+                  {isSearchingAddress ? '검색 중...' : selectedAddress ? '주소 다시 선택' : '주소 검색'}
                 </button>
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>상세주소</label>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                상세 주소
+              </label>
               <input
                 value={form.addressDetail}
                 onChange={(event) => updateField('addressDetail', event.target.value)}
-                placeholder="예: 101동 1203호, 3층 안내데스크 옆"
+                placeholder="예: 401호, 201동 1203호"
                 style={{
                   width: '100%',
                   minHeight: '52px',
@@ -547,9 +521,24 @@ export default function ProfileNestCreatePage() {
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '16px',
+              }}
+            >
               <div>
-                <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>보증금</label>
+                <label
+                  style={{
+                    display: 'block',
+                    marginBottom: '8px',
+                    color: COLORS.textMain,
+                    fontWeight: 700,
+                  }}
+                >
+                  보증금
+                </label>
                 <input
                   inputMode="numeric"
                   value={form.deposit}
@@ -569,7 +558,16 @@ export default function ProfileNestCreatePage() {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>월세</label>
+                <label
+                  style={{
+                    display: 'block',
+                    marginBottom: '8px',
+                    color: COLORS.textMain,
+                    fontWeight: 700,
+                  }}
+                >
+                  월세
+                </label>
                 <input
                   inputMode="numeric"
                   value={form.rent}
@@ -591,11 +589,20 @@ export default function ProfileNestCreatePage() {
             </div>
 
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', color: COLORS.textMain, fontWeight: 700 }}>메모</label>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                메모
+              </label>
               <textarea
                 value={form.memo}
                 onChange={(event) => updateField('memo', event.target.value)}
-                placeholder="입주 시기, 특이사항, 기억해둘 내용을 적어두세요"
+                placeholder="관리 메모가 있다면 적어 주세요."
                 rows={4}
                 style={{
                   width: '100%',
@@ -614,13 +621,31 @@ export default function ProfileNestCreatePage() {
             </div>
 
             {errorMessage ? (
-              <div style={{ padding: '14px 16px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '13px', lineHeight: 1.6 }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: RADII.md,
+                  backgroundColor: COLORS.errorBg,
+                  color: COLORS.errorText,
+                  fontSize: '13px',
+                  lineHeight: 1.6,
+                }}
+              >
                 {errorMessage}
               </div>
             ) : null}
 
             {statusMessage ? (
-              <div style={{ padding: '14px 16px', borderRadius: RADII.md, backgroundColor: COLORS.successBg, color: COLORS.successText, fontSize: '13px', lineHeight: 1.6 }}>
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: RADII.md,
+                  backgroundColor: COLORS.successBg,
+                  color: COLORS.successText,
+                  fontSize: '13px',
+                  lineHeight: 1.6,
+                }}
+              >
                 {statusMessage}
               </div>
             ) : null}
@@ -641,7 +666,7 @@ export default function ProfileNestCreatePage() {
                   cursor: 'pointer',
                 }}
               >
-                나중에 할게요
+                취소
               </button>
               <button
                 type="submit"
@@ -659,7 +684,7 @@ export default function ProfileNestCreatePage() {
                   opacity: isSubmitting ? 0.75 : 1,
                 }}
               >
-                {isSubmitting ? '주소 검증 후 저장 중...' : '둥지 저장하기'}
+                {isSubmitting ? '주소 확인 중...' : '둥지 저장하기'}
               </button>
             </div>
           </section>
@@ -689,7 +714,7 @@ export default function ProfileNestCreatePage() {
                 }}
               >
                 <MapPinned size={14} />
-                주소 검증 요약
+                주소 검증 가이드
               </div>
               <div style={{ display: 'grid', gap: '12px' }}>
                 {hints.map((line) => (
@@ -704,7 +729,10 @@ export default function ProfileNestCreatePage() {
                       lineHeight: 1.6,
                     }}
                   >
-                    <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '3px', color: COLORS.primary }} />
+                    <CheckCircle2
+                      size={16}
+                      style={{ flexShrink: 0, marginTop: '3px', color: COLORS.primary }}
+                    />
                     <span>{line}</span>
                   </div>
                 ))}
@@ -720,15 +748,33 @@ export default function ProfileNestCreatePage() {
                 padding: '24px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: COLORS.textMain, marginBottom: '10px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  color: COLORS.textMain,
+                  marginBottom: '10px',
+                }}
+              >
                 <House size={18} />
-                <strong style={{ fontSize: '18px', fontWeight: 800 }}>현재 저장 상태</strong>
+                <strong style={{ fontSize: '18px', fontWeight: 800 }}>저장 방식 안내</strong>
               </div>
               <p style={{ margin: '0 0 12px', color: COLORS.textSub, lineHeight: 1.7 }}>
-                지금은 검증된 둥지를 이 브라우저에 임시 저장합니다. 정식 `nests` API가 연결되면 같은 필드를 그대로 넘길 수 있게 구조를 맞춰뒀어요.
+                둥지는 서버에 바로 저장됩니다. 저장이 완료되면 선택된 둥지로 설정되고, 체크리스트와
+                문서 발급 흐름에서 바로 사용할 수 있어요.
               </p>
-              <div style={{ padding: '14px 16px', borderRadius: RADII.md, backgroundColor: COLORS.cardSoft, color: COLORS.textMain, fontSize: '14px', lineHeight: 1.6 }}>
-                현재 임시 둥지 수: {draftNests.length}개
+              <div
+                style={{
+                  padding: '14px 16px',
+                  borderRadius: RADII.md,
+                  backgroundColor: COLORS.cardSoft,
+                  color: COLORS.textMain,
+                  fontSize: '14px',
+                  lineHeight: 1.6,
+                }}
+              >
+                로컬 임시 저장 없이 서버 저장 기준으로만 관리됩니다.
               </div>
             </article>
           </aside>
@@ -758,13 +804,13 @@ export default function ProfileNestCreatePage() {
               padding: '32px 28px 24px',
               boxShadow: '0 20px 48px rgba(0,0,0,0.28)',
             }}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 8px', color: COLORS.textMain, fontSize: '20px', fontWeight: 800 }}>
-              이 주소가 맞나요?
+              이 주소로 저장할까요?
             </h3>
             <p style={{ margin: '0 0 20px', color: COLORS.textSub, fontSize: '14px', lineHeight: 1.6 }}>
-              입력한 주소로 등기부등본·건축물대장을 발급합니다. 정확한지 한 번 더 확인해 주세요.
+              저장한 주소는 등기부등본과 건축물대장 발급에 사용됩니다. 한 번 더 확인해 주세요.
             </p>
 
             <div
@@ -779,7 +825,14 @@ export default function ProfileNestCreatePage() {
                 {form.addressRoad}
               </div>
               {form.addressDetail.trim() && (
-                <div style={{ color: COLORS.textSub, fontSize: '14px', marginTop: '4px', lineHeight: 1.6 }}>
+                <div
+                  style={{
+                    color: COLORS.textSub,
+                    fontSize: '14px',
+                    marginTop: '4px',
+                    lineHeight: 1.6,
+                  }}
+                >
                   {form.addressDetail.trim()}
                 </div>
               )}
@@ -801,7 +854,7 @@ export default function ProfileNestCreatePage() {
                   cursor: 'pointer',
                 }}
               >
-                아니오, 수정할게요
+                다시 확인
               </button>
               <button
                 type="button"
@@ -818,7 +871,7 @@ export default function ProfileNestCreatePage() {
                   cursor: 'pointer',
                 }}
               >
-                네, 맞아요
+                저장하기
               </button>
             </div>
           </div>

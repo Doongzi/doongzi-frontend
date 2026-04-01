@@ -56,6 +56,10 @@ async function _connect(onMessage: SSEMessageHandler): Promise<void> {
   es.onerror = () => {
     // EventSource는 자동 재연결하지만, ticket 만료 시 401로 끊김
     // 이 경우 새 ticket으로 재연결
+    if (ticketRefreshTimer !== null) {
+      clearTimeout(ticketRefreshTimer);
+      ticketRefreshTimer = null;
+    }
     es.close();
     eventSource = null;
     ticketRefreshTimer = setTimeout(() => _connect(onMessage), 3000);
