@@ -9,6 +9,7 @@ import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
 import ProfileNestDetailPage from './pages/ProfileNestDetailPage';
 import { AuthProvider } from './context/AuthContext';
 import { NestProvider } from './context/NestContext';
+import { NotificationProvider } from './context/NotificationContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { routes } from './routes/paths';
 
@@ -35,9 +36,11 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <NestProvider>
-          <AppContent />
-        </NestProvider>
+        <NotificationProvider>
+          <NestProvider>
+            <AppContent />
+          </NestProvider>
+        </NotificationProvider>
       </AuthProvider>
     </Router>
   );

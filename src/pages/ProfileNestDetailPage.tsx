@@ -8,11 +8,12 @@ import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
-import type { NestSummary, PropertyType } from '../types/profile';
+import type { ContractType, NestSummary, PropertyType } from '../types/profile';
 
 type PageState = 'loading' | 'ready' | 'notFound' | 'error';
 
 type EditForm = {
+  contractType: ContractType;
   name: string;
   deposit: string;
   rent: string;
@@ -30,6 +31,18 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   MULTI_FAMILY: '다가구',
   OTHERS: '기타',
 };
+
+const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  JEONSE: '전세',
+  WOLSE: '월세',
+  BANJEONSE: '반전세',
+};
+
+const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
+  { value: 'JEONSE', label: '전세' },
+  { value: 'WOLSE', label: '월세' },
+  { value: 'BANJEONSE', label: '반전세' },
+];
 
 const formatDate = (value: string | null | undefined) => {
   if (!value) return '기록이 없어요';
@@ -67,9 +80,10 @@ const formatApiError = (error: unknown) => {
 };
 
 const nestToEditForm = (nest: NestSummary): EditForm => ({
+  contractType: nest.contract_type,
   name: nest.name,
-  deposit: nest.deposit !== null ? String(nest.deposit) : '',
-  rent: nest.rent !== null ? String(nest.rent) : '',
+  deposit: String(nest.deposit),
+  rent: String(nest.rent),
   memo: nest.memo ?? '',
 });
 
@@ -119,7 +133,7 @@ export default function ProfileNestDetailPage() {
   const [pageState, setPageState] = useState<PageState>('loading');
   const [nest, setNest] = useState<NestSummary | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editForm, setEditForm] = useState<EditForm>({ name: '', deposit: '', rent: '', memo: '' });
+  const [editForm, setEditForm] = useState<EditForm>({ contractType: 'WOLSE', name: '', deposit: '', rent: '', memo: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -186,13 +200,21 @@ export default function ProfileNestDetailPage() {
     const deposit = parseCurrencyInput(editForm.deposit);
     const rent = parseCurrencyInput(editForm.rent);
 
-    if (editForm.deposit.trim() && deposit === null) {
-      setErrorMessage('보증금은 숫자만 입력해 주세요.');
+    if (deposit === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+    if (deposit < 0) {
+      setErrorMessage('보증금은 0 이상이어야 합니다.');
       return;
     }
 
-    if (editForm.rent.trim() && rent === null) {
-      setErrorMessage('월세는 숫자만 입력해 주세요.');
+    if (rent === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+    if (rent < 0) {
+      setErrorMessage('월세는 0 이상이어야 합니다.');
       return;
     }
 
@@ -201,6 +223,7 @@ export default function ProfileNestDetailPage() {
     try {
       const updated = await nestsAPI.update(nestId, {
         name: editForm.name.trim(),
+        contract_type: editForm.contractType,
         deposit,
         rent,
         memo: editForm.memo.trim() || null,
@@ -418,6 +441,19 @@ export default function ProfileNestDetailPage() {
                 fontWeight: 700,
               }}
             >
+              {CONTRACT_TYPE_LABELS[nest.contract_type]}
+            </span>
+            <span
+              style={{
+                display: 'inline-block',
+                padding: '6px 12px',
+                borderRadius: '999px',
+                backgroundColor: 'rgba(255,255,255,0.08)',
+                color: 'rgba(255,255,255,0.8)',
+                fontSize: '13px',
+                fontWeight: 700,
+              }}
+            >
               {formatDate(nest.created_at)} 등록
             </span>
           </div>
@@ -492,6 +528,23 @@ export default function ProfileNestDetailPage() {
               <div>
                 <label style={labelStyle}>건물유형</label>
                 <input value={propertyTypeLabel} readOnly style={{ ...inputStyle, backgroundColor: '#f5efe7', cursor: 'not-allowed' }} />
+              </div>
+
+              <div>
+                <label style={labelStyle}>계약 형태</label>
+                <select
+                  value={editForm.contractType}
+                  onChange={(e) => setEditForm((f) => ({ ...f, contractType: e.target.value as ContractType }))}
+                  style={{
+                    ...inputStyle,
+                    cursor: 'pointer',
+                    appearance: 'auto',
+                  }}
+                >
+                  {CONTRACT_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
@@ -641,17 +694,22 @@ export default function ProfileNestDetailPage() {
                 <div style={readOnlyFieldStyle}>{propertyTypeLabel}</div>
               </div>
 
+              <div>
+                <label style={labelStyle}>계약 형태</label>
+                <div style={readOnlyFieldStyle}>{CONTRACT_TYPE_LABELS[nest.contract_type]}</div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px' }}>
                 <div>
                   <label style={labelStyle}>보증금</label>
                   <div style={readOnlyFieldStyle}>
-                    {formatCurrency(nest.deposit, '원') ?? '미입력'}
+                    {formatCurrency(nest.deposit, '원')}
                   </div>
                 </div>
                 <div>
                   <label style={labelStyle}>월세</label>
                   <div style={readOnlyFieldStyle}>
-                    {formatCurrency(nest.rent, '원') ?? '미입력'}
+                    {formatCurrency(nest.rent, '원')}
                   </div>
                 </div>
               </div>

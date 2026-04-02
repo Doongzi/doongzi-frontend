@@ -53,6 +53,7 @@ export type DocumentModalType =
 export const ACTION_LABELS = {
   insurance: '\uBCF4\uC99D\uBCF4\uD5D8 \uAC00\uC785 \uAC00\uB2A5 \uC5EC\uBD80 \uD655\uC778',
   risk: '\uAE61\uD1B5\uC804\uC138 \uC704\uD5D8\uB3C4 \uBD84\uC11D',
+  registryIssue: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8 \uBC1C\uAE09\uD558\uB7EC\uAC00\uAE30',
   registry: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
   contract: '\uACC4\uC57D\uC11C \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
   building: '\uAC74\uCD95\uBB3C\uB300\uC7A5 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
@@ -138,7 +139,7 @@ export const initialChecklist: ChecklistTab[] = [
           }
         ],
         buttons: [
-          { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
+          { label: '등기부등본 발급하러가기', type: 'secondary', actionId: 'registryIssue' },
           { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },
@@ -191,7 +192,7 @@ export const initialChecklist: ChecklistTab[] = [
           }
         ],
         buttons: [
-          { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
+          { label: '등기부등본 발급하러가기', type: 'secondary', actionId: 'registryIssue' },
           { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },
@@ -267,7 +268,7 @@ export const initialChecklist: ChecklistTab[] = [
         whyDoIt: '계약서만 작성한 상태에서는 아직 법적 보호를 받지 못하기 때문에, 잔금을 지급하기 전에 집의 권리관계가 안전하게 유지되고 있는지 반드시 다시 확인해야 해요. 등기부등본을 새로 발급해 소유권 변경·근저당 설정·압류 등 위험 요소가 생기지 않았는지, 기존 세입자가 정확히 퇴거했는지, 그리고 계약서에 적힌 특약사항들이 실제로 이행되었는지 점검해야 잔금 지급 이후 내 보증금을 안전하게 보호할 수 있어요.',
         completed: false,
         buttons: [
-          { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
+          { label: '등기부등본 발급하러가기', type: 'secondary', actionId: 'registryIssue' },
           { label: '등기부등본 분석하러가기', type: 'primary', actionId: 'registry' }
         ]
       },

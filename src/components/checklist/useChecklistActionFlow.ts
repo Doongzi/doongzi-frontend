@@ -4,7 +4,11 @@ import {
   resolveChecklistAction,
 } from './checklistActions';
 import type { DocumentModalType } from './checklistContent';
-import type { ChecklistActionButton, ActionNotice } from './types';
+import type {
+  ChecklistActionButton,
+  ActionNotice,
+  DocumentActionMode,
+} from './types';
 
 type UseChecklistActionFlowParams = {
   setActionNotice: (notice: ActionNotice | null) => void;
@@ -16,6 +20,7 @@ export default function useChecklistActionFlow({
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
+  const [documentModalMode, setDocumentModalMode] = useState<DocumentActionMode>('analysis');
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
 
   const openInsuranceModal = () => {
@@ -28,9 +33,13 @@ export default function useChecklistActionFlow({
     setIsRiskModalOpen(true);
   };
 
-  const openDocumentModal = (docType: DocumentModalType) => {
+  const openDocumentModal = (
+    docType: DocumentModalType,
+    mode: DocumentActionMode = 'analysis',
+  ) => {
     setActionNotice(null);
     setDocumentModalType(docType);
+    setDocumentModalMode(mode);
     setIsDocumentModalOpen(true);
   };
 
@@ -60,7 +69,7 @@ export default function useChecklistActionFlow({
     }
 
     if (action.kind === 'document') {
-      openDocumentModal(action.docType);
+      openDocumentModal(action.docType, action.mode);
       return;
     }
 
@@ -74,6 +83,7 @@ export default function useChecklistActionFlow({
   const closeDocumentModal = () => {
     setIsDocumentModalOpen(false);
     setDocumentModalType(null);
+    setDocumentModalMode('analysis');
   };
 
   const closeInsuranceModal = () => {
@@ -84,6 +94,7 @@ export default function useChecklistActionFlow({
     isRiskModalOpen,
     isDocumentModalOpen,
     documentModalType,
+    documentModalMode,
     isInsuranceModalOpen,
     handleActionButtonClick,
     closeRiskModal,

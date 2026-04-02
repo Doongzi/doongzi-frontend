@@ -19,8 +19,10 @@ import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
+import { useNest } from '../context/NestContext';
 
 export default function ChecklistPage() {
+  const { selectedNestId } = useNest();
   const {
     activeTab,
     setActiveTab,
@@ -49,6 +51,7 @@ export default function ChecklistPage() {
     isRiskModalOpen,
     isDocumentModalOpen,
     documentModalType,
+    documentModalMode,
     isInsuranceModalOpen,
     handleActionButtonClick,
     closeRiskModal,
@@ -112,6 +115,8 @@ export default function ChecklistPage() {
           isOpen={isDocumentModalOpen}
           onClose={closeDocumentModal}
           docType={documentModalType}
+          nestId={selectedNestId}
+          preferredAction={documentModalMode}
         />
       )}
 

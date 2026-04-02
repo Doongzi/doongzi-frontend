@@ -23,6 +23,11 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       open: true,
       proxy: {
+        '/api/v1/notifications/stream': {
+          target: apiTarget,
+          changeOrigin: true,
+          headers: { Connection: 'keep-alive' },
+        },
         '/api/v1': {
           target: apiTarget,
           changeOrigin: true,

@@ -14,6 +14,8 @@ interface DocumentAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
   docType: LegacyDocumentType;
+  nestId?: string | null;
+  preferredAction?: 'analysis' | 'issuance';
 }
 
 type Notice = {
@@ -106,6 +108,8 @@ export default function DocumentAnalysisModal({
   isOpen,
   onClose,
   docType,
+  nestId = null,
+  preferredAction = 'analysis',
 }: DocumentAnalysisModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -127,7 +131,9 @@ export default function DocumentAnalysisModal({
 
   const title = DOCUMENT_LABELS[docType];
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
-  const canUseBackendIssuance = Boolean(backendIssuanceType && env.devNestId);
+  const activeNestId = nestId || env.devNestId;
+  const isIssuancePreferred = preferredAction === 'issuance';
+  const canUseBackendIssuance = Boolean(backendIssuanceType && activeNestId);
 
   const resetState = () => {
     issuanceRunRef.current += 1;
@@ -273,10 +279,10 @@ export default function DocumentAnalysisModal({
   };
 
   const handleRequestIssuance = async () => {
-    if (!backendIssuanceType || !env.devNestId) {
+    if (!backendIssuanceType || !activeNestId) {
       setNotice({
         kind: 'error',
-        message: '개발용 nestId가 없어 백엔드 발급 테스트를 실행할 수 없습니다.',
+        message: '등기부등본 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.',
       });
       return;
     }
@@ -292,7 +298,7 @@ export default function DocumentAnalysisModal({
     });
 
     try {
-      const request = await analysisAPI.requestIssuance(env.devNestId, backendIssuanceType);
+      const request = await analysisAPI.requestIssuance(activeNestId, backendIssuanceType);
 
       if (issuanceRunRef.current !== runId) {
         return;
@@ -306,7 +312,7 @@ export default function DocumentAnalysisModal({
       });
 
       const status = await pollIssuanceUntilSettled(
-        env.devNestId,
+        activeNestId,
         backendIssuanceType,
         request.task_id,
         {
@@ -623,8 +629,8 @@ export default function DocumentAnalysisModal({
               }}
             >
               {canUseBackendIssuance
-                ? 'dev용 nestId가 있을 때만 새 백엔드 발급 API로 문서 발급과 상태 조회를 테스트할 수 있습니다. 이 경로는 정식 사용자 플로우가 아니라 개발 검증용입니다.'
-                : 'VITE_DEV_NEST_ID가 없어 개발용 백엔드 발급 테스트는 아직 실행할 수 없습니다.'}
+                ? '현재 선택된 둥지나 개발용 둥지를 기준으로 발급 API를 호출합니다. 발급 상태와 결과 문서는 이 모달에서 바로 확인할 수 있어요.'
+                : '문서 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.'}
             </p>
             {issuanceStatus ? (
               <div
@@ -685,6 +691,30 @@ export default function DocumentAnalysisModal({
             ) : null}
           </div>
         </div>
+      </div>
+    );
+  };
+
+  const renderIssuanceModeGuide = () => {
+    if (!isIssuancePreferred || !backendIssuanceType) {
+      return null;
+    }
+
+    return (
+      <div
+        style={{
+          marginBottom: '20px',
+          padding: '14px 16px',
+          borderRadius: '10px',
+          backgroundColor: COLORS.infoBg,
+          color: COLORS.infoText,
+          fontSize: '13px',
+          lineHeight: '1.6',
+        }}
+      >
+        {canUseBackendIssuance
+          ? '체크리스트의 등기부등본 발급 버튼과 연결된 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.'
+          : '체크리스트의 발급 버튼과 연결된 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.'}
       </div>
     );
   };
@@ -947,6 +977,8 @@ export default function DocumentAnalysisModal({
 
           <div style={{ padding: '24px' }}>
             {renderNotice()}
+            {renderIssuanceModeGuide()}
+            {isIssuancePreferred ? renderBackendIssuanceCard() : null}
 
             <div
               onDragOver={handleDragOver}
@@ -985,7 +1017,7 @@ export default function DocumentAnalysisModal({
 
             {renderPreview()}
             {renderLegacyStatusBox()}
-            {renderBackendIssuanceCard()}
+            {!isIssuancePreferred ? renderBackendIssuanceCard() : null}
 
             {file && !analysisResult ? (
               <button
