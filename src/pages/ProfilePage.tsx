@@ -15,7 +15,7 @@ import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
 import { nestDetailPath, routes } from '../routes/paths';
-import type { NestSummary, PropertyType, UserProfile } from '../types/profile';
+import type { ContractType, NestSummary, PropertyType, UserProfile } from '../types/profile';
 import './ProfilePage.css';
 
 type LoadState = 'loading' | 'ready' | 'blocked';
@@ -46,6 +46,12 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   DETACHED: '단독주택',
   MULTI_FAMILY: '다가구',
   OTHERS: '기타',
+};
+
+const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  JEONSE: '전세',
+  WOLSE: '월세',
+  BANJEONSE: '반전세',
 };
 
 const NEST_PALETTES = [
@@ -149,7 +155,10 @@ const mapServerNest = (nest: NestSummary): DisplayNest => {
     name: nest.name,
     address:
       [nest.address_road, nest.address_detail].filter(Boolean).join(' ') || '주소 정보 없음',
-    metaLabel: nest.property_type ? PROPERTY_TYPE_LABELS[nest.property_type] : paymentLabel,
+    metaLabel: [
+      nest.property_type ? PROPERTY_TYPE_LABELS[nest.property_type] : null,
+      CONTRACT_TYPE_LABELS[nest.contract_type],
+    ].filter(Boolean).join(' · ') || paymentLabel,
     updatedAt: nest.updated_at ?? nest.created_at,
   };
 };

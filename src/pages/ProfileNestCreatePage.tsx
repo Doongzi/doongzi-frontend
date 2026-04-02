@@ -11,6 +11,13 @@ import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
 import { openAddressSearch } from '../utils/addressSearch';
 import type { PostcodeSelectedAddress, ValidateNestAddressData } from '../types';
+import type { ContractType } from '../types/profile';
+
+const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
+  { value: 'JEONSE', label: '전세' },
+  { value: 'WOLSE', label: '월세' },
+  { value: 'BANJEONSE', label: '반전세' },
+];
 
 type LocationState = {
   fromSignup?: boolean;
@@ -21,6 +28,7 @@ type FormState = {
   name: string;
   addressRoad: string;
   addressDetail: string;
+  contractType: ContractType | '';
   deposit: string;
   rent: string;
   memo: string;
@@ -101,6 +109,7 @@ export default function ProfileNestCreatePage() {
     name: '',
     addressRoad: '',
     addressDetail: '',
+    contractType: '',
     deposit: '',
     rent: '',
     memo: '',
@@ -175,16 +184,29 @@ export default function ProfileNestCreatePage() {
       return;
     }
 
-    const deposit = parseCurrencyInput(form.deposit);
-    const rent = parseCurrencyInput(form.rent);
-
-    if (form.deposit.trim() && deposit === null) {
-      setErrorMessage('보증금은 숫자로 입력해 주세요.');
+    if (!form.contractType) {
+      setErrorMessage('계약 형태를 선택해 주세요.');
       return;
     }
 
-    if (form.rent.trim() && rent === null) {
-      setErrorMessage('월세는 숫자로 입력해 주세요.');
+    const deposit = parseCurrencyInput(form.deposit);
+    const rent = parseCurrencyInput(form.rent);
+
+    if (deposit === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+    if (deposit < 0) {
+      setErrorMessage('보증금은 0 이상이어야 합니다.');
+      return;
+    }
+
+    if (rent === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+    if (rent < 0) {
+      setErrorMessage('월세는 0 이상이어야 합니다.');
       return;
     }
 
@@ -205,8 +227,8 @@ export default function ProfileNestCreatePage() {
 
       setValidatedAddress(validation);
 
-      const deposit = parseCurrencyInput(form.deposit);
-      const rent = parseCurrencyInput(form.rent);
+      const deposit = parseCurrencyInput(form.deposit) ?? 0;
+      const rent = parseCurrencyInput(form.rent) ?? 0;
       const floorNo = parseFloorNo(validation.floor);
 
       const serverNest = await nestsAPI.create({
@@ -214,6 +236,7 @@ export default function ProfileNestCreatePage() {
         address_road: validation.road_address,
         address_detail: validation.address_detail ?? (form.addressDetail.trim() || null),
         floor_no: floorNo,
+        contract_type: form.contractType as ContractType,
         deposit,
         rent,
         memo: form.memo.trim() || null,
@@ -519,6 +542,41 @@ export default function ProfileNestCreatePage() {
                   boxSizing: 'border-box',
                 }}
               />
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                계약 형태
+              </label>
+              <select
+                value={form.contractType}
+                onChange={(event) => updateField('contractType', event.target.value as ContractType | '')}
+                style={{
+                  width: '100%',
+                  minHeight: '52px',
+                  borderRadius: RADII.md,
+                  border: `1px solid ${COLORS.border}`,
+                  backgroundColor: COLORS.card,
+                  padding: '0 16px',
+                  color: form.contractType ? COLORS.textMain : COLORS.textSub,
+                  fontSize: '15px',
+                  boxSizing: 'border-box',
+                  cursor: 'pointer',
+                  appearance: 'auto',
+                }}
+              >
+                <option value="">계약 형태를 선택해 주세요</option>
+                {CONTRACT_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
             </div>
 
             <div
