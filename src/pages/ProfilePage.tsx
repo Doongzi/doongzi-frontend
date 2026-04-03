@@ -44,8 +44,7 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   OFFICETEL: '오피스텔',
   VILLA: '빌라',
   DETACHED: '단독주택',
-  MULTI_FAMILY: '다가구',
-  OTHERS: '기타',
+  DAGAGU: '다가구',
 };
 
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {

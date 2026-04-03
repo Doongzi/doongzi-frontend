@@ -1,4 +1,4 @@
-export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'MULTI_FAMILY' | 'OTHERS';
+export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'DAGAGU';
 export type ContractType = 'JEONSE' | 'WOLSE';
 export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
 
@@ -36,7 +36,7 @@ export interface CreateNestRequest {
   name: string;
   address_road: string;
   address_detail?: string | null;
-  floor_no?: number | null;
+  property_type: PropertyType;
   contract_type: ContractType;
   deposit: number;
   rent: number;

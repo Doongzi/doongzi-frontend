@@ -10,13 +10,67 @@ import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
 import { openAddressSearch } from '../utils/addressSearch';
-import type { PostcodeSelectedAddress, ValidateNestAddressData } from '../types';
-import type { ContractType } from '../types/profile';
+import type {
+  PostcodeSelectedAddress,
+  ValidateNestAddressData,
+} from '../types';
+import type { ContractType, PropertyType } from '../types/profile';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
   { value: 'WOLSE', label: '월세' },
 ];
+
+const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
+  APARTMENT: '아파트',
+  OFFICETEL: '오피스텔',
+  VILLA: '빌라',
+  DETACHED: '단독주택',
+  DAGAGU: '다가구',
+};
+
+const PROPERTY_TYPE_OPTIONS: Array<{
+  value: PropertyType;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'APARTMENT',
+    label: '아파트',
+    description: '공동주택형 아파트에 해당할 때 선택해 주세요.',
+  },
+  {
+    value: 'OFFICETEL',
+    label: '오피스텔',
+    description: '오피스텔이나 주거형 업무시설이면 선택해 주세요.',
+  },
+  {
+    value: 'VILLA',
+    label: '빌라',
+    description: '연립, 다세대, 도시형생활주택이면 선택해 주세요.',
+  },
+  {
+    value: 'DETACHED',
+    label: '단독주택',
+    description: '다가구가 아닌 단독주택이면 선택해 주세요.',
+  },
+  {
+    value: 'DAGAGU',
+    label: '다가구',
+    description: '다가구주택에 해당하면 선택해 주세요.',
+  },
+];
+
+const PROPERTY_TYPE_REASON_MESSAGES: Record<string, string> = {
+  SINGLE_RESIDENTIAL_MATCH: '건축물대장 기준으로 주택 유형을 자동으로 확인했어요.',
+  TITLE_SINGLE_MATCH: '건축물대장 표제부 기준으로 주택 유형을 자동으로 확인했어요.',
+  NO_FLOOR_INFO: '상세주소에서 층 정보를 찾지 못해 주택 유형을 직접 선택해야 해요.',
+  FLOOR_NOT_FOUND: '입력한 층과 일치하는 건축물대장 층 정보를 찾지 못했어요.',
+  NO_RESIDENTIAL_CANDIDATE: '주택 유형을 자동으로 확정하기 어려워 직접 선택이 필요해요.',
+  MULTIPLE_RESIDENTIAL_CANDIDATES: '여러 주택 후보가 보여 직접 선택이 필요해요.',
+  TITLE_NON_RESIDENTIAL: '비주택으로 보이지만 계속 진행하려면 주택 유형을 직접 선택해 주세요.',
+  LEDGER_LOOKUP_NO_RESULT: '건축물대장 조회 결과가 부족해 주택 유형을 직접 선택해야 해요.',
+};
 
 type LocationState = {
   fromSignup?: boolean;
@@ -35,15 +89,6 @@ type FormState = {
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
-
-const parseFloorNo = (floor: string | null | undefined): number | null => {
-  if (!floor) return null;
-  const basementMatch = floor.match(/지하\s*(\d+)/);
-  if (basementMatch) return -parseInt(basementMatch[1], 10);
-  const floorMatch = floor.match(/(\d+)/);
-  if (floorMatch) return parseInt(floorMatch[1], 10);
-  return null;
-};
 
 const parseCurrencyInput = (value: string) => {
   if (!value.trim()) {
@@ -75,15 +120,31 @@ const suggestNestName = (selectedAddress: PostcodeSelectedAddress) => {
   return roadAddress || '새 둥지';
 };
 
-const validationLines = (validatedAddress: ValidateNestAddressData | null) => {
+const getManualSelectionMessage = (reason: string | null) => {
+  if (!reason) {
+    return '건축물대장 기준 자동 판정이 어려워 주택 유형을 직접 선택해야 해요.';
+  }
+
+  return PROPERTY_TYPE_REASON_MESSAGES[reason];
+};
+
+const buildValidationLines = ({
+  validatedAddress,
+  confirmedPropertyType,
+  propertyTypeSelectionReason,
+}: {
+  validatedAddress: ValidateNestAddressData | null;
+  confirmedPropertyType: PropertyType | null;
+  propertyTypeSelectionReason: string | null;
+}) => {
   if (!validatedAddress) {
     return [
-      '주소를 검색하고 상세주소를 입력하면 서버 저장 전에 검증 결과를 확인할 수 있어요.',
-      '등기부등본, 건축물대장 발급에 사용할 주소이므로 동·층·호 정보를 정확히 입력해 주세요.',
+      '주소를 검색하고 상세주소를 입력하면 서버에서 검증 결과를 확인할 수 있어요.',
+      '등기부등본, 건축물대장 발급에 쓰일 주소이므로 정확한 정보를 입력해 주세요.',
     ];
   }
 
-  return [
+  const lines = [
     `표준 주소: ${validatedAddress.road_address}`,
     validatedAddress.detail_validated
       ? `상세 주소 확인: ${
@@ -91,8 +152,16 @@ const validationLines = (validatedAddress: ValidateNestAddressData | null) => {
             .filter(Boolean)
             .join(' ') || '추출 완료'
         }`
-      : '상세 주소는 자동 검증되지 않았습니다. 입력값을 다시 확인해 주세요.',
+      : '상세주소가 자동 검증되지 않았어요. 입력값을 다시 확인해 주세요.',
   ];
+
+  if (confirmedPropertyType) {
+    lines.push(`주택 유형: ${PROPERTY_TYPE_LABELS[confirmedPropertyType]}로 확정되었어요.`);
+  } else if (propertyTypeSelectionReason) {
+    lines.push(getManualSelectionMessage(propertyTypeSelectionReason));
+  }
+
+  return lines;
 };
 
 export default function ProfileNestCreatePage() {
@@ -115,13 +184,44 @@ export default function ProfileNestCreatePage() {
   });
   const [selectedAddress, setSelectedAddress] = useState<PostcodeSelectedAddress | null>(null);
   const [validatedAddress, setValidatedAddress] = useState<ValidateNestAddressData | null>(null);
+  const [confirmedPropertyType, setConfirmedPropertyType] = useState<PropertyType | null>(null);
+  const [pendingValidationResult, setPendingValidationResult] =
+    useState<ValidateNestAddressData | null>(null);
+  const [propertyTypeSelectionReason, setPropertyTypeSelectionReason] =
+    useState<string | null>(null);
+  const [selectedManualPropertyType, setSelectedManualPropertyType] =
+    useState<PropertyType | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isValidatingAddress, setIsValidatingAddress] = useState(false);
+  const [isSavingNest, setIsSavingNest] = useState(false);
+  const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [showAddressConfirm, setShowAddressConfirm] = useState(false);
+  const [showPropertyTypeSelectModal, setShowPropertyTypeSelectModal] = useState(false);
 
-  const hints = useMemo(() => validationLines(validatedAddress), [validatedAddress]);
+  const isBusy = isValidatingAddress || isSavingNest;
+  const activeValidationResult = pendingValidationResult ?? validatedAddress;
+  const hints = useMemo(
+    () =>
+      buildValidationLines({
+        validatedAddress,
+        confirmedPropertyType,
+        propertyTypeSelectionReason,
+      }),
+    [validatedAddress, confirmedPropertyType, propertyTypeSelectionReason]
+  );
+
+  const resetAddressVerificationState = () => {
+    setValidatedAddress(null);
+    setConfirmedPropertyType(null);
+    setPendingValidationResult(null);
+    setPropertyTypeSelectionReason(null);
+    setSelectedManualPropertyType(null);
+    setShowPropertyTypeSelectModal(false);
+    setIsAddressVerified(false);
+    setStatusMessage('');
+  };
 
   if (!isBootstrapped) {
     return null;
@@ -131,8 +231,7 @@ export default function ProfileNestCreatePage() {
     setForm((current) => ({ ...current, [key]: value }));
 
     if (key === 'addressDetail') {
-      setValidatedAddress(null);
-      setStatusMessage('');
+      resetAddressVerificationState();
     }
   };
 
@@ -144,11 +243,11 @@ export default function ProfileNestCreatePage() {
     try {
       const result = await openAddressSearch();
       setSelectedAddress(result);
-      setValidatedAddress(null);
+      resetAddressVerificationState();
       setForm((current) => ({
         ...current,
         name: current.name.trim() ? current.name : suggestNestName(result),
-        addressRoad: result.roadAddress,
+        addressRoad: result.roadAddress || result.address,
       }));
       setStatusMessage(
         result.zonecode
@@ -165,6 +264,65 @@ export default function ProfileNestCreatePage() {
       }
     } finally {
       setIsSearchingAddress(false);
+    }
+  };
+
+  const submitNest = async (
+    propertyType: PropertyType,
+    sourceValidation: ValidateNestAddressData | null = validatedAddress
+  ) => {
+    if (!sourceValidation) {
+      setErrorMessage('주소 검증 결과가 없어 다시 주소 확인이 필요해요.');
+      return;
+    }
+
+    const deposit = parseCurrencyInput(form.deposit);
+    const rent = parseCurrencyInput(form.rent);
+
+    if (!form.contractType) {
+      setErrorMessage('계약 형태를 선택해 주세요.');
+      return;
+    }
+
+    if (deposit === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+
+    if (rent === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+
+    setIsSavingNest(true);
+    setErrorMessage('');
+    setValidatedAddress(sourceValidation);
+    setConfirmedPropertyType(propertyType);
+    setIsAddressVerified(true);
+
+    try {
+      const serverNest = await nestsAPI.create({
+        name: form.name.trim(),
+        address_road: sourceValidation.road_address,
+        address_detail: sourceValidation.address_detail ?? (form.addressDetail.trim() || null),
+        property_type: propertyType,
+        contract_type: form.contractType as ContractType,
+        deposit,
+        rent,
+        memo: form.memo.trim() || null,
+      });
+
+      selectNest(serverNest.id);
+      navigate(isFromSignup ? routes.checklist : routes.profile, {
+        replace: true,
+        state: isFromSignup
+          ? { firstNestCreated: true }
+          : { justCreatedNestId: serverNest.id },
+      });
+    } catch (error) {
+      setErrorMessage(formatValidationError(error));
+    } finally {
+      setIsSavingNest(false);
     }
   };
 
@@ -212,11 +370,27 @@ export default function ProfileNestCreatePage() {
     setShowAddressConfirm(true);
   };
 
-  const handleConfirmSave = async () => {
-    if (!selectedAddress) return;
+  const handleConfirmAddressValidation = async () => {
+    if (!selectedAddress) {
+      return;
+    }
 
     setShowAddressConfirm(false);
-    setIsSubmitting(true);
+    setErrorMessage('');
+
+    if (isAddressVerified && validatedAddress && confirmedPropertyType) {
+      await submitNest(confirmedPropertyType, validatedAddress);
+      return;
+    }
+
+    if (pendingValidationResult && !confirmedPropertyType) {
+      setSelectedManualPropertyType(null);
+      setShowPropertyTypeSelectModal(true);
+      setStatusMessage(getManualSelectionMessage(propertyTypeSelectionReason));
+      return;
+    }
+
+    setIsValidatingAddress(true);
 
     try {
       const validation = await nestAddressAPI.validate({
@@ -225,34 +399,66 @@ export default function ProfileNestCreatePage() {
       });
 
       setValidatedAddress(validation);
+      setSelectedManualPropertyType(null);
 
-      const deposit = parseCurrencyInput(form.deposit) ?? 0;
-      const rent = parseCurrencyInput(form.rent) ?? 0;
-      const floorNo = parseFloorNo(validation.floor);
+      if (validation.property_type) {
+        setPendingValidationResult(null);
+        setPropertyTypeSelectionReason(null);
+        setConfirmedPropertyType(validation.property_type);
+        setIsAddressVerified(true);
+        setStatusMessage(
+          `주소 확인이 끝났어요. 주택 유형은 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 확정되었어요.`
+        );
+        await submitNest(validation.property_type, validation);
+        return;
+      }
 
-      const serverNest = await nestsAPI.create({
-        name: form.name,
-        address_road: validation.road_address,
-        address_detail: validation.address_detail ?? (form.addressDetail.trim() || null),
-        floor_no: floorNo,
-        contract_type: form.contractType as ContractType,
-        deposit,
-        rent,
-        memo: form.memo.trim() || null,
-      });
-
-      selectNest(serverNest.id);
-      navigate(isFromSignup ? routes.checklist : routes.profile, {
-        replace: true,
-        state: isFromSignup
-          ? { firstNestCreated: true }
-          : { justCreatedNestId: serverNest.id },
-      });
+      setPendingValidationResult(validation);
+      setPropertyTypeSelectionReason(validation.property_type_reason);
+      setConfirmedPropertyType(null);
+      setIsAddressVerified(false);
+      setStatusMessage(getManualSelectionMessage(validation.property_type_reason));
+      setShowPropertyTypeSelectModal(true);
     } catch (error) {
       setErrorMessage(formatValidationError(error));
     } finally {
-      setIsSubmitting(false);
+      setIsValidatingAddress(false);
     }
+  };
+
+  const handleClosePropertyTypeModal = () => {
+    if (isSavingNest) {
+      return;
+    }
+
+    setShowPropertyTypeSelectModal(false);
+    setSelectedManualPropertyType(null);
+    setStatusMessage(getManualSelectionMessage(propertyTypeSelectionReason));
+  };
+
+  const handleManualPropertyTypeConfirm = async () => {
+    if (!selectedManualPropertyType) {
+      setErrorMessage('주택 유형을 선택해 주세요.');
+      return;
+    }
+
+    const targetValidation = pendingValidationResult ?? validatedAddress;
+    if (!targetValidation) {
+      setShowPropertyTypeSelectModal(false);
+      setErrorMessage('주소 검증 결과가 없어 다시 주소 확인이 필요해요.');
+      return;
+    }
+
+    setShowPropertyTypeSelectModal(false);
+    setPendingValidationResult(null);
+    setPropertyTypeSelectionReason(null);
+    setConfirmedPropertyType(selectedManualPropertyType);
+    setIsAddressVerified(true);
+    setStatusMessage(
+      `주택 유형을 ${PROPERTY_TYPE_LABELS[selectedManualPropertyType]}로 선택했어요. 이 기준으로 저장을 진행할게요.`
+    );
+
+    await submitNest(selectedManualPropertyType, targetValidation);
   };
 
   if (!isLoggedIn) {
@@ -727,7 +933,7 @@ export default function ProfileNestCreatePage() {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isBusy}
                 style={{
                   minHeight: '52px',
                   padding: '0 22px',
@@ -737,12 +943,20 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.white,
                   fontSize: '15px',
                   fontWeight: 700,
-                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                  opacity: isSubmitting ? 0.75 : 1,
+                  cursor: isBusy ? 'not-allowed' : 'pointer',
+                  opacity: isBusy ? 0.75 : 1,
                 }}
               >
-                {isSubmitting ? '주소 확인 중...' : '둥지 저장하기'}
+                {isValidatingAddress
+                  ? '\uC8FC\uC18C \uD655\uC778 \uC911...'
+                  : isSavingNest
+                    ? '\uB465\uC9C0 \uC800\uC7A5 \uC911...'
+                    : '\uC8FC\uC18C \uD655\uC778 \uD6C4 \uC800\uC7A5'}
               </button>
+              {/*
+                {isValidatingAddress ? '주소 확인 중...' : isSavingNest ? '둥지 저장 중...' : '주소 확인 후 저장'}
+              </button>
+              */}
             </div>
           </section>
 
@@ -850,7 +1064,11 @@ export default function ProfileNestCreatePage() {
             justifyContent: 'center',
             padding: '24px',
           }}
-          onClick={() => setShowAddressConfirm(false)}
+          onClick={() => {
+            if (!isBusy) {
+              setShowAddressConfirm(false);
+            }
+          }}
         >
           <div
             style={{
@@ -899,6 +1117,7 @@ export default function ProfileNestCreatePage() {
               <button
                 type="button"
                 onClick={() => setShowAddressConfirm(false)}
+                disabled={isBusy}
                 style={{
                   minHeight: '44px',
                   padding: '0 20px',
@@ -908,14 +1127,16 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.textMain,
                   fontSize: '14px',
                   fontWeight: 700,
-                  cursor: 'pointer',
+                  cursor: isBusy ? 'not-allowed' : 'pointer',
+                  opacity: isBusy ? 0.7 : 1,
                 }}
               >
                 다시 확인
               </button>
               <button
                 type="button"
-                onClick={handleConfirmSave}
+                onClick={handleConfirmAddressValidation}
+                disabled={isBusy}
                 style={{
                   minHeight: '44px',
                   padding: '0 20px',
@@ -925,10 +1146,221 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.white,
                   fontSize: '14px',
                   fontWeight: 700,
-                  cursor: 'pointer',
+                  cursor: isBusy ? 'not-allowed' : 'pointer',
+                  opacity: isBusy ? 0.75 : 1,
                 }}
               >
+                {isValidatingAddress
+                  ? '\uC8FC\uC18C \uD655\uC778 \uC911...'
+                  : isSavingNest
+                    ? '\uB465\uC9C0 \uC800\uC7A5 \uC911...'
+                    : '\uD655\uC778\uD558\uACE0 \uC800\uC7A5'}
+              </button>
+              {/*
                 저장하기
+              </button>
+              */}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPropertyTypeSelectModal && activeValidationResult && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.54)',
+            zIndex: 1001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '24px',
+          }}
+          onClick={handleClosePropertyTypeModal}
+        >
+          <div
+            style={{
+              backgroundColor: COLORS.card,
+              borderRadius: '24px',
+              maxWidth: '560px',
+              width: '100%',
+              padding: '32px 28px 24px',
+              boxShadow: '0 20px 48px rgba(0,0,0,0.28)',
+              display: 'grid',
+              gap: '20px',
+            }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div style={{ display: 'grid', gap: '8px' }}>
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  width: 'fit-content',
+                  padding: '8px 12px',
+                  borderRadius: '999px',
+                  backgroundColor: COLORS.cardSoft,
+                  color: COLORS.primary,
+                  fontSize: '12px',
+                  fontWeight: 800,
+                }}
+              >
+                <Sparkles size={14} />
+                주택 유형 확인
+              </div>
+              <h3 style={{ margin: 0, color: COLORS.textMain, fontSize: '22px', fontWeight: 800 }}>
+                주택 유형을 직접 선택해 주세요
+              </h3>
+              <p style={{ margin: 0, color: COLORS.textSub, fontSize: '14px', lineHeight: 1.7 }}>
+                {getManualSelectionMessage(propertyTypeSelectionReason)}
+              </p>
+            </div>
+
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: RADII.md,
+                backgroundColor: COLORS.cardSoft,
+                display: 'grid',
+                gap: '6px',
+              }}
+            >
+              <div style={{ color: COLORS.textMain, fontSize: '15px', fontWeight: 700, lineHeight: 1.6 }}>
+                {activeValidationResult.road_address}
+              </div>
+              {activeValidationResult.address_detail ? (
+                <div style={{ color: COLORS.textSub, fontSize: '14px', lineHeight: 1.6 }}>
+                  {activeValidationResult.address_detail}
+                </div>
+              ) : null}
+              <div style={{ color: COLORS.textSub, fontSize: '13px', lineHeight: 1.6 }}>
+                {activeValidationResult.detail_validated
+                  ? [activeValidationResult.dong, activeValidationResult.floor, activeValidationResult.ho]
+                      .filter(Boolean)
+                      .join(' ') || '상세 주소 확인 완료'
+                  : '상세 주소는 아직 정확히 확인되지 않았어요.'}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {PROPERTY_TYPE_OPTIONS.map((option) => {
+                const isSelected = selectedManualPropertyType === option.value;
+                const isCandidate = activeValidationResult.property_type_candidates.includes(option.value);
+
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setSelectedManualPropertyType(option.value)}
+                    style={{
+                      width: '100%',
+                      borderRadius: '18px',
+                      border: `1px solid ${isSelected || isCandidate ? COLORS.primary : COLORS.border}`,
+                      backgroundColor: isSelected ? COLORS.mutedBg : COLORS.card,
+                      padding: '18px 18px 16px',
+                      display: 'grid',
+                      gap: '8px',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div
+                          style={{
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: '50%',
+                            backgroundColor: isSelected ? COLORS.primary : COLORS.cardSoft,
+                            color: isSelected ? COLORS.white : COLORS.primary,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <CheckCircle2 size={16} />
+                        </div>
+                        <strong style={{ color: COLORS.textMain, fontSize: '16px', fontWeight: 800 }}>
+                          {option.label}
+                        </strong>
+                      </div>
+                      {isCandidate ? (
+                        <span
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: '999px',
+                            backgroundColor: COLORS.cardSoft,
+                            color: COLORS.primary,
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            flexShrink: 0,
+                          }}
+                        >
+                          대장 후보
+                        </span>
+                      ) : null}
+                    </div>
+                    <span style={{ color: COLORS.textSub, fontSize: '14px', lineHeight: 1.6 }}>
+                      {option.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={handleClosePropertyTypeModal}
+                disabled={isSavingNest}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 20px',
+                  borderRadius: RADII.md,
+                  border: `1px solid ${COLORS.border}`,
+                  backgroundColor: COLORS.card,
+                  color: COLORS.textMain,
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: isSavingNest ? 'not-allowed' : 'pointer',
+                  opacity: isSavingNest ? 0.7 : 1,
+                }}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleManualPropertyTypeConfirm}
+                disabled={!selectedManualPropertyType || isSavingNest}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 20px',
+                  borderRadius: RADII.md,
+                  border: 'none',
+                  backgroundColor: COLORS.primary,
+                  color: COLORS.white,
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: !selectedManualPropertyType || isSavingNest ? 'not-allowed' : 'pointer',
+                  opacity: !selectedManualPropertyType || isSavingNest ? 0.75 : 1,
+                }}
+              >
+                {isSavingNest
+                  ? '\uB465\uC9C0 \uC800\uC7A5 \uC911...'
+                  : '\uC120\uD0DD\uD55C \uC720\uD615\uC73C\uB85C \uC800\uC7A5'}
+                {/*
+                {isSavingNest ? '둥지 저장 중...' : '선택한 유형으로 저장'}
+                */}
               </button>
             </div>
           </div>
