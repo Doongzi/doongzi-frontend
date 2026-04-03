@@ -51,7 +51,6 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
   JEONSE: '전세',
   WOLSE: '월세',
-  BANJEONSE: '반전세',
 };
 
 const NEST_PALETTES = [

@@ -1,5 +1,5 @@
 export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'MULTI_FAMILY' | 'OTHERS';
-export type ContractType = 'JEONSE' | 'WOLSE' | 'BANJEONSE';
+export type ContractType = 'JEONSE' | 'WOLSE';
 export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
 
 export interface UserProfile {

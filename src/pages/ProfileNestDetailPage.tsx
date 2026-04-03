@@ -35,13 +35,11 @@ const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
 const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
   JEONSE: '전세',
   WOLSE: '월세',
-  BANJEONSE: '반전세',
 };
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
   { value: 'WOLSE', label: '월세' },
-  { value: 'BANJEONSE', label: '반전세' },
 ];
 
 const formatDate = (value: string | null | undefined) => {

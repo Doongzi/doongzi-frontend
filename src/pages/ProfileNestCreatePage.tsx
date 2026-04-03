@@ -16,7 +16,6 @@ import type { ContractType } from '../types/profile';
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
   { value: 'WOLSE', label: '월세' },
-  { value: 'BANJEONSE', label: '반전세' },
 ];
 
 type LocationState = {
