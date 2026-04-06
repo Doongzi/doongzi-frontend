@@ -14,20 +14,13 @@ import type {
   PostcodeSelectedAddress,
   ValidateNestAddressData,
 } from '../types';
+import { PROPERTY_TYPE_LABELS } from '../types/profile';
 import type { ContractType, PropertyType } from '../types/profile';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
   { value: 'WOLSE', label: '월세' },
 ];
-
-const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
-  APARTMENT: '아파트',
-  OFFICETEL: '오피스텔',
-  VILLA: '빌라',
-  DETACHED: '단독주택',
-  DAGAGU: '다가구',
-};
 
 const PROPERTY_TYPE_OPTIONS: Array<{
   value: PropertyType;

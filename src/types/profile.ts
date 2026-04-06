@@ -1,5 +1,18 @@
 export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'DAGAGU';
 export type ContractType = 'JEONSE' | 'WOLSE';
+
+export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
+  APARTMENT: '아파트',
+  OFFICETEL: '오피스텔',
+  VILLA: '빌라',
+  DETACHED: '단독주택',
+  DAGAGU: '다가구',
+};
+
+export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  JEONSE: '전세',
+  WOLSE: '월세',
+};
 export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
 
 export interface UserProfile {
