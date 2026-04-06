@@ -43,7 +43,7 @@ export interface CreateNestRequest {
   memo?: string | null;
 }
 
-export interface UpdateNestRequest extends Partial<CreateNestRequest> {
+export interface UpdateNestRequest extends Partial<Omit<CreateNestRequest, 'property_type'>> {
   contract_type?: ContractType;
   property_type?: PropertyType | null;
 }
