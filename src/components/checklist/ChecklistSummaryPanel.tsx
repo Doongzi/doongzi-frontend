@@ -22,14 +22,14 @@ type ChecklistSummaryPanelProps = {
   colors: ChecklistSummaryColors;
 };
 
-const TITLE = '\uC804\uC6D4\uC138 \uACC4\uC57D \uCCB4\uD06C\uB9AC\uC2A4\uD2B8';
-const EXPORTING_LABEL = '\uC0DD\uC131 \uC911...';
-const SENDING_LABEL = '\uC804\uC1A1 \uC911...';
-const MAIL_LABEL = '\uBA54\uC77C';
-const PROGRESS_ALT = '\uC9C4\uD589 \uC911 \uC544\uC774\uCF58';
-const NEST_ALT = '\uB465\uC9C0 \uC544\uC774\uCF58';
-const COMPLETE_LABEL = '\uC644\uB8CC';
-const COMPLETE_BANNER = '\uCD95\uD558\uD569\uB2C8\uB2E4. \uC544\uAE30\uC0C8\uAC00 \uB465\uC9C0\uC5D0 \uC548\uCC29\uD588\uC5B4\uC694.';
+const TITLE = '전월세 계약 체크리스트';
+const EXPORTING_LABEL = '생성 중...';
+const SENDING_LABEL = '전송 중...';
+const MAIL_LABEL = '메일';
+const PROGRESS_ALT = '진행 중 아이콘';
+const NEST_ALT = '둥지 아이콘';
+const COMPLETE_LABEL = '완료';
+const COMPLETE_BANNER = '축하합니다. 아기새가 둥지에 안착했어요.';
 
 export default function ChecklistSummaryPanel({
   activeTab,

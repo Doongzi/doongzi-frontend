@@ -8,7 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
-import type { ContractType, NestSummary, PropertyType } from '../types/profile';
+import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../types/profile';
+import type { ContractType, NestSummary } from '../types/profile';
 
 type PageState = 'loading' | 'ready' | 'notFound' | 'error';
 
@@ -22,19 +23,6 @@ type EditForm = {
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
-
-const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
-  APARTMENT: '아파트',
-  OFFICETEL: '오피스텔',
-  VILLA: '빌라',
-  DETACHED: '단독주택',
-  DAGAGU: '다가구',
-};
-
-const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
-  JEONSE: '전세',
-  WOLSE: '월세',
-};
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },

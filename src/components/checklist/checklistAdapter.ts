@@ -10,7 +10,7 @@ type ChecklistProgressMap = Record<string, boolean>;
 export const CHECKLIST_PERSISTENCE_MODE: ChecklistPersistenceMode = 'local-fallback';
 
 export const CHECKLIST_LOCAL_FALLBACK_NOTICE =
-  '\uCCB4\uD06C \uC0C1\uD0DC\uB294 \uD604\uC7AC \uBE0C\uB77C\uC6B0\uC800\uC5D0\uB9CC \uC784\uC2DC \uC800\uC7A5\uB429\uB2C8\uB2E4. \uC11C\uBC84 \uC800\uC7A5\uC740 \uC544\uC9C1 \uC5F0\uACB0\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.';
+  '체크 상태는 현재 브라우저에만 임시 저장됩니다. 서버 저장은 아직 연결되지 않았습니다.';
 
 const canUseStorage = () =>
   typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
