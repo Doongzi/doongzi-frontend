@@ -15,7 +15,8 @@ import Navigation from '../components/common/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { useNest } from '../context/NestContext';
 import { nestDetailPath, routes } from '../routes/paths';
-import type { ContractType, NestSummary, PropertyType, UserProfile } from '../types/profile';
+import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../types/profile';
+import type { NestSummary, UserProfile } from '../types/profile';
 import './ProfilePage.css';
 
 type LoadState = 'loading' | 'ready' | 'blocked';
@@ -37,20 +38,6 @@ const USER_STATE_LABELS: Record<LoadState, string> = {
   ready: '정상 연결',
   loading: '불러오는 중',
   blocked: '확인 필요',
-};
-
-const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
-  APARTMENT: '아파트',
-  OFFICETEL: '오피스텔',
-  VILLA: '빌라',
-  DETACHED: '단독주택',
-  MULTI_FAMILY: '다가구',
-  OTHERS: '기타',
-};
-
-const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
-  JEONSE: '전세',
-  WOLSE: '월세',
 };
 
 const NEST_PALETTES = [

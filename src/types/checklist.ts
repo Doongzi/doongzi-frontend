@@ -18,10 +18,10 @@ export interface RiskCheckResponse extends BaseResponse {
 }
 
 export type RiskPropertyType =
-  | '\uC544\uD30C\uD2B8'
-  | '\uC624\uD53C\uC2A4\uD154'
-  | '\uC5F0\uB9BD,\uB2E4\uC138\uB300\uC8FC\uD0DD'
-  | '\uB2E8\uB3C5,\uB2E4\uAC00\uAD6C';
+  | '아파트'
+  | '오피스텔'
+  | '연립,다세대주택'
+  | '단독,다가구';
 
 export interface RiskAnalysisRequest {
   address: string;

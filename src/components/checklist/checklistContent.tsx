@@ -42,22 +42,22 @@ export const COLORS = {
 };
 
 export const DOCUMENT_MODAL_TYPES = {
-  contract: '\uC784\uB300\uCC28\uACC4\uC57D\uC11C',
-  registry: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8',
-  building: '\uAC74\uCD95\uBB3C\uB300\uC7A5',
+  contract: '임대차계약서',
+  registry: '등기부등본',
+  building: '건축물대장',
 } as const;
 
 export type DocumentModalType =
   (typeof DOCUMENT_MODAL_TYPES)[keyof typeof DOCUMENT_MODAL_TYPES];
 
 export const ACTION_LABELS = {
-  insurance: '\uBCF4\uC99D\uBCF4\uD5D8 \uAC00\uC785 \uAC00\uB2A5 \uC5EC\uBD80 \uD655\uC778',
-  risk: '\uAE61\uD1B5\uC804\uC138 \uC704\uD5D8\uB3C4 \uBD84\uC11D',
-  registryIssue: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8 \uBC1C\uAE09\uD558\uB7EC\uAC00\uAE30',
-  registry: '\uB4F1\uAE30\uBD80\uB4F1\uBCF8 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
-  contract: '\uACC4\uC57D\uC11C \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
-  building: '\uAC74\uCD95\uBB3C\uB300\uC7A5 \uBD84\uC11D\uD558\uB7EC\uAC00\uAE30',
-  pendingSuffix: '\uAE30\uB2A5\uC740 \uC544\uC9C1 \uC5F0\uACB0 \uC804\uC785\uB2C8\uB2E4.',
+  insurance: '보증보험 가입 가능 여부 확인',
+  risk: '깡통전세 위험도 분석',
+  registryIssue: '등기부등본 발급하러가기',
+  registry: '등기부등본 분석하러가기',
+  contract: '계약서 분석하러가기',
+  building: '건축물대장 분석하러가기',
+  pendingSuffix: '기능은 아직 연결 전입니다.',
 } as const;
 
 export const getItemIcon = (title: string) => {

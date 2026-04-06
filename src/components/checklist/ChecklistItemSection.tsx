@@ -15,9 +15,9 @@ type ChecklistItemSectionProps = {
   colors: ChecklistColors;
 };
 
-const WHAT_IS_IT_LABEL = '\uC774\uAC8C \uBB50\uC608\uC694?';
-const WHY_LABEL = '\uC65C \uD574\uC57C \uD558\uB098\uC694?';
-const NOTE_LABEL = '\uCC38\uACE0';
+const WHAT_IS_IT_LABEL = '이게 뭐예요?';
+const WHY_LABEL = '왜 해야 하나요?';
+const NOTE_LABEL = '참고';
 
 export default function ChecklistItemSection({
   item,

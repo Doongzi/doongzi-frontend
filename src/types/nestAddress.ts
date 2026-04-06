@@ -1,3 +1,5 @@
+import type { PropertyType } from './profile';
+
 export interface PostcodeSelectedAddress {
   address: string;
   addressType: 'R' | 'J';
@@ -34,4 +36,7 @@ export interface ValidateNestAddressData {
   buld_mnnm: string;
   buld_slno: string;
   bd_mgt_sn: string | null;
+  property_type: PropertyType | null;
+  property_type_reason: string | null;
+  property_type_candidates: PropertyType[];
 }

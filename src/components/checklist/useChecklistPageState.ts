@@ -102,19 +102,19 @@ export default function useChecklistPageState({
         window.open(result.downloadUrl, '_blank');
         setActionNotice({
           kind: 'success',
-          message: '\uCCB4\uD06C\uB9AC\uC2A4\uD2B8 PDF \uB9C1\uD06C\uB97C \uC5F4\uC5C8\uC2B5\uB2C8\uB2E4.',
+          message: '체크리스트 PDF 링크를 열었습니다.',
         });
       } else {
         setActionNotice({
           kind: 'error',
-          message: 'PDF \uC0DD\uC131\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.',
+          message: 'PDF 생성에 실패했습니다.',
         });
       }
     } catch (error) {
-      console.error('PDF \uC0DD\uC131 \uC2E4\uD328:', error);
+      console.error('PDF 생성 실패:', error);
       setActionNotice({
         kind: 'error',
-        message: 'PDF \uC0DD\uC131 \uC911 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD588\uC2B5\uB2C8\uB2E4.',
+        message: 'PDF 생성 중 오류가 발생했습니다.',
       });
     } finally {
       setIsExportingPDF(false);
@@ -133,22 +133,22 @@ export default function useChecklistPageState({
           kind: 'success',
           message:
             result.message ||
-            '\uC774\uBA54\uC77C \uC804\uC1A1 \uC694\uCCAD\uC744 \uC644\uB8CC\uD588\uC2B5\uB2C8\uB2E4.',
+            '이메일 전송 요청을 완료했습니다.',
         });
       } else {
         setActionNotice({
           kind: 'error',
           message:
             result.message ||
-            '\uC774\uBA54\uC77C \uC804\uC1A1\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.',
+            '이메일 전송에 실패했습니다.',
         });
       }
     } catch (error) {
-      console.error('\uC774\uBA54\uC77C \uC804\uC1A1 \uC2E4\uD328:', error);
+      console.error('이메일 전송 실패:', error);
       setActionNotice({
         kind: 'error',
         message:
-          '\uC774\uBA54\uC77C \uC804\uC1A1 \uC911 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD588\uC2B5\uB2C8\uB2E4.',
+          '이메일 전송 중 오류가 발생했습니다.',
       });
     } finally {
       setIsSendingEmail(false);

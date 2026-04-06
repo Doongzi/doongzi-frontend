@@ -10,13 +10,60 @@ import { useNest } from '../context/NestContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
 import { openAddressSearch } from '../utils/addressSearch';
-import type { PostcodeSelectedAddress, ValidateNestAddressData } from '../types';
-import type { ContractType } from '../types/profile';
+import type {
+  PostcodeSelectedAddress,
+  ValidateNestAddressData,
+} from '../types';
+import { PROPERTY_TYPE_LABELS } from '../types/profile';
+import type { ContractType, PropertyType } from '../types/profile';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
   { value: 'WOLSE', label: '월세' },
 ];
+
+const PROPERTY_TYPE_OPTIONS: Array<{
+  value: PropertyType;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'APARTMENT',
+    label: '아파트',
+    description: '공동주택형 아파트에 해당할 때 선택해 주세요.',
+  },
+  {
+    value: 'OFFICETEL',
+    label: '오피스텔',
+    description: '오피스텔이나 주거형 업무시설이면 선택해 주세요.',
+  },
+  {
+    value: 'VILLA',
+    label: '빌라',
+    description: '연립, 다세대, 도시형생활주택이면 선택해 주세요.',
+  },
+  {
+    value: 'DETACHED',
+    label: '단독주택',
+    description: '다가구가 아닌 단독주택이면 선택해 주세요.',
+  },
+  {
+    value: 'DAGAGU',
+    label: '다가구',
+    description: '다가구주택에 해당하면 선택해 주세요.',
+  },
+];
+
+const PROPERTY_TYPE_REASON_MESSAGES: Record<string, string> = {
+  SINGLE_RESIDENTIAL_MATCH: '건축물대장 기준으로 주택 유형을 자동으로 확인했어요.',
+  TITLE_SINGLE_MATCH: '건축물대장 표제부 기준으로 주택 유형을 자동으로 확인했어요.',
+  NO_FLOOR_INFO: '상세주소에서 층 정보를 찾지 못해 주택 유형을 직접 선택해야 해요.',
+  FLOOR_NOT_FOUND: '입력한 층과 일치하는 건축물대장 층 정보를 찾지 못했어요.',
+  NO_RESIDENTIAL_CANDIDATE: '주택 유형을 자동으로 확정하기 어려워 직접 선택이 필요해요.',
+  MULTIPLE_RESIDENTIAL_CANDIDATES: '여러 주택 후보가 보여 직접 선택이 필요해요.',
+  TITLE_NON_RESIDENTIAL: '비주택으로 보이지만 계속 진행하려면 주택 유형을 직접 선택해 주세요.',
+  LEDGER_LOOKUP_NO_RESULT: '건축물대장 조회 결과가 부족해 주택 유형을 직접 선택해야 해요.',
+};
 
 type LocationState = {
   fromSignup?: boolean;
@@ -27,6 +74,7 @@ type FormState = {
   name: string;
   addressRoad: string;
   addressDetail: string;
+  propertyType: PropertyType | '';
   contractType: ContractType | '';
   deposit: string;
   rent: string;
@@ -35,15 +83,6 @@ type FormState = {
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
-
-const parseFloorNo = (floor: string | null | undefined): number | null => {
-  if (!floor) return null;
-  const basementMatch = floor.match(/지하\s*(\d+)/);
-  if (basementMatch) return -parseInt(basementMatch[1], 10);
-  const floorMatch = floor.match(/(\d+)/);
-  if (floorMatch) return parseInt(floorMatch[1], 10);
-  return null;
-};
 
 const parseCurrencyInput = (value: string) => {
   if (!value.trim()) {
@@ -75,15 +114,31 @@ const suggestNestName = (selectedAddress: PostcodeSelectedAddress) => {
   return roadAddress || '새 둥지';
 };
 
-const validationLines = (validatedAddress: ValidateNestAddressData | null) => {
+const getManualSelectionMessage = (reason: string | null) => {
+  if (!reason) {
+    return '건축물대장 기준 자동 판정이 어려워 주택 유형을 직접 선택해야 해요.';
+  }
+
+  return PROPERTY_TYPE_REASON_MESSAGES[reason];
+};
+
+const buildValidationLines = ({
+  validatedAddress,
+  confirmedPropertyType,
+  propertyTypeSelectionReason,
+}: {
+  validatedAddress: ValidateNestAddressData | null;
+  confirmedPropertyType: PropertyType | null;
+  propertyTypeSelectionReason: string | null;
+}) => {
   if (!validatedAddress) {
     return [
-      '주소를 검색하고 상세주소를 입력하면 서버 저장 전에 검증 결과를 확인할 수 있어요.',
-      '등기부등본, 건축물대장 발급에 사용할 주소이므로 동·층·호 정보를 정확히 입력해 주세요.',
+      '주소를 검색하고 상세주소를 입력하면 서버에서 검증 결과를 확인할 수 있어요.',
+      '등기부등본, 건축물대장 발급에 쓰일 주소이므로 정확한 정보를 입력해 주세요.',
     ];
   }
 
-  return [
+  const lines = [
     `표준 주소: ${validatedAddress.road_address}`,
     validatedAddress.detail_validated
       ? `상세 주소 확인: ${
@@ -91,8 +146,16 @@ const validationLines = (validatedAddress: ValidateNestAddressData | null) => {
             .filter(Boolean)
             .join(' ') || '추출 완료'
         }`
-      : '상세 주소는 자동 검증되지 않았습니다. 입력값을 다시 확인해 주세요.',
+      : '상세주소가 자동 검증되지 않았어요. 입력값을 다시 확인해 주세요.',
   ];
+
+  if (confirmedPropertyType) {
+    lines.push(`주택 유형: ${PROPERTY_TYPE_LABELS[confirmedPropertyType]}로 확정되었어요.`);
+  } else if (propertyTypeSelectionReason) {
+    lines.push(getManualSelectionMessage(propertyTypeSelectionReason));
+  }
+
+  return lines;
 };
 
 export default function ProfileNestCreatePage() {
@@ -108,6 +171,7 @@ export default function ProfileNestCreatePage() {
     name: '',
     addressRoad: '',
     addressDetail: '',
+    propertyType: '',
     contractType: '',
     deposit: '',
     rent: '',
@@ -115,13 +179,33 @@ export default function ProfileNestCreatePage() {
   });
   const [selectedAddress, setSelectedAddress] = useState<PostcodeSelectedAddress | null>(null);
   const [validatedAddress, setValidatedAddress] = useState<ValidateNestAddressData | null>(null);
+  const [propertyTypeSelectionReason, setPropertyTypeSelectionReason] =
+    useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isValidatingAddress, setIsValidatingAddress] = useState(false);
+  const [isSavingNest, setIsSavingNest] = useState(false);
+  const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [showAddressConfirm, setShowAddressConfirm] = useState(false);
 
-  const hints = useMemo(() => validationLines(validatedAddress), [validatedAddress]);
+  const hints = useMemo(
+    () =>
+      buildValidationLines({
+        validatedAddress,
+        confirmedPropertyType: form.propertyType || null,
+        propertyTypeSelectionReason,
+      }),
+    [validatedAddress, form.propertyType, propertyTypeSelectionReason]
+  );
+
+  const resetAddressVerificationState = () => {
+    setValidatedAddress(null);
+    setPropertyTypeSelectionReason(null);
+    setIsAddressVerified(false);
+    setStatusMessage('');
+    setForm((current) => ({ ...current, propertyType: '' }));
+  };
 
   if (!isBootstrapped) {
     return null;
@@ -131,8 +215,7 @@ export default function ProfileNestCreatePage() {
     setForm((current) => ({ ...current, [key]: value }));
 
     if (key === 'addressDetail') {
-      setValidatedAddress(null);
-      setStatusMessage('');
+      resetAddressVerificationState();
     }
   };
 
@@ -144,11 +227,11 @@ export default function ProfileNestCreatePage() {
     try {
       const result = await openAddressSearch();
       setSelectedAddress(result);
-      setValidatedAddress(null);
+      resetAddressVerificationState();
       setForm((current) => ({
         ...current,
         name: current.name.trim() ? current.name : suggestNestName(result),
-        addressRoad: result.roadAddress,
+        addressRoad: result.roadAddress || result.address,
       }));
       setStatusMessage(
         result.zonecode
@@ -168,6 +251,95 @@ export default function ProfileNestCreatePage() {
     }
   };
 
+  const handleValidateAddress = async () => {
+    if (!selectedAddress) {
+      setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
+      return;
+    }
+
+    setIsValidatingAddress(true);
+    setErrorMessage('');
+    setStatusMessage('');
+
+    try {
+      const validation = await nestAddressAPI.validate({
+        selectedAddress,
+        addressDetail: form.addressDetail.trim(),
+      });
+
+      setValidatedAddress(validation);
+      setIsAddressVerified(true);
+
+      if (validation.property_type) {
+        setPropertyTypeSelectionReason(null);
+        setForm((current) => ({ ...current, propertyType: validation.property_type! }));
+        setStatusMessage(
+          `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`
+        );
+      } else {
+        setPropertyTypeSelectionReason(validation.property_type_reason);
+        setStatusMessage(getManualSelectionMessage(validation.property_type_reason));
+      }
+    } catch (error) {
+      setErrorMessage(formatValidationError(error));
+    } finally {
+      setIsValidatingAddress(false);
+    }
+  };
+
+  const submitNest = async () => {
+    if (!validatedAddress || !form.propertyType) {
+      setErrorMessage('주소 확인과 주택 유형 선택을 먼저 해 주세요.');
+      return;
+    }
+
+    const deposit = parseCurrencyInput(form.deposit);
+    const rent = parseCurrencyInput(form.rent);
+
+    if (!form.contractType) {
+      setErrorMessage('계약 형태를 선택해 주세요.');
+      return;
+    }
+
+    if (deposit === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+
+    if (rent === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+      return;
+    }
+
+    setIsSavingNest(true);
+    setErrorMessage('');
+
+    try {
+      const serverNest = await nestsAPI.create({
+        name: form.name.trim(),
+        address_road: validatedAddress.road_address,
+        address_detail: validatedAddress.address_detail ?? (form.addressDetail.trim() || null),
+        property_type: form.propertyType,
+        contract_type: form.contractType as ContractType,
+        deposit,
+        rent,
+        memo: form.memo.trim() || null,
+      });
+
+      selectNest(serverNest.id);
+      navigate(isFromSignup ? routes.checklist : routes.profile, {
+        replace: true,
+        state: isFromSignup
+          ? { firstNestCreated: true }
+          : { justCreatedNestId: serverNest.id },
+      });
+    } catch (error) {
+      setErrorMessage(formatValidationError(error));
+    } finally {
+      setIsSavingNest(false);
+    }
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage('');
@@ -180,6 +352,16 @@ export default function ProfileNestCreatePage() {
 
     if (!selectedAddress) {
       setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
+      return;
+    }
+
+    if (!isAddressVerified) {
+      setErrorMessage('상세주소 입력 후 주소 확인을 먼저 해 주세요.');
+      return;
+    }
+
+    if (!form.propertyType) {
+      setErrorMessage('주택 유형을 선택해 주세요.');
       return;
     }
 
@@ -210,49 +392,6 @@ export default function ProfileNestCreatePage() {
     }
 
     setShowAddressConfirm(true);
-  };
-
-  const handleConfirmSave = async () => {
-    if (!selectedAddress) return;
-
-    setShowAddressConfirm(false);
-    setIsSubmitting(true);
-
-    try {
-      const validation = await nestAddressAPI.validate({
-        selectedAddress,
-        addressDetail: form.addressDetail.trim(),
-      });
-
-      setValidatedAddress(validation);
-
-      const deposit = parseCurrencyInput(form.deposit) ?? 0;
-      const rent = parseCurrencyInput(form.rent) ?? 0;
-      const floorNo = parseFloorNo(validation.floor);
-
-      const serverNest = await nestsAPI.create({
-        name: form.name,
-        address_road: validation.road_address,
-        address_detail: validation.address_detail ?? (form.addressDetail.trim() || null),
-        floor_no: floorNo,
-        contract_type: form.contractType as ContractType,
-        deposit,
-        rent,
-        memo: form.memo.trim() || null,
-      });
-
-      selectNest(serverNest.id);
-      navigate(isFromSignup ? routes.checklist : routes.profile, {
-        replace: true,
-        state: isFromSignup
-          ? { firstNestCreated: true }
-          : { justCreatedNestId: serverNest.id },
-      });
-    } catch (error) {
-      setErrorMessage(formatValidationError(error));
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   if (!isLoggedIn) {
@@ -525,10 +664,66 @@ export default function ProfileNestCreatePage() {
               >
                 상세 주소
               </label>
-              <input
-                value={form.addressDetail}
-                onChange={(event) => updateField('addressDetail', event.target.value)}
-                placeholder="예: 401호, 201동 1203호"
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  gap: '12px',
+                }}
+              >
+                <input
+                  value={form.addressDetail}
+                  onChange={(event) => updateField('addressDetail', event.target.value)}
+                  placeholder="예: 401호, 201동 1203호"
+                  style={{
+                    width: '100%',
+                    minHeight: '52px',
+                    borderRadius: RADII.md,
+                    border: `1px solid ${COLORS.border}`,
+                    backgroundColor: COLORS.card,
+                    padding: '0 16px',
+                    color: COLORS.textMain,
+                    fontSize: '15px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={handleValidateAddress}
+                  disabled={isValidatingAddress || !selectedAddress}
+                  style={{
+                    minHeight: '52px',
+                    padding: '0 18px',
+                    borderRadius: RADII.md,
+                    border: 'none',
+                    backgroundColor: isAddressVerified ? COLORS.successText : COLORS.textMain,
+                    color: COLORS.white,
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    cursor: isValidatingAddress || !selectedAddress ? 'not-allowed' : 'pointer',
+                    opacity: isValidatingAddress || !selectedAddress ? 0.75 : 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {isValidatingAddress ? '확인 중...' : isAddressVerified ? '확인 완료' : '주소 확인'}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: 'block',
+                  marginBottom: '8px',
+                  color: COLORS.textMain,
+                  fontWeight: 700,
+                }}
+              >
+                주택 유형
+              </label>
+              <select
+                value={form.propertyType}
+                onChange={(event) => updateField('propertyType', event.target.value as PropertyType | '')}
                 style={{
                   width: '100%',
                   minHeight: '52px',
@@ -536,11 +731,18 @@ export default function ProfileNestCreatePage() {
                   border: `1px solid ${COLORS.border}`,
                   backgroundColor: COLORS.card,
                   padding: '0 16px',
-                  color: COLORS.textMain,
+                  color: form.propertyType ? COLORS.textMain : COLORS.textSub,
                   fontSize: '15px',
                   boxSizing: 'border-box',
+                  cursor: 'pointer',
+                  appearance: 'auto',
                 }}
-              />
+              >
+                <option value="">주택 유형을 선택해 주세요</option>
+                {PROPERTY_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -727,7 +929,7 @@ export default function ProfileNestCreatePage() {
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSavingNest}
                 style={{
                   minHeight: '52px',
                   padding: '0 22px',
@@ -737,11 +939,11 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.white,
                   fontSize: '15px',
                   fontWeight: 700,
-                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                  opacity: isSubmitting ? 0.75 : 1,
+                  cursor: isSavingNest ? 'not-allowed' : 'pointer',
+                  opacity: isSavingNest ? 0.75 : 1,
                 }}
               >
-                {isSubmitting ? '주소 확인 중...' : '둥지 저장하기'}
+                {isSavingNest ? '둥지 저장 중...' : '둥지 저장하기'}
               </button>
             </div>
           </section>
@@ -850,7 +1052,11 @@ export default function ProfileNestCreatePage() {
             justifyContent: 'center',
             padding: '24px',
           }}
-          onClick={() => setShowAddressConfirm(false)}
+          onClick={() => {
+            if (!isSavingNest) {
+              setShowAddressConfirm(false);
+            }
+          }}
         >
           <div
             style={{
@@ -899,6 +1105,7 @@ export default function ProfileNestCreatePage() {
               <button
                 type="button"
                 onClick={() => setShowAddressConfirm(false)}
+                disabled={isSavingNest}
                 style={{
                   minHeight: '44px',
                   padding: '0 20px',
@@ -908,14 +1115,19 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.textMain,
                   fontSize: '14px',
                   fontWeight: 700,
-                  cursor: 'pointer',
+                  cursor: isSavingNest ? 'not-allowed' : 'pointer',
+                  opacity: isSavingNest ? 0.7 : 1,
                 }}
               >
                 다시 확인
               </button>
               <button
                 type="button"
-                onClick={handleConfirmSave}
+                onClick={async () => {
+                  setShowAddressConfirm(false);
+                  await submitNest();
+                }}
+                disabled={isSavingNest}
                 style={{
                   minHeight: '44px',
                   padding: '0 20px',
@@ -925,15 +1137,17 @@ export default function ProfileNestCreatePage() {
                   color: COLORS.white,
                   fontSize: '14px',
                   fontWeight: 700,
-                  cursor: 'pointer',
+                  cursor: isSavingNest ? 'not-allowed' : 'pointer',
+                  opacity: isSavingNest ? 0.75 : 1,
                 }}
               >
-                저장하기
+                {isSavingNest ? '둥지 저장 중...' : '확인하고 저장'}
               </button>
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
