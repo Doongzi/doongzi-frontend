@@ -281,7 +281,7 @@ export default function ProfileNestCreatePage() {
         setPropertyTypeSelectionReason(null);
         setForm((current) => ({ ...current, propertyType: validation.property_type! }));
         setStatusMessage(
-          `\uC8FC\uC18C \uD655\uC778 \uC644\uB8CC. \uC8FC\uD0DD \uC720\uD615\uC774 ${PROPERTY_TYPE_LABELS[validation.property_type]}\uB85C \uC790\uB3D9 \uC120\uD0DD\uB418\uC5C8\uC5B4\uC694.`
+          `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`
         );
       } else {
         setPropertyTypeSelectionReason(validation.property_type_reason);
@@ -712,7 +712,7 @@ export default function ProfileNestCreatePage() {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {isValidatingAddress ? '\uD655\uC778 \uC911...' : isAddressVerified ? '\uD655\uC778 \uC644\uB8CC' : '\uC8FC\uC18C \uD655\uC778'}
+                  {isValidatingAddress ? '확인 중...' : isAddressVerified ? '확인 완료' : '주소 확인'}
                 </button>
               </div>
             </div>
@@ -950,7 +950,7 @@ export default function ProfileNestCreatePage() {
                   opacity: isSavingNest ? 0.75 : 1,
                 }}
               >
-                {isSavingNest ? '\uB465\uC9C0 \uC800\uC7A5 \uC911...' : '\uB465\uC9C0 \uC800\uC7A5\uD558\uAE30'}
+                {isSavingNest ? '둥지 저장 중...' : '둥지 저장하기'}
               </button>
             </div>
           </section>
@@ -1148,7 +1148,7 @@ export default function ProfileNestCreatePage() {
                   opacity: isSavingNest ? 0.75 : 1,
                 }}
               >
-                {isSavingNest ? '\uB465\uC9C0 \uC800\uC7A5 \uC911...' : '\uD655\uC778\uD558\uACE0 \uC800\uC7A5'}
+                {isSavingNest ? '둥지 저장 중...' : '확인하고 저장'}
               </button>
             </div>
           </div>

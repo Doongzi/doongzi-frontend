@@ -31,9 +31,9 @@ const HERO_DESCRIPTION_STYLE = {
   color: COLORS.textSub,
 } as const;
 
-const HERO_IMAGE_ALT = '\uB465\uC9C0\uC2A4\uCE94';
-const HERO_TITLE = '\uB465\uC9C0 \uACC4\uC57D \uCCB4\uD06C\uB9AC\uC2A4\uD2B8';
-const HERO_DESCRIPTION = '\uC804\uC138\uC0AC\uAE30 \uC5C6\uB294 \uC9D1 \uAD6C\uD558\uAE30, \uD568\uAED8 \uD574\uC694!';
+const HERO_IMAGE_ALT = '둥지스캔';
+const HERO_TITLE = '둥지 계약 체크리스트';
+const HERO_DESCRIPTION = '전세사기 없는 집 구하기, 함께 해요!';
 
 export default function ChecklistPageHero() {
   return (
