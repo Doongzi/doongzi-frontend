@@ -46,6 +46,7 @@ export default function ChecklistPage() {
     handleSendEmail,
   } = useChecklistPageState({
     initialChecklist,
+    nestId: selectedNestId,
   });
   const {
     isRiskModalOpen,

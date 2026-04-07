@@ -12,9 +12,11 @@ import type {
   ChecklistTab,
   ChecklistTabId,
 } from './types';
+import useServerChecklist from './useServerChecklist';
 
 type UseChecklistPageStateParams = {
   initialChecklist: ChecklistTab[];
+  nestId?: string | null;
 };
 
 type CheckableCounts = {
@@ -44,15 +46,21 @@ const getCheckableCounts = (tab?: ChecklistTab): CheckableCounts => {
 
 export default function useChecklistPageState({
   initialChecklist,
+  nestId,
 }: UseChecklistPageStateParams) {
   const [activeTab, setActiveTab] = useState<ChecklistTabId>('before');
-  const [checklist, setChecklist] = useState<ChecklistTab[]>(() =>
+  const [localChecklist, setLocalChecklist] = useState<ChecklistTab[]>(() =>
     hydrateChecklistWithFallback(initialChecklist),
   );
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
+
+  const serverChecklist = useServerChecklist(nestId ?? null);
+  const isServerMode = Boolean(nestId);
+
+  const checklist = isServerMode ? serverChecklist.checklist : localChecklist;
 
   const currentTab = checklist.find((tab) => tab.id === activeTab);
   const { totalItems: currentTabItems, completedItems: currentTabCompleted } =
@@ -62,11 +70,19 @@ export default function useChecklistPageState({
   const isAllCompleted = currentTabCompleted === currentTabItems && currentTabItems > 0;
 
   const toggleItem = (itemId: string) => {
-    setChecklist((prev) => toggleChecklistItemWithFallback(prev, itemId));
+    if (isServerMode) {
+      void serverChecklist.toggleItem(itemId);
+    } else {
+      setLocalChecklist((prev) => toggleChecklistItemWithFallback(prev, itemId));
+    }
   };
 
   const toggleSubItem = (itemId: string, subItemId: string) => {
-    setChecklist((prev) => toggleChecklistSubItemWithFallback(prev, itemId, subItemId));
+    if (isServerMode) {
+      void serverChecklist.toggleSubItem(itemId, subItemId);
+    } else {
+      setLocalChecklist((prev) => toggleChecklistSubItemWithFallback(prev, itemId, subItemId));
+    }
   };
 
   const isGroupCompleted = (item: ChecklistItem) => {
@@ -167,7 +183,7 @@ export default function useChecklistPageState({
     isAllCompleted,
     isExportingPDF,
     isSendingEmail,
-    checklistPersistenceNotice: CHECKLIST_LOCAL_FALLBACK_NOTICE,
+    checklistPersistenceNotice: isServerMode ? null : CHECKLIST_LOCAL_FALLBACK_NOTICE,
     actionNotice,
     setActionNotice,
     toggleItem,

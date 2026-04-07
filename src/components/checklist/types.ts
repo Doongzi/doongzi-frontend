@@ -29,6 +29,9 @@ export type ChecklistSubItem = {
   whyDoIt?: string;
   additionalNote?: string;
   completed: boolean;
+  isLocked?: boolean;
+  lockedMessage?: string;
+  buttons?: ChecklistActionButton[];
 };
 
 export type ChecklistItem = {
@@ -42,6 +45,8 @@ export type ChecklistItem = {
   subItems?: ChecklistSubItem[];
   buttons?: ChecklistActionButton[];
   isGroup?: boolean;
+  isLocked?: boolean;
+  lockedMessage?: string;
 };
 
 export type ChecklistTab = {
