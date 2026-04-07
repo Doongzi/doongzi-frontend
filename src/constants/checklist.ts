@@ -253,7 +253,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     ],
   },
 
-  REGISTRY_REANALIZE: {
+  REGISTRY_REANALYZE: {
     title: '등기부등본 변경사항 확인하기',
     stage: 'CONTRACT',
     parentKey: 'REGISTRY_RECHECK',
@@ -454,7 +454,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     ],
   },
 
-  REGISTRY_FINAL_ANALIZE: {
+  REGISTRY_FINAL_ANALYZE: {
     title: '등기부등본 변경사항 확인하기',
     stage: 'CONTRACT',
     parentKey: 'BALANCE_CHECK',
