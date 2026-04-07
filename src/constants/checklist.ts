@@ -76,7 +76,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   TRUST_LANDLORD: {
-    title: '신탁 등기 및 집주인 소유권 확인하기',
+    title: '등기부등본 발급 및 분석하기',
     stage: 'PRE',
     isGroup: true,
     whatIsIt:
@@ -178,7 +178,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   ILLEGAL_BUILDING: {
-    title: '불법·위반 건축물 여부 확인하기',
+    title: '건축물대장 발급 및 위반 건축물 여부 확인하기',
     stage: 'PRE',
     isGroup: true,
     whatIsIt:
@@ -225,7 +225,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   // ── 계약 중 (CONTRACT) ─────────────────────────────────────────────────────
 
   REGISTRY_RECHECK: {
-    title: '등기부등본 한 번 더 확인하기',
+    title: '등기부등본 재발급 및 변경사항 확인하기',
     stage: 'CONTRACT',
     isGroup: true,
     whatIsIt:
@@ -301,7 +301,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   LANDLORD_VERIFY: {
-    title: '집주인 신분증 확인하기',
+    title: '대리인과 계약 시 확인하기',
     stage: 'CONTRACT',
     isGroup: true,
     whatIsIt:
@@ -428,7 +428,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   // ── 계약 후 (POST) ─────────────────────────────────────────────────────────
 
   BALANCE_CHECK: {
-    title: '잔금 치르기 전 최종 점검하기',
+    title: '등기부등본 재발급 및 변경사항 확인하기',
     stage: 'POST',
     isGroup: true,
     whatIsIt:
@@ -471,7 +471,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   PHOTO: {
-    title: '이사하기 전, 집 상태 사진 찍어두기',
+    title: '입주 후 집 상태 사진 찍기',
     stage: 'POST',
     whatIsIt:
       '입주 전 집 곳곳의 현재 상태(벽, 바닥, 창문 등)를 사진으로 꼼꼼히 찍어두는 거예요. ',
