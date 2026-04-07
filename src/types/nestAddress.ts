@@ -39,4 +39,5 @@ export interface ValidateNestAddressData {
   property_type: PropertyType | null;
   property_type_reason: string | null;
   property_type_candidates: PropertyType[];
+  exclusive_area: number | null;
 }

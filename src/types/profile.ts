@@ -40,6 +40,7 @@ export interface NestSummary {
   name: string;
   deposit: number;
   rent: number;
+  exclusive_area: number | null;
   memo: string | null;
   created_at: string;
   updated_at: string | null;
@@ -53,10 +54,11 @@ export interface CreateNestRequest {
   contract_type: ContractType;
   deposit: number;
   rent: number;
+  exclusive_area?: number | null;
   memo?: string | null;
 }
 
-export interface UpdateNestRequest extends Partial<Omit<CreateNestRequest, 'property_type'>> {
+export interface UpdateNestRequest extends Partial<Omit<CreateNestRequest, 'property_type' | 'exclusive_area'>> {
   contract_type?: ContractType;
   property_type?: PropertyType | null;
 }
