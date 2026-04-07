@@ -152,11 +152,18 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
 
   const checklist = buildChecklistTabs(serverItems);
 
-  const applyToggle = useCallback((statusId: string, newStatus: ChecklistStatusValue) => {
-    setServerItems((prev) =>
-      prev.map((item) => (item.id === statusId ? { ...item, status: newStatus } : item)),
-    );
-  }, []);
+  const applyUpdates = useCallback(
+    (updates: Array<{ status_id: string; status: ChecklistStatusValue }>) => {
+      const updateMap = new Map(updates.map((u) => [u.status_id, u.status]));
+      setServerItems((prev) =>
+        prev.map((item) => {
+          const newStatus = updateMap.get(item.id);
+          return newStatus !== undefined ? { ...item, status: newStatus } : item;
+        }),
+      );
+    },
+    [],
+  );
 
   const toggleItem = useCallback(
     async (statusId: string) => {
@@ -170,15 +177,19 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
       }
 
       const nextStatus: ChecklistStatusValue = current.status === 'SUCCESS' ? 'TODO' : 'SUCCESS';
-      applyToggle(statusId, nextStatus);
+      // 낙관적 업데이트: 토글 대상 단일 항목만 즉시 반영
+      applyUpdates([{ status_id: statusId, status: nextStatus }]);
 
       try {
-        await nestsAPI.toggleChecklistItem(nestId, statusId, nextStatus);
+        const result = await nestsAPI.toggleChecklistItem(nestId, statusId, nextStatus);
+        // 서버 응답(cascade 포함 전체 변경 목록)으로 상태 동기화
+        applyUpdates(result.updated);
       } catch {
-        applyToggle(statusId, current.status);
+        // 실패 시 원래 상태로 복원
+        applyUpdates([{ status_id: statusId, status: current.status }]);
       }
     },
-    [nestId, applyToggle],
+    [nestId, applyUpdates],
   );
 
   const toggleSubItem = useCallback(
