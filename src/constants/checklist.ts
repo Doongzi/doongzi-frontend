@@ -45,7 +45,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '다가구 주택은 한 건물 안에 여러 세대가 살고 있어서 등기부 하나로 전체 건물이 ' +
       '묶여 있어요. 때문에 선순위 세입자들의 보증금이 많으면 내 보증금이 뒤로 밀릴 수 있어요. ' +
       '내 보증금 안전 여부 판단을 위해 보증보험 가입 가능 여부를 미리 확인해야 해요.',
-    lockedMessage: '등기부등본 발급이 완료되어야 확인할 수 있어요.',
+    lockedMessage: '등기부등본 발급과 건축물대장 발급이 모두 완료되어야 확인할 수 있어요.',
     relatedDocuments: ['건축물대장', '등기부등본', '선순위임차목록', '실거래가'],
     buttons: [
       { label: 'HUG 전세보증금반환보증', url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', type: 'secondary' },
@@ -65,7 +65,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '특히 연립다세대(빌라)나 오피스텔의 경우, 전세금이 나라에서 정한 집값(공시가격)의 126%를 초과하면 ' +
       '보증보험 가입이 아예 불가능해요. 따라서 계약 전 중개사에게 126% 충족 여부를 명확히 요구해야만 ' +
       '안전하게 내 돈을 지킬 수 있어요. 보증 보험 가입 여부를 통해 미리 파악할 수 있어요. ',
-    lockedMessage: '등기부등본 발급이 완료되어야 확인할 수 있어요.',
+    lockedMessage: '등기부등본 발급과 건축물대장 발급이 모두 완료되어야 확인할 수 있어요.',
     relatedDocuments: ['건축물대장', '등기부등본', '실거래가'],
     buttons: [
       { label: 'HUG 전세보증금반환보증', url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', type: 'secondary' },
