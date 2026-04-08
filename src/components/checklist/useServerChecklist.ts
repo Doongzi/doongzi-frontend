@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type ChecklistStatusItem, type ChecklistStatusValue, nestsAPI } from '../../api/nests';
+import { type ChecklistStatusItem, type ChecklistStatusValue } from '../../types';
+import { nestsAPI } from '../../api/nests';
 import { CHECKLIST_MASTER } from '../../constants/checklist';
 import type { ChecklistItem, ChecklistSubItem, ChecklistTab } from './types';
 

@@ -75,24 +75,19 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     ],
   },
 
-  TRUST_LANDLORD: {
+  REGISTRY_CHECK: {
     title: '등기부등본 발급 및 분석하기',
     stage: 'PRE',
     isGroup: true,
-    whatIsIt:
-      '등기부등본을 발급받아 이 집의 소유자가 누구인지, 이 집의 실제 권한이 겉보기 집주인인지 신탁회사인지 확인하는 단계예요. ' +
-      '발급 → 분석 순서로 진행하면 됩니다.',
-    whyDoIt:
-      '실제 집주인이 아닌 사람과 계약하면 계약이 무효가 되고 보증금을 돌려받기 어려워요. ' +
-      '가짜 집주인에게 속아 보증금을 잃거나, 신탁회사와의 계약 누락으로 계약이 통째로 무효가 되는 ' +
-      '가장 전형적인 전세사기를 예방할 수 있어요.',
+    whatIsIt: '',
+    whyDoIt: '',
     lockedMessage: null,
   },
 
   REGISTRY_ISSUE: {
     title: '등기부등본 발급받기',
     stage: 'PRE',
-    parentKey: 'TRUST_LANDLORD',
+    parentKey: 'REGISTRY_CHECK',
     whatIsIt:
       '인터넷(대법원 인터넷등기소)이나 주민센터에서 발급받을 수 있어요.',
     whyDoIt:
@@ -110,7 +105,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   REGISTRY_ANALYZE: {
     title: '등기부등본 분석하기',
     stage: 'PRE',
-    parentKey: 'TRUST_LANDLORD',
+    parentKey: 'REGISTRY_CHECK',
     whatIsIt:
       '발급받은 등기부등본에서 이 집의 소유자가 누구인지, 빚이 얼마나 있는지, 다른 사람의 권리는 없는지 등 ' +
       '집에 대한 모든 법적 정보를 꼼꼼히 살펴보는 거예요.',
@@ -121,6 +116,20 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     buttons: [
       { label: '등기부등본 분석하기', actionId: 'registry_analysis', type: 'primary' },
     ],
+  },
+
+    TRUST_LANDLORD: {
+    title: '신탁등기 여부 확인하기',
+    stage: 'PRE',
+    whatIsIt:
+      '이 집의 소유자가 누구인지, 이 집의 실제 권한이 겉보기 집주인인지 신탁회사인지 확인하는 단계예요.' + 
+      '등기부등본에서 신탁등기 여부를 확인할 수 있으며, 상세한 권리사항 파악을 위해 가까운 등기소에서 부동산신탁 신탁원부를 발급받을 수 있어요.',
+    whyDoIt:
+      '실제 집주인이 아닌 사람과 계약하면 계약이 무효가 되고 보증금을 돌려받기 어려워요. ' +
+      '집주인이 신탁 회사에 본인 집을 담보로 대출받는 담보신탁을 설정해놓고, 세입자에게 고지하지 않는 형태의 전세사기 유형이 있어요. ' +
+      '가짜 집주인에게 속아 보증금을 잃거나, 신탁회사와의 계약 누락으로 계약이 통째로 무효가 되는 ' +
+      '가장 전형적인 전세사기를 예방할 수 있어요.',
+    lockedMessage: null,
   },
 
   EMPTY_JEONSE_DAGAGU: {
@@ -181,12 +190,8 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     title: '건축물대장 발급 및 위반 건축물 여부 확인하기',
     stage: 'PRE',
     isGroup: true,
-    whatIsIt:
-      '이 집이 법적으로 주택으로 허가된 건물인지, 허가 없이 지은 불법 건축물은 아닌지 ' +
-      '확인하는 단계예요. 건축물대장을 발급받아 건물 용도, 동·호수, 위반 여부 등을 살펴보는 거예요.',
-    whyDoIt:
-      '불법·위반 건축물은 전입신고가 안 되는 경우가 있어요. 전입신고를 못 하면 ' +
-      '주택임대차보호법의 보호를 받지 못해 보증금 보호가 안 될 수 있어요.',
+    whatIsIt: '',
+    whyDoIt: '',
     lockedMessage: null,
   },
 
@@ -195,7 +200,8 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     stage: 'PRE',
     parentKey: 'ILLEGAL_BUILDING',
     whatIsIt:
-      '건축물대장을 발급받는 거예요. 정부24 홈페이지나 주민센터에서 무료로 발급받을 수 있어요.',
+      '건축물대장을 발급받아 건물 용도, 동·호수, 위반 여부 등을 살펴보는 거예요. ' +
+      '정부24 홈페이지나 주민센터에서 무료로 발급받을 수 있어요.',
     whyDoIt:
       '건축물대장은 \'건물 신분증\'같은 서류예요. 등기부등본에는 나오지 않는 건물의 법적 정보가 ' +
       '건축물대장에 담겨 있어요. 불법 건물인지, 주거용으로 허가된 건물인지 파악하려면 반드시 필요해요.',
@@ -228,12 +234,8 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     title: '등기부등본 재발급 및 변경사항 확인하기',
     stage: 'CONTRACT',
     isGroup: true,
-    whatIsIt:
-      '계약서에 도장을 찍기 직전, 등기부등본을 새로 발급해서 변화가 없는지 다시 확인하는 새로 발급해서 변화가 없는지 다시 확인하는 ' +
-      '단계예요. \'계약 전에 이미 봤는데 왜 또 봐요?\'라고 생각할 수 있지만, 그 사이에 상황이 바뀔 수 있어요.',
-    whyDoIt:
-      '같은 집에 여러 명과 이중계약을 맺거나, 갑자기 대출이 새로 설정되거나, ' +
-      '집이 다른 사람에게 팔리는 일이 실제로 발생해요. 계약서에 서명하기 직전 반드시 한 번 더 확인하세요.',
+    whatIsIt: '',
+    whyDoIt: '',
     lockedMessage: null,
   },
 
@@ -244,7 +246,8 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     whatIsIt:
       '인터넷(대법원 인터넷등기소)이나 주민센터에서 발급받을 수 있어요.',
     whyDoIt:
-      '계약 직전에 변경된 사항이 있는지 확인해요.',
+      '같은 집에 여러 명과 이중계약을 맺거나, 갑자기 대출이 새로 설정되거나, ' +
+      '집이 다른 사람에게 팔리는 일이 실제로 발생해요. 계약서에 서명하기 직전 반드시 한 번 더 확인하세요.',
     additionalNote: '발급 비용은 한 건당 1,000원이며, 재발급 후 바로 아래 \'등기부등본 변경사항 확인하기\' 항목도 진행해 주세요.',
     lockedMessage: null,
     buttons: [
@@ -304,12 +307,8 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     title: '대리인과 계약 시 확인하기',
     stage: 'CONTRACT',
     isGroup: true,
-    whatIsIt:
-      '지금 나와 계약하는 사람이 등기부등본에 적힌 실제 집주인이 맞는지, 신분증을 보고 ' +
-      '직접 대조하는 과정이에요.',
-    whyDoIt:
-      '가짜 집주인에게 속아 전세금을 통째로 잃는 게 가장 전형적인 전세사기 수법이에요. ' +
-      '등기부등본 소유자 이름과 신분증을 반드시 대조하세요.',
+    whatIsIt: '',
+    whyDoIt: '',
     lockedMessage: null,
   },
 
@@ -320,7 +319,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     whatIsIt:
       '집주인이 직접 나오지 않고 대리인이 대신 나왔을 때, 집주인이 작성한 위임장을 확인하는 단계예요. ' +
       '위임장에는 인감도장이 명확히 찍혀 있어야 하며, 서명이나 지장으로 대체되거나 내용이 비어 있는 ' +
-      '백지 위임장은 절대 수용해서는 안 됩니다.',
+      '백지 위임장은 절대 수용해서는 안 돼요.',
     whyDoIt:
       '내가 철저히 서류 원본을 검증했다면, 대리인이 사기를 쳤더라도 법이 나를 보호해 주는 방어막(표현대리)이 ' +
       '생깁니다. 하지만 가족이라도 공식 위임장 확인을 소홀히 하면 보증금을 전부 잃을 수 있어요.',
@@ -335,6 +334,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '위임장에 찍힌 도장과 \'최근 3개월 이내 발급된 인감증명서 원본\'의 도장이 완벽히 일치하는지 ' +
       '육안으로 대조하고, 정부24 시스템으로 증명서 진위를 검증하는 단계예요.',
     whyDoIt:
+      '가짜 집주인에게 속아 전세금을 통째로 잃는 게 가장 전형적인 전세사기 수법이에요. ' +
       '인감증명서 원본 확인 없이 사본만 믿거나, 대리인 개인 계좌로 돈을 보내면 사기의 표적이 됩니다. ' +
       '대리인이 누구든 계약금과 잔금은 반드시 등기부등본상 소유주 본인의 명의로 된 계좌로만 송금하세요.',
     lockedMessage: null,
@@ -440,7 +440,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
 
   REGISTRY_FINAL_ISSUE: {
     title: '등기부등본 다시 발급하기',
-    stage: 'CONTRACT',
+    stage: 'POST',
     parentKey: 'BALANCE_CHECK',
     whatIsIt:
       '인터넷(대법원 인터넷등기소)이나 주민센터에서 발급받을 수 있어요.',
@@ -456,7 +456,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
 
   REGISTRY_FINAL_ANALYZE: {
     title: '등기부등본 변경사항 확인하기',
-    stage: 'CONTRACT',
+    stage: 'POST',
     parentKey: 'BALANCE_CHECK',
     whatIsIt:
       '전세 잔금을 내기 직전, 등기부등본을 새로 발급해서 변화가 없는지 확인하고, 이전 세입자가 ' +

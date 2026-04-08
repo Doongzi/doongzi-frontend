@@ -1,23 +1,14 @@
 import { apiClient } from './index';
 import type {
   ApiEnvelope,
+  ChecklistStatusItem,
+  ChecklistStatusValue,
+  ChecklistToggleData,
   CreateNestRequest,
   DeleteNestData,
   NestSummary,
   UpdateNestRequest,
 } from '../types';
-
-export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
-
-export interface ChecklistStatusItem {
-  id: string;
-  item_key: string;
-  status: ChecklistStatusValue;
-}
-
-export interface ChecklistToggleData {
-  updated: Array<{ status_id: string; status: ChecklistStatusValue }>;
-}
 
 const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
