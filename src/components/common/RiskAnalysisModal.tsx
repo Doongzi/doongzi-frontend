@@ -3,6 +3,7 @@ import { AlertTriangle, Shield, TrendingUp, X } from 'lucide-react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { checklistAPI } from '../../api/checklist';
 import type { RiskCheckResponse, RiskPropertyType } from '../../types/checklist';
+import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
 
 interface RiskAnalysisModalProps {
   isOpen: boolean;
@@ -130,7 +131,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
       return;
     }
 
-    const depositNumber = Number(deposit);
+    const depositNumber = Number(deposit.replace(/,/g, ''));
     const areaNumber = Number(area);
 
     if (!Number.isFinite(depositNumber) || depositNumber <= 0) {
@@ -353,10 +354,10 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                 보증금 (만원)
               </label>
               <input
-                type="number"
+                inputMode="numeric"
                 value={deposit}
-                onChange={(event) => setDeposit(event.target.value)}
-                placeholder="예: 40000"
+                onChange={(event) => setDeposit(formatNumberWithCommas(event.target.value))}
+                placeholder="예: 40,000"
                 style={{
                   width: '100%',
                   padding: '12px 16px',
@@ -368,6 +369,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   boxSizing: 'border-box',
                 }}
               />
+              {getKoreanCurrencyLabel(deposit) && (
+                <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub }}>
+                  {getKoreanCurrencyLabel(deposit)}
+                </p>
+              )}
             </div>
 
             <div style={{ marginBottom: '16px' }}>
