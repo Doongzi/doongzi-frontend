@@ -11,9 +11,11 @@ export type ChecklistActionId =
   | 'insurance'
   | 'risk'
   | 'registryIssue'
+  | 'registryAnalysis'
   | 'registry'
-  | 'contract'
-  | 'building';
+  | 'building'
+  | 'contractUpload'
+  | 'contractAnalyze';
 
 export type ChecklistActionButton = {
   label: string;
@@ -42,6 +44,7 @@ export type ChecklistItem = {
   helpKeyword?: string;
   whatIsIt?: string;
   whyDoIt?: string;
+  additionalNote?: string;
   subItems?: ChecklistSubItem[];
   buttons?: ChecklistActionButton[];
   isGroup?: boolean;

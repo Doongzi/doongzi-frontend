@@ -1,7 +1,5 @@
-import {
-  getItemIcon,
-  initialChecklist,
-} from '../components/checklist/checklistContent';
+import { getItemIcon } from '../components/checklist/checklistContent';
+import { buildChecklistFromMaster } from '../components/checklist/checklistAdapter';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
@@ -45,7 +43,7 @@ export default function ChecklistPage() {
     handleExportPDF,
     handleSendEmail,
   } = useChecklistPageState({
-    initialChecklist,
+    initialChecklist: buildChecklistFromMaster(),
     nestId: selectedNestId,
   });
   const {
