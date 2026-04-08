@@ -98,7 +98,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-      { label: '둥지에서 등기부등본 발급하기', actionId: 'registry_issue', type: 'primary' },
+      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryIssue', type: 'primary' },
     ],
   },
 
@@ -114,7 +114,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '넘어가면 전세금을 한 푼도 못 돌려받을 수 있어요.',
     lockedMessage: '등기부등본 발급이 완료되어야 분석할 수 있어요.',
     buttons: [
-      { label: '등기부등본 분석하기', actionId: 'registry_analysis', type: 'primary' },
+      { label: '등기부등본 분석하기', actionId: 'registryAnalysis', type: 'primary' },
     ],
   },
 
@@ -252,7 +252,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-      { label: '둥지에서 등기부등본 발급하기', actionId: 'registry_issue', type: 'primary' },
+      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryIssue', type: 'primary' },
     ],
   },
 
@@ -393,7 +393,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '나중에 불리한 조항 때문에 피해를 볼 수 있어요.',
     lockedMessage: null,
     buttons: [
-      { label: '계약서 업로드하기', actionId: 'contract_upload', type: 'primary' },
+      { label: '계약서 업로드하기', actionId: 'contractUpload', type: 'primary' },
     ],
   },
 
@@ -409,7 +409,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '이 하루의 시간차를 노린 악의적 대출 사기를 막으려면 특약 설정이 생존의 마지노선입니다.',
     lockedMessage: '계약서 업로드가 완료되어야 검토할 수 있어요.',
     buttons: [
-      { label: '계약서 분석하기', actionId: 'contract_analyze', type: 'primary' },
+      { label: '계약서 분석하기', actionId: 'contractAnalyze', type: 'primary' },
     ],
   },
 
@@ -450,7 +450,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-      { label: '둥지에서 등기부등본 발급하기', actionId: 'registry_issue', type: 'primary' },
+      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryIssue', type: 'primary' },
     ],
   },
 

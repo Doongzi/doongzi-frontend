@@ -252,7 +252,7 @@ export const initialChecklist: ChecklistTab[] = [
           }
         ],
         buttons: [
-          { label: '계약서 분석하러가기', type: 'primary', actionId: 'contract' }
+          { label: '계약서 분석하러가기', type: 'primary', actionId: 'contractAnalyze' }
         ]
       }
     ]

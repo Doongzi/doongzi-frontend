@@ -2,19 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ChecklistStatusItem, type ChecklistStatusValue } from '../../types';
 import { nestsAPI } from '../../api/nests';
 import { CHECKLIST_MASTER } from '../../constants/checklist';
-import type { ChecklistItem, ChecklistSubItem, ChecklistTab } from './types';
-
-const STAGE_TO_TAB: Record<string, 'before' | 'during' | 'after'> = {
-  PRE: 'before',
-  CONTRACT: 'during',
-  POST: 'after',
-};
-
-const TAB_NAMES: Record<string, string> = {
-  before: '계약 전',
-  during: '계약 중',
-  after: '계약 후',
-};
+import { STAGE_INFO } from './checklistAdapter';
+import type { ChecklistActionId, ChecklistItem, ChecklistSubItem, ChecklistTab } from './types';
 
 const mapStatusToCompleted = (status: ChecklistStatusValue): boolean => status === 'SUCCESS';
 
@@ -33,7 +22,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
       return;
     }
 
-    const tabId = STAGE_TO_TAB[master.stage] ?? 'before';
+    const { id: tabId } = STAGE_INFO[master.stage] ?? STAGE_INFO.PRE;
     const isLocked = serverItem.status === 'LOCKED';
 
     const groupItem: ChecklistItem = {
@@ -46,7 +35,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
         label: b.label,
         url: b.url,
         type: b.type,
-        actionId: b.actionId,
+        actionId: b.actionId as ChecklistActionId | undefined,
       })),
       isGroup: true,
       subItems: [],
@@ -64,7 +53,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
       return;
     }
 
-    const tabId = STAGE_TO_TAB[master.stage] ?? 'before';
+    const { id: tabId } = STAGE_INFO[master.stage] ?? STAGE_INFO.PRE;
     const isLocked = serverItem.status === 'LOCKED';
 
     if (master.parentKey) {
@@ -81,7 +70,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
           label: b.label,
           url: b.url,
           type: b.type,
-          actionId: b.actionId,
+          actionId: b.actionId as ChecklistActionId | undefined,
         })),
       };
       const parent = groupItems[master.parentKey];
@@ -99,7 +88,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
           label: b.label,
           url: b.url,
           type: b.type,
-          actionId: b.actionId,
+          actionId: b.actionId as ChecklistActionId | undefined,
         })),
         isLocked,
         lockedMessage: master.lockedMessage ?? undefined,
@@ -108,10 +97,10 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
     }
   });
 
-  return (['before', 'during', 'after'] as const).map((tabId) => ({
-    id: tabId,
-    name: TAB_NAMES[tabId],
-    items: topLevelItems[tabId],
+  return Object.values(STAGE_INFO).map(({ id, name }) => ({
+    id,
+    name,
+    items: topLevelItems[id],
   }));
 };
 
