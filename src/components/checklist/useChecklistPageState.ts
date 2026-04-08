@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { checklistAPI } from '../../api/checklist';
 import {
   CHECKLIST_LOCAL_FALLBACK_NOTICE,
@@ -53,14 +53,31 @@ export default function useChecklistPageState({
     hydrateChecklistWithFallback(initialChecklist),
   );
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+  const groupsInitialized = useRef(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
 
   const serverChecklist = useServerChecklist(nestId ?? null);
   const isServerMode = Boolean(nestId);
-
   const checklist = isServerMode ? serverChecklist.checklist : localChecklist;
+
+  // 체크리스트 데이터가 처음 로드될 때 그룹 항목을 기본 펼침 상태로 초기화
+  useEffect(() => {
+    if (groupsInitialized.current) return;
+    const hasItems = checklist.some((tab) => tab.items.length > 0);
+    if (!hasItems) return;
+    groupsInitialized.current = true;
+    setExpandedItems((prev) => {
+      const next = new Set(prev);
+      checklist.forEach((tab) => {
+        tab.items.forEach((item) => {
+          if (item.isGroup) next.add(item.id);
+        });
+      });
+      return next;
+    });
+  }, [checklist]);
 
   const currentTab = checklist.find((tab) => tab.id === activeTab);
   const { totalItems: currentTabItems, completedItems: currentTabCompleted } =

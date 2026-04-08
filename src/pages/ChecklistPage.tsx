@@ -1,4 +1,3 @@
-import { getItemIcon } from '../components/checklist/checklistContent';
 import { buildChecklistFromMaster } from '../components/checklist/checklistAdapter';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -92,7 +91,6 @@ export default function ChecklistPage() {
                 isExpanded={expandedItems.has(item.id)}
                 expandedItems={expandedItems}
                 groupCompleted={isGroupCompleted(item)}
-                getItemIcon={getItemIcon}
                 onToggleExpand={toggleExpand}
                 onToggleItem={toggleItem}
                 onToggleSubItem={toggleSubItem}

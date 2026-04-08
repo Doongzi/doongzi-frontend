@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { ChevronDown, ChevronUp, HelpCircle, Lightbulb, Lock } from 'lucide-react';
+import { ChevronDown, ChevronUp, ExternalLink, Lock } from 'lucide-react';
 import type { ChecklistActionButton, ChecklistColors, ChecklistItem, ChecklistSubItem } from './types';
 
 type ChecklistItemSectionProps = {
@@ -7,7 +6,6 @@ type ChecklistItemSectionProps = {
   isExpanded: boolean;
   expandedItems: Set<string>;
   groupCompleted: boolean;
-  getItemIcon: (title: string) => ReactNode;
   onToggleExpand: (id: string) => void;
   onToggleItem: (id: string) => void;
   onToggleSubItem: (parentId: string, subItemId: string) => void;
@@ -24,46 +22,79 @@ export default function ChecklistItemSection({
   isExpanded,
   expandedItems,
   groupCompleted,
-  getItemIcon,
   onToggleExpand,
   onToggleItem,
   onToggleSubItem,
   onActionButtonClick,
   colors,
 }: ChecklistItemSectionProps) {
-  const renderActionButtons = (buttons: ChecklistActionButton[], grouped: boolean) => (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '10px',
-        marginTop: grouped ? '12px' : undefined,
-        marginLeft: grouped ? '4px' : undefined,
-        marginBottom: '12px',
-      }}
-    >
-      {buttons.map((button, index) => (
-        <button
-          key={`${button.label}-${index}`}
-          onClick={() => onActionButtonClick(button)}
-          style={{
-            flex: '1 1 auto',
-            minWidth: '140px',
-            padding: '12px 20px',
-            borderRadius: '8px',
-            border: button.type === 'primary' ? 'none' : `1px solid ${colors.accent}`,
-            backgroundColor: button.type === 'primary' ? colors.accent : '#FFFFFF',
-            color: button.type === 'primary' ? '#FFFFFF' : colors.accent,
-            fontSize: '14px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
-          {button.label}
-        </button>
-      ))}
-    </div>
-  );
+  const renderActionButtons = (buttons: ChecklistActionButton[], paddingH: string) => {
+    const primaryButtons = buttons.filter((b) => b.type === 'primary');
+    const secondaryButtons = buttons.filter((b) => b.type !== 'primary');
+
+    return (
+      <div style={{ padding: `0 ${paddingH} 20px` }}>
+        {secondaryButtons.length > 0 ? (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '12px',
+              marginBottom: primaryButtons.length > 0 ? '10px' : '0',
+              paddingLeft: '30px',
+            }}
+          >
+            {secondaryButtons.map((button, index) => (
+              <a
+                key={`secondary-${index}`}
+                href={button.url ?? '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={button.url ? undefined : (e) => { e.preventDefault(); onActionButtonClick(button); }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  fontSize: '13px',
+                  color: colors.primary,
+                  textDecoration: 'underline',
+                  textUnderlineOffset: '2px',
+                  cursor: 'pointer',
+                }}
+              >
+                <ExternalLink size={12} />
+                {button.label}
+              </a>
+            ))}
+          </div>
+        ) : null}
+
+        {primaryButtons.length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {primaryButtons.map((button, index) => (
+              <button
+                key={`primary-${index}`}
+                onClick={() => onActionButtonClick(button)}
+                style={{
+                  flex: '1 1 auto',
+                  padding: '12px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: colors.accent,
+                  color: '#FFFFFF',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                }}
+              >
+                {button.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
   const renderInfoBlock = ({
     title,
@@ -74,87 +105,50 @@ export default function ChecklistItemSection({
   }: {
     title: string;
     body?: string;
-    backgroundColor: string;
-    iconColor: string;
+    backgroundColor?: string;
+    iconColor?: string;
     compact?: boolean;
   }) => {
     if (!body) {
       return null;
     }
 
-    const Icon = title === WHAT_IS_IT_LABEL ? HelpCircle : Lightbulb;
+    const isWhat = title === WHAT_IS_IT_LABEL;
+    const borderColor = isWhat ? '#A68263' : '#C4A882';
 
     return (
       <div
         style={{
-          backgroundColor,
-          borderRadius: '8px',
-          padding: compact ? '14px' : '16px',
-          marginTop: compact ? '14px' : '16px',
-          marginBottom: compact ? '10px' : '12px',
+          borderLeft: `3px solid ${borderColor}`,
+          backgroundColor: '#FAFAF8',
+          borderRadius: '0 8px 8px 0',
+          padding: '16px 24px',
+          marginTop: '14px',
+          marginBottom: '12px',
         }}
       >
-        <div
+        <p
           style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '8px',
+            fontSize: '11px',
+            fontWeight: '700',
+            color: borderColor,
+            margin: '0 0 5px 0',
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
           }}
         >
-          <div
-            style={{
-              width: compact ? '22px' : '24px',
-              height: compact ? '22px' : '24px',
-              borderRadius: '50%',
-              backgroundColor: '#FFFFFF',
-              color: iconColor,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: compact ? '11px' : '12px',
-              fontWeight: '700',
-              flexShrink: 0,
-              border: `1px solid ${iconColor}`,
-            }}
-          >
-            <Icon size={14} strokeWidth={3} />
-          </div>
-          <div style={{ flex: 1 }}>
-            {compact ? (
-              <h6
-                style={{
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  color: colors.textMain,
-                  margin: '0 0 6px 0',
-                }}
-              >
-                {title}
-              </h6>
-            ) : (
-              <h5
-                style={{
-                  fontSize: '13px',
-                  fontWeight: '700',
-                  color: colors.textMain,
-                  margin: '0 0 8px 0',
-                }}
-              >
-                {title}
-              </h5>
-            )}
-            <p
-              style={{
-                fontSize: compact ? '12px' : '13px',
-                color: '#555555',
-                lineHeight: '1.6',
-                margin: 0,
-              }}
-            >
-              {body}
-            </p>
-          </div>
-        </div>
+          {title}
+        </p>
+        <p
+          style={{
+            fontSize: '13px',
+            color: '#666666',
+            lineHeight: '1.7',
+            margin: 0,
+          }}
+        >
+          {body}
+        </p>
       </div>
     );
   };
@@ -167,101 +161,90 @@ export default function ChecklistItemSection({
       <div
         key={subItem.id}
         style={{
-          marginBottom: '8px',
-          marginLeft: '4px',
-          border: `1px solid ${isLocked ? '#E0D8D0' : colors.border}`,
-          borderRadius: '12px',
+          marginBottom: '10px',
+          borderRadius: '10px',
           overflow: 'hidden',
-          backgroundColor: isLocked ? '#F7F4F1' : subItem.completed ? colors.bgSub : colors.bgCard,
-          opacity: isLocked ? 0.75 : 1,
+          backgroundColor: isLocked ? '#EDE5DC' : subItem.completed ? '#EFEFEF' : 'transparent',
+          border: `1px solid ${isLocked ? '#C4B5A8' : subItem.completed ? '#DEDEDE' : '#C8B8AC'}`,
+          marginLeft: '8px',
+          marginRight: '8px',
+          opacity: isLocked ? 0.85 : 1,
         }}
       >
         <div
           style={{
-            padding: '14px 18px',
+            padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
+            cursor: isLocked ? 'default' : 'pointer',
           }}
+          onClick={isLocked ? undefined : () => onToggleExpand(subItem.id)}
         >
-          <div
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              backgroundColor: isLocked ? '#E0D8D0' : subItem.completed ? colors.primary : colors.iconBg,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              color: isLocked ? '#B0A090' : subItem.completed ? '#FFFFFF' : colors.textSub,
-            }}
-          >
-            {isLocked ? <Lock size={14} /> : getItemIcon(subItem.title)}
-          </div>
+          {/* 좌측: 체크박스 or 잠금 아이콘 */}
+          {isLocked ? (
+            <Lock size={16} style={{ flexShrink: 0, color: '#7A6355' }} />
+          ) : (
+            <input
+              type="checkbox"
+              checked={subItem.completed}
+              onChange={() => onToggleSubItem(item.id, subItem.id)}
+              onClick={(event) => event.stopPropagation()}
+              style={{
+                width: '20px',
+                height: '20px',
+                cursor: 'pointer',
+                accentColor: colors.primary,
+                flexShrink: 0,
+              }}
+            />
+          )}
 
-          <div
-            onClick={isLocked ? undefined : () => onToggleExpand(subItem.id)}
-            style={{
-              flex: 1,
-              cursor: isLocked ? 'default' : 'pointer',
-            }}
-          >
+          {/* 중앙: 제목 */}
+          <div style={{ flex: 1 }}>
             <h5
               style={{
-                fontSize: '14px',
-                fontWeight: '600',
-                color: isLocked ? '#B0A090' : subItem.completed ? '#999999' : colors.textMain,
-                textDecoration: subItem.completed ? 'line-through' : 'none',
+                fontSize: '15px',
+                fontWeight: '700',
+                color: isLocked ? '#7A6355' : subItem.completed ? '#AAAAAA' : colors.textMain,
                 margin: 0,
               }}
             >
-              {subItem.title}
+              {isLocked || subItem.completed ? subItem.title : (
+                <span style={{ position: 'relative', display: 'inline-block', paddingLeft: '3px', paddingRight: '6px' }}>
+                  <span style={{
+                    position: 'absolute',
+                    bottom: '-10%',
+                    left: 0,
+                    right: 0,
+                    height: '67%',
+                    backgroundColor: 'rgba(196,168,130,0.35)',
+                    zIndex: 0,
+                  }} />
+                  <span style={{ position: 'relative', zIndex: 1 }}>{subItem.title}</span>
+                </span>
+              )}
             </h5>
             {isLocked && subItem.lockedMessage ? (
-              <p style={{ fontSize: '12px', color: '#B0A090', margin: '4px 0 0 0' }}>
+              <p style={{ fontSize: '12px', color: '#8A6F5E', margin: '4px 0 0 0' }}>
                 {subItem.lockedMessage}
               </p>
             ) : null}
           </div>
 
+          {/* 우측: 설명 토글 */}
           {!isLocked ? (
-            <>
-              <div
-                onClick={() => onToggleExpand(subItem.id)}
-                style={{
-                  color: '#999999',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}
-              >
-                {subItemExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </div>
-
-              <input
-                type="checkbox"
-                checked={subItem.completed}
-                onChange={(event) => {
-                  event.stopPropagation();
-                  onToggleSubItem(item.id, subItem.id);
-                }}
-                style={{
-                  width: '18px',
-                  height: '18px',
-                  cursor: 'pointer',
-                  accentColor: colors.primary,
-                  flexShrink: 0,
-                }}
-              />
-            </>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', color: '#C0AFA2', fontSize: '11px', flexShrink: 0, letterSpacing: '-0.01em' }}>
+              {subItemExpanded ? '닫기' : '설명보기'}
+              {subItemExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            </span>
           ) : null}
         </div>
 
         {subItemExpanded ? (
           <div
             style={{
-              padding: '0 18px 16px',
+              padding: '0 20px 20px',
               borderTop: `1px solid ${colors.border}`,
             }}
           >
@@ -305,11 +288,15 @@ export default function ChecklistItemSection({
               </div>
             ) : null}
 
-            {subItem.buttons && subItem.buttons.length > 0
-              ? renderActionButtons(subItem.buttons, true)
+            {subItem.completed && subItem.buttons && subItem.buttons.length > 0
+              ? renderActionButtons(subItem.buttons, '0px')
               : null}
           </div>
         ) : null}
+
+        {!isLocked && !subItem.completed && subItem.buttons && subItem.buttons.length > 0
+          ? renderActionButtons(subItem.buttons, '18px')
+          : null}
       </div>
     );
   };
@@ -320,98 +307,68 @@ export default function ChecklistItemSection({
     return (
       <div
         style={{
-          marginBottom: '16px',
-          borderLeft: `4px solid ${isGroupLocked ? '#C8B8A8' : colors.primary}`,
-          borderTop: `1px solid ${colors.border}`,
-          borderRight: `1px solid ${colors.border}`,
-          borderBottom: `1px solid ${colors.border}`,
-          backgroundColor: isGroupLocked ? '#F7F4F1' : '#FFFFFF',
+          marginBottom: '24px',
+          backgroundColor: isGroupLocked ? '#F3EEE9' : '#FFFFFF',
           borderRadius: '12px',
-          paddingLeft: '16px',
-          paddingRight: '16px',
-          marginRight: '2px',
-          opacity: isGroupLocked ? 0.75 : 1,
+          border: `1px solid ${isGroupLocked ? '#C4B5A8' : colors.border}`,
+          paddingLeft: '14px',
+          paddingRight: '14px',
+          boxShadow: isGroupLocked ? 'none' : '0 2px 12px rgba(64,34,17,0.07)',
+          opacity: isGroupLocked ? 0.7 : 1,
         }}
       >
         <div
           style={{
-            padding: '16px 4px 16px 4px',
+            padding: '16px 8px',
             borderRadius: '12px',
-            marginBottom: isExpanded ? '12px' : '0',
-            cursor: isGroupLocked ? 'default' : 'pointer',
           }}
-          onClick={isGroupLocked ? undefined : () => onToggleExpand(item.id)}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              gap: '10px',
             }}
           >
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                backgroundColor: isGroupLocked ? '#C8B8A8' : groupCompleted ? colors.primary : '#DBCBBF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                color: '#FFFFFF',
-              }}
-            >
-              {isGroupLocked ? <Lock size={16} /> : getItemIcon(item.title)}
-            </div>
+            {isGroupLocked ? (
+              <Lock size={16} style={{ flexShrink: 0, color: '#7A6355' }} />
+            ) : null}
 
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '10px' }}>
               <h4
                 style={{
                   fontSize: '15px',
                   fontWeight: '700',
-                  color: isGroupLocked ? '#B0A090' : groupCompleted ? '#999999' : colors.textMain,
-                  textDecoration: groupCompleted ? 'line-through' : 'none',
+                  color: isGroupLocked ? '#7A6355' : groupCompleted ? '#AAAAAA' : colors.primary,
                   margin: 0,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {item.title}
               </h4>
+              <span style={{
+                flex: 1,
+                height: '2px',
+                backgroundColor: isGroupLocked ? '#C4B5A8' : groupCompleted ? '#DEDEDE' : colors.border,
+              }} />
               {isGroupLocked && item.lockedMessage ? (
-                <p style={{ fontSize: '12px', color: '#B0A090', margin: '4px 0 0 0' }}>
+                <p style={{ fontSize: '12px', color: '#8A6F5E', margin: '4px 0 0 0' }}>
                   {item.lockedMessage}
                 </p>
               ) : null}
             </div>
-
-            {!isGroupLocked ? (
-              <div style={{ color: colors.textSub }}>
-                {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-              </div>
-            ) : null}
           </div>
         </div>
 
         {isExpanded ? (
-          <>
-            {renderInfoBlock({
-              title: WHAT_IS_IT_LABEL,
-              body: item.whatIsIt,
-              backgroundColor: colors.infoBg,
-              iconColor: colors.infoIcon,
-            })}
-
-            {renderInfoBlock({
-              title: WHY_LABEL,
-              body: item.whyDoIt,
-              backgroundColor: colors.whyBg,
-              iconColor: colors.whyIcon,
-            })}
-
+          <div style={{ padding: '0 4px 14px' }}>
             {item.subItems.map(renderSubItem)}
-            {item.buttons && item.buttons.length > 0 ? renderActionButtons(item.buttons, true) : null}
-          </>
+          </div>
         ) : null}
+
+        {!isGroupLocked && !groupCompleted && item.buttons && item.buttons.length > 0
+          ? renderActionButtons(item.buttons, '10px')
+          : null}
       </div>
     );
   }
@@ -421,17 +378,18 @@ export default function ChecklistItemSection({
   return (
     <div
       style={{
-        marginBottom: '12px',
-        border: `1px solid ${isItemLocked ? '#E0D8D0' : colors.border}`,
+        marginBottom: '16px',
         borderRadius: '12px',
         overflow: 'hidden',
-        backgroundColor: isItemLocked ? '#F7F4F1' : item.completed ? colors.bgSub : '#FFFFFF',
-        opacity: isItemLocked ? 0.75 : 1,
+        backgroundColor: isItemLocked ? '#EDE5DC' : item.completed ? '#EFEFEF' : '#FFFFFF',
+        border: `1px solid ${isItemLocked ? '#C4B5A8' : item.completed ? '#DEDEDE' : colors.border}`,
+        boxShadow: isItemLocked || item.completed ? 'none' : '0 2px 10px rgba(64,34,17,0.07)',
+        opacity: isItemLocked ? 0.85 : 1,
       }}
     >
       <div
         style={{
-          padding: '16px 20px',
+          padding: '16px 18px',
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
@@ -439,70 +397,72 @@ export default function ChecklistItemSection({
         }}
         onClick={isItemLocked ? undefined : () => onToggleExpand(item.id)}
       >
-        <div
-          style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '50%',
-            backgroundColor: isItemLocked ? '#C8B8A8' : item.completed ? colors.primary : colors.iconBg,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            color: isItemLocked ? '#FFFFFF' : item.completed ? '#FFFFFF' : colors.textSub,
-          }}
-        >
-          {isItemLocked ? <Lock size={16} /> : getItemIcon(item.title)}
-        </div>
+        {/* 좌측: 체크박스 or 잠금 아이콘 */}
+        {isItemLocked ? (
+          <Lock size={18} style={{ flexShrink: 0, color: '#7A6355' }} />
+        ) : (
+          <input
+            type="checkbox"
+            checked={item.completed || false}
+            onChange={() => onToggleItem(item.id)}
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: '20px',
+              height: '20px',
+              cursor: 'pointer',
+              accentColor: colors.primary,
+              flexShrink: 0,
+            }}
+          />
+        )}
 
-        <div style={{ flex: 1 }}>
+        {/* 중앙: 제목 */}
+        <div
+          style={{ flex: 1 }}
+        >
           <h4
             style={{
               fontSize: '15px',
-              fontWeight: '600',
-              color: isItemLocked ? '#B0A090' : item.completed ? '#999999' : colors.textMain,
-              textDecoration: item.completed ? 'line-through' : 'none',
+              fontWeight: '700',
+              color: isItemLocked ? '#7A6355' : item.completed ? '#AAAAAA' : colors.textMain,
               margin: 0,
             }}
           >
-            {item.title}
+            {isItemLocked || item.completed ? item.title : (
+              <span style={{ position: 'relative', display: 'inline-block', paddingLeft: '3px', paddingRight: '6px' }}>
+                <span style={{
+                  position: 'absolute',
+                  bottom: '-10%',
+                  left: 0,
+                  right: 0,
+                  height: '67%',
+                  backgroundColor: 'rgba(196,168,130,0.35)',
+                  zIndex: 0,
+                }} />
+                <span style={{ position: 'relative', zIndex: 1 }}>{item.title}</span>
+              </span>
+            )}
           </h4>
           {isItemLocked && item.lockedMessage ? (
-            <p style={{ fontSize: '12px', color: '#B0A090', margin: '4px 0 0 0' }}>
+            <p style={{ fontSize: '12px', color: '#8A6F5E', margin: '4px 0 0 0' }}>
               {item.lockedMessage}
             </p>
           ) : null}
         </div>
 
+        {/* 우측: 설명 토글 */}
         {!isItemLocked ? (
-          <>
-            <div style={{ color: '#999999' }}>
-              {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-            </div>
-
-            <input
-              type="checkbox"
-              checked={item.completed || false}
-              onChange={(event) => {
-                event.stopPropagation();
-                onToggleItem(item.id);
-              }}
-              style={{
-                width: '20px',
-                height: '20px',
-                cursor: 'pointer',
-                accentColor: colors.primary,
-                flexShrink: 0,
-              }}
-            />
-          </>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', color: '#C0AFA2', fontSize: '11px', flexShrink: 0, letterSpacing: '-0.01em' }}>
+            {isExpanded ? '닫기' : '설명보기'}
+            {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          </span>
         ) : null}
       </div>
 
       {!isItemLocked && isExpanded ? (
         <div
           style={{
-            padding: '0 20px 20px',
+            padding: '0 18px 18px',
             borderTop: `1px solid ${colors.border}`,
           }}
         >
@@ -520,9 +480,15 @@ export default function ChecklistItemSection({
             iconColor: colors.whyIcon,
           })}
 
-          {item.buttons && item.buttons.length > 0 ? renderActionButtons(item.buttons, false) : null}
+          {item.completed && item.buttons && item.buttons.length > 0
+            ? renderActionButtons(item.buttons, '0px')
+            : null}
         </div>
       ) : null}
+
+      {!isItemLocked && !item.completed && item.buttons && item.buttons.length > 0
+        ? renderActionButtons(item.buttons, '14px')
+        : null}
     </div>
   );
 }
