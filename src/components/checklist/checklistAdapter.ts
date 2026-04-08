@@ -1,7 +1,106 @@
+import { CHECKLIST_MASTER } from '../../constants/checklist';
 import type {
+  ChecklistActionId,
+  ChecklistItem,
   ChecklistPersistenceMode,
+  ChecklistSubItem,
   ChecklistTab,
+  ChecklistTabId,
 } from './types';
+
+export const STAGE_INFO: Record<string, { id: ChecklistTabId; name: string }> = {
+  PRE: { id: 'before', name: '계약 전' },
+  CONTRACT: { id: 'during', name: '계약 중' },
+  POST: { id: 'after', name: '계약 후' },
+};
+
+export const buildChecklistFromMaster = (): ChecklistTab[] => {
+  const groupItems: Record<string, ChecklistItem> = {};
+  const topLevelItems: Record<ChecklistTabId, ChecklistItem[]> = {
+    before: [],
+    during: [],
+    after: [],
+  };
+
+  // 1pass: 그룹 항목 먼저 등록
+  Object.entries(CHECKLIST_MASTER).forEach(([key, master]) => {
+    if (!master.isGroup) {
+      return;
+    }
+    const { id: tabId } = STAGE_INFO[master.stage] ?? STAGE_INFO.PRE;
+    const item: ChecklistItem = {
+      id: key,
+      title: master.title,
+      completed: false,
+      whatIsIt: master.whatIsIt || undefined,
+      whyDoIt: master.whyDoIt || undefined,
+      buttons: master.buttons?.map((b) => ({
+        label: b.label,
+        url: b.url,
+        type: b.type,
+        actionId: b.actionId as ChecklistActionId | undefined,
+      })),
+      isGroup: true,
+      subItems: [],
+      lockedMessage: master.lockedMessage ?? undefined,
+    };
+    groupItems[key] = item;
+    topLevelItems[tabId].push(item);
+  });
+
+  // 2pass: 자식·독립 항목 처리
+  Object.entries(CHECKLIST_MASTER).forEach(([key, master]) => {
+    if (master.isGroup) {
+      return;
+    }
+    const { id: tabId } = STAGE_INFO[master.stage] ?? STAGE_INFO.PRE;
+
+    if (master.parentKey) {
+      const subItem: ChecklistSubItem = {
+        id: key,
+        title: master.title,
+        whatIsIt: master.whatIsIt || undefined,
+        whyDoIt: master.whyDoIt || undefined,
+        additionalNote: master.additionalNote,
+        completed: false,
+        lockedMessage: master.lockedMessage ?? undefined,
+        buttons: master.buttons?.map((b) => ({
+          label: b.label,
+          url: b.url,
+          type: b.type,
+          actionId: b.actionId as ChecklistActionId | undefined,
+        })),
+      };
+      const parent = groupItems[master.parentKey];
+      if (parent?.subItems) {
+        parent.subItems.push(subItem);
+      }
+    } else {
+      const item: ChecklistItem = {
+        id: key,
+        title: master.title,
+        completed: false,
+        whatIsIt: master.whatIsIt || undefined,
+        whyDoIt: master.whyDoIt || undefined,
+        additionalNote: master.additionalNote,
+        buttons: master.buttons?.map((b) => ({
+          label: b.label,
+          url: b.url,
+          type: b.type,
+          actionId: b.actionId as ChecklistActionId | undefined,
+        })),
+        lockedMessage: master.lockedMessage ?? undefined,
+      };
+      topLevelItems[tabId].push(item);
+    }
+  });
+
+  return Object.values(STAGE_INFO).map(({ id, name }) => ({
+    id,
+    name,
+    items: topLevelItems[id],
+  }));
+};
 
 const CHECKLIST_PROGRESS_STORAGE_KEY = 'doongzi.checklist.progress.v1';
 

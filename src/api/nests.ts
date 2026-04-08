@@ -1,6 +1,9 @@
 import { apiClient } from './index';
 import type {
   ApiEnvelope,
+  ChecklistStatusItem,
+  ChecklistStatusValue,
+  ChecklistToggleData,
   CreateNestRequest,
   DeleteNestData,
   NestSummary,
@@ -41,5 +44,24 @@ export const nestsAPI = {
   remove: async (nestId: string): Promise<DeleteNestData> => {
     const response = await apiClient.delete<ApiEnvelope<DeleteNestData>>(`/nests/${nestId}`);
     return unwrapNullableResponseData(response.data);
+  },
+
+  getChecklist: async (nestId: string): Promise<ChecklistStatusItem[]> => {
+    const response = await apiClient.get<ApiEnvelope<ChecklistStatusItem[]>>(
+      `/nests/${nestId}/checklist`,
+    );
+    return unwrapResponseData(response.data);
+  },
+
+  toggleChecklistItem: async (
+    nestId: string,
+    statusId: string,
+    status: ChecklistStatusValue,
+  ): Promise<ChecklistToggleData> => {
+    const response = await apiClient.patch<ApiEnvelope<ChecklistToggleData>>(
+      `/nests/${nestId}/checklist/${statusId}`,
+      { status },
+    );
+    return unwrapResponseData(response.data);
   },
 };
