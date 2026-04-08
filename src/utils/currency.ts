@@ -44,3 +44,13 @@ export const getKoreanCurrencyLabel = (input: string): string => {
   if (!Number.isFinite(parsed) || parsed < 0) return '';
   return formatManwonToKorean(parsed);
 };
+
+/**
+ * 숫자 문자열에 3자리 단위 쉼표를 삽입한다.
+ * 숫자가 아닌 문자는 제거하고, 빈 입력이면 빈 문자열을 반환한다.
+ */
+export const formatNumberWithCommas = (input: string): string => {
+  const digits = input.replace(/[^\d]/g, '');
+  if (!digits) return '';
+  return Number(digits).toLocaleString('ko-KR');
+};

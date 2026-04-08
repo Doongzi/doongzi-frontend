@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { getKoreanCurrencyLabel } from '../../utils/currency';
+import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
 import {
   AlertTriangle,
   CheckCircle,
@@ -295,7 +295,7 @@ export default function InsuranceCheckModal({
       return;
     }
 
-    const depositNumber = Number(deposit);
+    const depositNumber = Number(deposit.replace(/,/g, ''));
     if (!Number.isFinite(depositNumber) || depositNumber <= 0) {
       setNotice({
         kind: 'error',
@@ -1099,10 +1099,10 @@ export default function InsuranceCheckModal({
                 </label>
 
                 <input
-                  type="number"
+                  inputMode="numeric"
                   value={deposit}
-                  onChange={(event) => setDeposit(event.target.value)}
-                  placeholder="예: 20000"
+                  onChange={(event) => setDeposit(formatNumberWithCommas(event.target.value))}
+                  placeholder="예: 20,000"
                   style={{
                     width: '100%',
                     padding: '12px',

@@ -16,7 +16,7 @@ import type {
 } from '../types';
 import { PROPERTY_TYPE_LABELS } from '../types/profile';
 import type { ContractType, PropertyType } from '../types/profile';
-import { getKoreanCurrencyLabel } from '../utils/currency';
+import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../utils/currency';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
@@ -803,8 +803,8 @@ export default function ProfileNestCreatePage() {
                 <input
                   inputMode="numeric"
                   value={form.deposit}
-                  onChange={(event) => updateField('deposit', event.target.value)}
-                  placeholder="예: 2000"
+                  onChange={(event) => updateField('deposit', formatNumberWithCommas(event.target.value))}
+                  placeholder="예: 2,000"
                   style={{
                     width: '100%',
                     minHeight: '52px',
@@ -837,7 +837,7 @@ export default function ProfileNestCreatePage() {
                 <input
                   inputMode="numeric"
                   value={form.rent}
-                  onChange={(event) => updateField('rent', event.target.value)}
+                  onChange={(event) => updateField('rent', formatNumberWithCommas(event.target.value))}
                   placeholder="예: 65"
                   style={{
                     width: '100%',
