@@ -63,6 +63,18 @@ export interface ExportPDFResponse extends BaseResponse {
 
 export interface SendEmailResponse extends BaseResponse {}
 
+export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
+
+export interface ChecklistStatusItem {
+  id: string;
+  item_key: string;
+  status: ChecklistStatusValue;
+}
+
+export interface ChecklistToggleData {
+  updated: Array<{ status_id: string; status: ChecklistStatusValue }>;
+}
+
 export interface ChecklistItem {
   id: string;
   title: string;
