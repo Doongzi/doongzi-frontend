@@ -3,6 +3,7 @@ import { AlertTriangle, Shield, TrendingUp, X } from 'lucide-react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { checklistAPI } from '../../api/checklist';
 import type { RiskCheckResponse, RiskPropertyType } from '../../types/checklist';
+import { getKoreanCurrencyLabel } from '../../utils/currency';
 
 interface RiskAnalysisModalProps {
   isOpen: boolean;
@@ -368,6 +369,11 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                   boxSizing: 'border-box',
                 }}
               />
+              {getKoreanCurrencyLabel(deposit) && (
+                <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub }}>
+                  {getKoreanCurrencyLabel(deposit)}
+                </p>
+              )}
             </div>
 
             <div style={{ marginBottom: '16px' }}>

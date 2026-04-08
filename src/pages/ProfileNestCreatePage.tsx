@@ -16,6 +16,7 @@ import type {
 } from '../types';
 import { PROPERTY_TYPE_LABELS } from '../types/profile';
 import type { ContractType, PropertyType } from '../types/profile';
+import { getKoreanCurrencyLabel } from '../utils/currency';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
@@ -293,21 +294,21 @@ export default function ProfileNestCreatePage() {
       return;
     }
 
-    const deposit = parseCurrencyInput(form.deposit);
-    const rent = parseCurrencyInput(form.rent);
+    const depositManwon = parseCurrencyInput(form.deposit);
+    const rentManwon = parseCurrencyInput(form.rent);
 
     if (!form.contractType) {
       setErrorMessage('계약 형태를 선택해 주세요.');
       return;
     }
 
-    if (deposit === null) {
-      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+    if (depositManwon === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)');
       return;
     }
 
-    if (rent === null) {
-      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+    if (rentManwon === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)');
       return;
     }
 
@@ -321,8 +322,8 @@ export default function ProfileNestCreatePage() {
         address_detail: validatedAddress.address_detail ?? (form.addressDetail.trim() || null),
         property_type: form.propertyType,
         contract_type: form.contractType as ContractType,
-        deposit,
-        rent,
+        deposit: depositManwon * 10000,
+        rent: rentManwon * 10000,
         exclusive_area: validatedAddress.exclusive_area,
         memo: form.memo.trim() || null,
       });
@@ -371,23 +372,23 @@ export default function ProfileNestCreatePage() {
       return;
     }
 
-    const deposit = parseCurrencyInput(form.deposit);
-    const rent = parseCurrencyInput(form.rent);
+    const depositManwon = parseCurrencyInput(form.deposit);
+    const rentManwon = parseCurrencyInput(form.rent);
 
-    if (deposit === null) {
-      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자)');
+    if (depositManwon === null) {
+      setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)');
       return;
     }
-    if (deposit < 0) {
+    if (depositManwon < 0) {
       setErrorMessage('보증금은 0 이상이어야 합니다.');
       return;
     }
 
-    if (rent === null) {
-      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자)');
+    if (rentManwon === null) {
+      setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)');
       return;
     }
-    if (rent < 0) {
+    if (rentManwon < 0) {
       setErrorMessage('월세는 0 이상이어야 합니다.');
       return;
     }
@@ -797,13 +798,13 @@ export default function ProfileNestCreatePage() {
                     fontWeight: 700,
                   }}
                 >
-                  보증금
+                  보증금 (만 원)
                 </label>
                 <input
                   inputMode="numeric"
                   value={form.deposit}
                   onChange={(event) => updateField('deposit', event.target.value)}
-                  placeholder="예: 20000000"
+                  placeholder="예: 2000"
                   style={{
                     width: '100%',
                     minHeight: '52px',
@@ -816,6 +817,11 @@ export default function ProfileNestCreatePage() {
                     boxSizing: 'border-box',
                   }}
                 />
+                {getKoreanCurrencyLabel(form.deposit) && (
+                  <p style={{ margin: '6px 0 0', fontSize: '13px', color: COLORS.textSub }}>
+                    {getKoreanCurrencyLabel(form.deposit)}
+                  </p>
+                )}
               </div>
               <div>
                 <label
@@ -826,13 +832,13 @@ export default function ProfileNestCreatePage() {
                     fontWeight: 700,
                   }}
                 >
-                  월세
+                  월세 (만 원)
                 </label>
                 <input
                   inputMode="numeric"
                   value={form.rent}
                   onChange={(event) => updateField('rent', event.target.value)}
-                  placeholder="예: 650000"
+                  placeholder="예: 65"
                   style={{
                     width: '100%',
                     minHeight: '52px',
@@ -845,6 +851,11 @@ export default function ProfileNestCreatePage() {
                     boxSizing: 'border-box',
                   }}
                 />
+                {getKoreanCurrencyLabel(form.rent) && (
+                  <p style={{ margin: '6px 0 0', fontSize: '13px', color: COLORS.textSub }}>
+                    {getKoreanCurrencyLabel(form.rent)}
+                  </p>
+                )}
               </div>
             </div>
 

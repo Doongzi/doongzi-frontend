@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { getKoreanCurrencyLabel } from '../../utils/currency';
 import {
   AlertTriangle,
   CheckCircle,
@@ -1113,6 +1114,11 @@ export default function InsuranceCheckModal({
                     boxSizing: 'border-box',
                   }}
                 />
+                {getKoreanCurrencyLabel(deposit) && (
+                  <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub }}>
+                    {getKoreanCurrencyLabel(deposit)}
+                  </p>
+                )}
               </div>
 
               <div style={{ marginBottom: '24px' }}>
