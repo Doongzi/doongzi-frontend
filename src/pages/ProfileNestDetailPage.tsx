@@ -601,6 +601,12 @@ export default function ProfileNestDetailPage() {
                     {formatCurrency(nest.rent, '원')}
                   </div>
                 </div>
+                <div>
+                  <label style={labelStyle}>전용면적</label>
+                  <div style={readOnlyFieldStyle}>
+                    {nest.exclusive_area != null ? `${nest.exclusive_area}㎡` : '정보 없음'}
+                  </div>
+                </div>
               </div>
 
               <div>

@@ -323,6 +323,7 @@ export default function ProfileNestCreatePage() {
         contract_type: form.contractType as ContractType,
         deposit,
         rent,
+        exclusive_area: validatedAddress.exclusive_area,
         memo: form.memo.trim() || null,
       });
 

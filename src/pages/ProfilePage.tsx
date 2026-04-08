@@ -144,6 +144,7 @@ const mapServerNest = (nest: NestSummary): DisplayNest => {
     metaLabel: [
       nest.property_type ? PROPERTY_TYPE_LABELS[nest.property_type] : null,
       CONTRACT_TYPE_LABELS[nest.contract_type],
+      nest.exclusive_area != null ? `${nest.exclusive_area}㎡` : null,
     ].filter(Boolean).join(' · ') || paymentLabel,
     updatedAt: nest.updated_at ?? nest.created_at,
   };
