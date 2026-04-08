@@ -25,7 +25,7 @@ export const COLORS = {
   bgSub: '#F9F7F5',       // 연한 배경
   primary: '#A68263',     // 브랜드 메인 (중간 갈색) - 체크박스, 탭, 아이콘 등
   primaryDark: '#8C6F5D', // 호버링 등 강조색
-  accent: '#8C0707',      // [NEW] 액션/강조 (짙은 적색) - 버튼에 적용
+  accent: '#8C0707',      // 액션/강조 (크림슨) - 버튼에 적용
   textMain: '#402211',    // 메인 텍스트 (짙은 갈색)
   textSub: '#857162',     // 보조 텍스트
   border: '#E6D8CC',      // 테두리

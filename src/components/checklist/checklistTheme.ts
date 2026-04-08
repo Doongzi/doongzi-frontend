@@ -21,11 +21,10 @@ export const CHECKLIST_CARD_SHELL_STYLE: CSSProperties = {
   backgroundColor: WARM_THEME_COLORS.card,
   borderRadius: '16px',
   boxShadow: WARM_THEME_SHADOWS.card,
-  overflow: 'hidden',
 };
 
 export const CHECKLIST_ITEM_LIST_STYLE: CSSProperties = {
-  padding: '20px 28px 28px',
+  padding: '24px 28px 36px',
 };
 
 export const CHECKLIST_SUMMARY_COLORS: ChecklistSummaryColors = {
