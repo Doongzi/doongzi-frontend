@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
-import { buildChecklistFromMaster } from '../components/checklist/checklistAdapter';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
@@ -70,7 +69,6 @@ export default function ChecklistPage() {
     handleExportPDF,
     handleSendEmail,
   } = useChecklistPageState({
-    initialChecklist: buildChecklistFromMaster(),
     nestId: nestId ?? null,
   });
   const {
