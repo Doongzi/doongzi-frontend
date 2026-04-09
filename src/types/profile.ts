@@ -49,9 +49,7 @@ export interface NestSummary {
   updated_at: string | null;
 
   // 최신 발급 상태
-  latest_registry_task_id?: string | null;
   latest_registry_status?: IssuanceStatus | null;
-  latest_ledger_task_id?: string | null;
   latest_ledger_status?: IssuanceStatus | null;
 
   // 파일 URL (상세 전용)
