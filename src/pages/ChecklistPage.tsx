@@ -61,7 +61,6 @@ export default function ChecklistPage() {
     isAllCompleted,
     isExportingPDF,
     isSendingEmail,
-    checklistPersistenceNotice,
     actionNotice,
     setActionNotice,
     toggleItem,
@@ -158,8 +157,7 @@ export default function ChecklistPage() {
             isAllCompleted={isAllCompleted}
             isExportingPDF={isExportingPDF}
             isSendingEmail={isSendingEmail}
-            persistenceNotice={checklistPersistenceNotice}
-            actionNotice={actionNotice}
+actionNotice={actionNotice}
             onExportPDF={handleExportPDF}
             onSendEmail={handleSendEmail}
             onTabChange={setActiveTab}

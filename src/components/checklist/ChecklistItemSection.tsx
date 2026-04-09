@@ -99,15 +99,9 @@ export default function ChecklistItemSection({
   const renderInfoBlock = ({
     title,
     body,
-    backgroundColor,
-    iconColor,
-    compact,
   }: {
     title: string;
     body?: string;
-    backgroundColor?: string;
-    iconColor?: string;
-    compact?: boolean;
   }) => {
     if (!body) {
       return null;
@@ -251,17 +245,11 @@ export default function ChecklistItemSection({
             {renderInfoBlock({
               title: WHAT_IS_IT_LABEL,
               body: subItem.whatIsIt,
-              backgroundColor: colors.infoBg,
-              iconColor: colors.infoIcon,
-              compact: true,
             })}
 
             {renderInfoBlock({
               title: WHY_LABEL,
               body: subItem.whyDoIt,
-              backgroundColor: colors.whyBg,
-              iconColor: colors.whyIcon,
-              compact: true,
             })}
 
             {subItem.additionalNote ? (
@@ -469,15 +457,11 @@ export default function ChecklistItemSection({
           {renderInfoBlock({
             title: WHAT_IS_IT_LABEL,
             body: item.whatIsIt,
-            backgroundColor: colors.infoBg,
-            iconColor: colors.infoIcon,
           })}
 
           {renderInfoBlock({
             title: WHY_LABEL,
             body: item.whyDoIt,
-            backgroundColor: colors.whyBg,
-            iconColor: colors.whyIcon,
           })}
 
           {item.completed && item.buttons && item.buttons.length > 0

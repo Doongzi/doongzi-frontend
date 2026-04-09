@@ -1,5 +1,4 @@
 export type ChecklistTabId = 'before' | 'during' | 'after';
-export type ChecklistPersistenceMode = 'server' | 'local-fallback';
 export type DocumentActionMode = 'analysis' | 'issuance';
 
 export type ActionNotice = {

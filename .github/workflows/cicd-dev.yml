@@ -21,11 +21,6 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          VITE_N8N_CHATBOT_WEBHOOK_URL: ${{ vars.VITE_N8N_CHATBOT_WEBHOOK_URL }}
-          VITE_N8N_SCAN_WEBHOOK_URL: ${{ vars.VITE_N8N_SCAN_WEBHOOK_URL }}
-          VITE_N8N_CHECKLIST_WEBHOOK_URL: ${{ vars.VITE_N8N_CHECKLIST_WEBHOOK_URL }}
-          VITE_N8N_LEGAL_WEBHOOK_URL: ${{ vars.VITE_N8N_LEGAL_WEBHOOK_URL }}
 
       - name: Sync to server
         run: |
