@@ -1,4 +1,3 @@
-import { buildChecklistFromMaster } from '../components/checklist/checklistAdapter';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
@@ -32,7 +31,6 @@ export default function ChecklistPage() {
     isAllCompleted,
     isExportingPDF,
     isSendingEmail,
-    checklistPersistenceNotice,
     actionNotice,
     setActionNotice,
     toggleItem,
@@ -42,7 +40,6 @@ export default function ChecklistPage() {
     handleExportPDF,
     handleSendEmail,
   } = useChecklistPageState({
-    initialChecklist: buildChecklistFromMaster(),
     nestId: selectedNestId,
   });
   const {
@@ -75,8 +72,7 @@ export default function ChecklistPage() {
             isAllCompleted={isAllCompleted}
             isExportingPDF={isExportingPDF}
             isSendingEmail={isSendingEmail}
-            persistenceNotice={checklistPersistenceNotice}
-            actionNotice={actionNotice}
+actionNotice={actionNotice}
             onExportPDF={handleExportPDF}
             onSendEmail={handleSendEmail}
             onTabChange={setActiveTab}
