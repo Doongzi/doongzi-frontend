@@ -14,7 +14,6 @@ type ChecklistSummaryPanelProps = {
   isAllCompleted: boolean;
   isExportingPDF: boolean;
   isSendingEmail: boolean;
-  persistenceNotice?: string | null;
   actionNotice: ActionNotice | null;
   onExportPDF: () => void;
   onSendEmail: () => void;
@@ -40,7 +39,6 @@ export default function ChecklistSummaryPanel({
   isAllCompleted,
   isExportingPDF,
   isSendingEmail,
-  persistenceNotice,
   actionNotice,
   onExportPDF,
   onSendEmail,
@@ -205,22 +203,6 @@ export default function ChecklistSummaryPanel({
 
       {/* 비sticky 영역: 알림 + 진행률 */}
       <div style={{ padding: '20px 28px 0' }}>
-        {persistenceNotice ? (
-          <div
-            style={{
-              marginBottom: '12px',
-              padding: '14px 16px',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(120, 144, 156, 0.12)',
-              color: '#5F6F7A',
-              fontSize: '13px',
-              lineHeight: '1.6',
-            }}
-          >
-            {persistenceNotice}
-          </div>
-        ) : null}
-
         {actionNotice ? (
           <div
             style={{
