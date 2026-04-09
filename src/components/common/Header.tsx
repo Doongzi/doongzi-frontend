@@ -57,7 +57,7 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
 
       {showLogin ? (
         <button
-          onClick={() => navigate(isLoggedIn ? routes.profile : routes.login)}
+          onClick={() => navigate(isLoggedIn ? routes.nests : routes.login)}
           style={{
             backgroundColor: 'transparent',
             border: '1px solid var(--color-accent-green)',
@@ -69,7 +69,7 @@ export function Header({ title, showBack = false, showLogin = false }: HeaderPro
             cursor: 'pointer',
           }}
         >
-          {isLoggedIn ? '마이페이지' : '로그인'}
+          {isLoggedIn ? '내 둥지' : '로그인'}
         </button>
       ) : null}
     </header>

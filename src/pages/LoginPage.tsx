@@ -22,9 +22,9 @@ const COLORS = WARM_THEME_COLORS;
 const buildRedirectTarget = (
   redirectState: LoginPageLocationState | null,
   hasNest = true,
-) => {
+): string | { pathname: string; state?: Record<string, unknown> } => {
   if (!hasNest) {
-    return routes.profileNestNew;
+    return { pathname: routes.nests, state: { openCreateModal: true } };
   }
 
   const from = redirectState?.from;
@@ -33,7 +33,7 @@ const buildRedirectTarget = (
     return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`;
   }
 
-  return routes.profile;
+  return routes.nests;
 };
 
 export default function LoginPage() {

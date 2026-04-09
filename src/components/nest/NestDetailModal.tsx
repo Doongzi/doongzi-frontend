@@ -1,0 +1,553 @@
+import axios from 'axios';
+import {
+  Download,
+  FileText,
+  Loader2,
+  Pencil,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { analysisAPI } from '../../api/analysis';
+
+import { nestsAPI } from '../../api/nests';
+import { useNest } from '../../context/NestContext';
+import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
+
+import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../../types/profile';
+import { formatManwonToKorean } from '../../utils/currency';
+import type { IssuanceStatus, NestSummary } from '../../types/profile';
+
+type EditForm = { name: string; memo: string };
+
+const COLORS = WARM_THEME_COLORS;
+const RADII = WARM_THEME_RADII;
+
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(parsed);
+};
+
+const formatApiError = (error: unknown) => {
+  if (axios.isAxiosError(error)) {
+    const message = error.response?.data?.message;
+    if (typeof message === 'string' && message.trim()) return message;
+    const status = error.response?.status;
+    if (status === 404) return '둥지를 찾을 수 없어요.';
+    if (status === 403) return '이 둥지에 대한 권한이 없어요.';
+    if (status && status >= 500) return '서버에서 문제가 생겼어요. 잠시 후 다시 시도해 주세요.';
+  }
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return '알 수 없는 오류가 발생했어요.';
+};
+
+const fieldStyle: React.CSSProperties = {
+  padding: '12px 14px',
+  borderRadius: RADII.md,
+  backgroundColor: COLORS.cardSoft,
+  color: COLORS.textMain,
+  fontSize: '14px',
+  lineHeight: 1.5,
+};
+
+const labelStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: '6px',
+  color: COLORS.textSub,
+  fontSize: '12px',
+  fontWeight: 700,
+};
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  minHeight: '44px',
+  borderRadius: RADII.md,
+  border: `1px solid ${COLORS.border}`,
+  backgroundColor: COLORS.card,
+  padding: '0 14px',
+  color: COLORS.textMain,
+  fontSize: '14px',
+  boxSizing: 'border-box',
+};
+
+function DocumentButton({
+  label,
+  status,
+  fileUrl,
+  onIssue,
+  isIssuing,
+}: {
+  label: string;
+  status: IssuanceStatus | null | undefined;
+  fileUrl: string | null | undefined;
+  onIssue: () => void;
+  isIssuing: boolean;
+}) {
+  const isPending = status === 'PENDING' || status === 'PROCESSING';
+
+  if (isPending || isIssuing) {
+    return (
+      <button
+        disabled
+        style={{
+          flex: 1,
+          minHeight: '44px',
+          padding: '0 16px',
+          borderRadius: RADII.md,
+          border: `1px solid ${COLORS.border}`,
+          backgroundColor: COLORS.cardSoft,
+          color: COLORS.textSub,
+          fontSize: '13px',
+          fontWeight: 700,
+          cursor: 'not-allowed',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '6px',
+          opacity: 0.7,
+        }}
+      >
+        <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+        {label} 발급 중...
+      </button>
+    );
+  }
+
+  if (status === 'SUCCESS' && fileUrl) {
+    return (
+      <a
+        href={fileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{
+          flex: 1,
+          minHeight: '44px',
+          padding: '0 16px',
+          borderRadius: RADII.md,
+          border: 'none',
+          backgroundColor: COLORS.success,
+          color: COLORS.white,
+          fontSize: '13px',
+          fontWeight: 700,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '6px',
+          textDecoration: 'none',
+        }}
+      >
+        <Download size={14} />
+        {label} 다운로드
+      </a>
+    );
+  }
+
+  const isFailed = status === 'FAILED';
+
+  return (
+    <button
+      onClick={onIssue}
+      style={{
+        flex: 1,
+        minHeight: '44px',
+        padding: '0 16px',
+        borderRadius: RADII.md,
+        border: 'none',
+        backgroundColor: isFailed ? COLORS.error : COLORS.primary,
+        color: COLORS.white,
+        fontSize: '13px',
+        fontWeight: 700,
+        cursor: 'pointer',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '6px',
+      }}
+    >
+      {isFailed ? <RefreshCw size={14} /> : <FileText size={14} />}
+      {isFailed ? `${label} 재발급` : `${label} 발급`}
+    </button>
+  );
+}
+
+type NestDetailModalProps = {
+  isOpen: boolean;
+  nestId: string | null;
+  onClose: () => void;
+  onDeleted?: (nestId: string) => void;
+  onUpdated?: (nest: NestSummary) => void;
+};
+
+export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, onUpdated }: NestDetailModalProps) {
+  const { selectedNestId, selectNest } = useNest();
+
+  const [nest, setNest] = useState<NestSummary | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editForm, setEditForm] = useState<EditForm>({ name: '', memo: '' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [issuingRegistry, setIssuingRegistry] = useState(false);
+  const [issuingLedger, setIssuingLedger] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !nestId) {
+      setNest(null);
+      setIsEditing(false);
+      setErrorMessage('');
+      setStatusMessage('');
+      setShowDeleteConfirm(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    nestsAPI.get(nestId).then((data) => {
+      if (cancelled) return;
+      setNest(data);
+    }).catch((err) => {
+      if (!cancelled) setErrorMessage(formatApiError(err));
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [isOpen, nestId]);
+
+  if (!isOpen || !nestId) return null;
+
+  const startEditing = () => {
+    if (!nest) return;
+    setEditForm({ name: nest.name, memo: nest.memo ?? '' });
+    setErrorMessage('');
+    setStatusMessage('');
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setIsEditing(false);
+    setErrorMessage('');
+  };
+
+  const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!nest) return;
+    setErrorMessage('');
+    if (!editForm.name.trim()) { setErrorMessage('둥지 이름을 입력해 주세요.'); return; }
+    setIsSubmitting(true);
+    try {
+      const updated = await nestsAPI.update(nestId!, {
+        name: editForm.name.trim(),
+        memo: editForm.memo.trim() || null,
+      });
+      setNest(updated);
+      setIsEditing(false);
+      setStatusMessage('둥지 정보를 수정했어요.');
+      onUpdated?.(updated);
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsSubmitting(true);
+    setShowDeleteConfirm(false);
+    try {
+      await nestsAPI.remove(nestId!);
+      if (selectedNestId === nestId) selectNest(null);
+      onDeleted?.(nestId!);
+      onClose();
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleIssue = async (docType: 'registry' | 'ledger') => {
+    const setIssuing = docType === 'registry' ? setIssuingRegistry : setIssuingLedger;
+    setIssuing(true);
+    try {
+      await analysisAPI.requestIssuance(nestId!, docType);
+      const updated = await nestsAPI.get(nestId!);
+      setNest(updated);
+      setStatusMessage(`${docType === 'registry' ? '등기부등본' : '건축물대장'} 발급을 요청했어요.`);
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    } finally {
+      setIssuing(false);
+    }
+  };
+
+  const propertyTypeLabel = nest?.property_type ? PROPERTY_TYPE_LABELS[nest.property_type] : '미설정';
+  const contractTypeLabel = nest ? CONTRACT_TYPE_LABELS[nest.contract_type] : '';
+
+  return (
+    <>
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          overflow: 'auto',
+        }}
+        onClick={() => { if (!isSubmitting) onClose(); }}
+      >
+        <div
+          style={{
+            backgroundColor: COLORS.card,
+            borderRadius: '24px',
+            maxWidth: '520px',
+            width: '100%',
+            maxHeight: '90vh',
+            overflow: 'auto',
+            padding: '32px 28px',
+            boxShadow: '0 24px 56px rgba(0,0,0,0.28)',
+            position: 'relative',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* 우상단 버튼 */}
+          <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={isSubmitting}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                color: '#e53e3e',
+                padding: '4px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '12px',
+                fontWeight: 700,
+              }}
+            >
+              <Trash2 size={14} />
+              삭제
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                color: COLORS.textSub,
+                padding: '4px',
+              }}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          {loading && (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <p style={{ color: COLORS.textSub, fontSize: '14px' }}>불러오는 중...</p>
+            </div>
+          )}
+
+          {!loading && errorMessage && !nest && (
+            <div style={{ textAlign: 'center', padding: '40px 0' }}>
+              <p style={{ color: COLORS.errorText, fontSize: '14px' }}>{errorMessage}</p>
+            </div>
+          )}
+
+          {!loading && nest && (
+            <>
+              {/* 헤더 */}
+              <div style={{ marginBottom: '20px', paddingRight: '80px' }}>
+                <h2 style={{ margin: '0 0 4px', color: COLORS.textMain, fontSize: '20px', fontWeight: 800 }}>
+                  {nest.name}
+                </h2>
+                <p style={{ margin: '0 0 8px', color: COLORS.textSub, fontSize: '13px', lineHeight: 1.5 }}>
+                  {nest.address_road}
+                </p>
+                {/* 보증금 / 월세 */}
+                <p style={{ margin: 0, color: COLORS.textMain, fontSize: '14px', fontWeight: 700 }}>
+                  보증금 {formatManwonToKorean(nest.deposit / 10000) || '-'}
+                  <span style={{ color: COLORS.border, margin: '0 8px' }}>|</span>
+                  월세 {formatManwonToKorean(nest.rent / 10000) || '-'}
+                </p>
+              </div>
+
+              {/* 둥지 정보 */}
+              <div style={{ marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <h3 style={{ margin: 0, color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>둥지 정보</h3>
+                  {!isEditing && (
+                    <button
+                      onClick={startEditing}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: COLORS.primary,
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: '2px 6px',
+                      }}
+                    >
+                      <Pencil size={12} />
+                      수정
+                    </button>
+                  )}
+                </div>
+
+                {isEditing ? (
+                  <form onSubmit={handleEditSubmit} style={{ display: 'grid', gap: '12px' }}>
+                    <p style={{ margin: 0, color: COLORS.errorText, fontSize: '11px', lineHeight: 1.5 }}>
+                      둥지 이름과 메모만 수정할 수 있어요. 다른 항목을 변경하려면 둥지를 새로 등록해 주세요.
+                    </p>
+                    <div>
+                      <label style={labelStyle}>둥지 이름</label>
+                      <input
+                        value={editForm.name}
+                        onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                    <div>
+                      <label style={labelStyle}>메모</label>
+                      <textarea
+                        value={editForm.memo}
+                        onChange={(e) => setEditForm((f) => ({ ...f, memo: e.target.value }))}
+                        rows={2}
+                        style={{ width: '100%', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, padding: '12px 14px', color: COLORS.textMain, fontSize: '14px', lineHeight: 1.5, boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }}
+                      />
+                    </div>
+                    {errorMessage && (
+                      <div style={{ padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
+                    )}
+                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={cancelEditing} disabled={isSubmitting}
+                        style={{ minHeight: '38px', padding: '0 14px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <X size={12} /> 취소
+                      </button>
+                      <button type="submit" disabled={isSubmitting}
+                        style={{ minHeight: '38px', padding: '0 14px', borderRadius: RADII.md, border: 'none', backgroundColor: COLORS.primary, color: COLORS.white, fontSize: '13px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <Save size={12} /> {isSubmitting ? '저장 중...' : '저장'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      <div>
+                        <div style={labelStyle}>건물 유형</div>
+                        <div style={fieldStyle}>{propertyTypeLabel}</div>
+                      </div>
+                      <div>
+                        <div style={labelStyle}>계약 유형</div>
+                        <div style={fieldStyle}>{contractTypeLabel}</div>
+                      </div>
+                    </div>
+                    {nest.exclusive_area != null && (
+                      <div>
+                        <div style={labelStyle}>전용면적</div>
+                        <div style={fieldStyle}>{nest.exclusive_area}㎡</div>
+                      </div>
+                    )}
+                    <div>
+                      <div style={labelStyle}>메모</div>
+                      <div style={fieldStyle}>{nest.memo || '-'}</div>
+                    </div>
+                    <div>
+                      <div style={labelStyle}>등록일</div>
+                      <div style={fieldStyle}>{formatDate(nest.created_at)}</div>
+                    </div>
+                  </div>
+                )}
+
+                {statusMessage && !isEditing && (
+                  <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.successBg, color: COLORS.successText, fontSize: '12px' }}>{statusMessage}</div>
+                )}
+              </div>
+
+              {/* 문서 관리 */}
+              <div style={{ marginBottom: '20px' }}>
+                <h3 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>문서 관리</h3>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <DocumentButton
+                    label="등기부등본"
+                    status={nest.latest_registry_status}
+                    fileUrl={nest.latest_registry_file_url}
+                    onIssue={() => void handleIssue('registry')}
+                    isIssuing={issuingRegistry}
+                  />
+                  <DocumentButton
+                    label="건축물대장"
+                    status={nest.latest_ledger_status}
+                    fileUrl={nest.latest_ledger_file_url}
+                    onIssue={() => void handleIssue('ledger')}
+                    isIssuing={issuingLedger}
+                  />
+                </div>
+              </div>
+
+
+              {errorMessage && !isEditing && (
+                <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 삭제 확인 모달 */}
+      {showDeleteConfirm && (
+        <div
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
+          onClick={() => setShowDeleteConfirm(false)}
+        >
+          <div
+            style={{ backgroundColor: COLORS.card, borderRadius: '20px', maxWidth: '380px', width: '100%', padding: '28px 24px 20px', boxShadow: '0 20px 48px rgba(0,0,0,0.28)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 8px', color: COLORS.textMain, fontSize: '18px', fontWeight: 800 }}>둥지를 삭제할까요?</h3>
+            <p style={{ margin: '0 0 18px', color: COLORS.textSub, fontSize: '13px', lineHeight: 1.6 }}>
+              체크리스트와 발급 기록이 함께 삭제되며 복구할 수 없어요.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setShowDeleteConfirm(false)}
+                disabled={isSubmitting}
+                style={{ minHeight: '40px', padding: '0 16px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                취소
+              </button>
+              <button
+                onClick={() => void handleDelete()}
+                disabled={isSubmitting}
+                style={{ minHeight: '40px', padding: '0 16px', borderRadius: RADII.md, border: 'none', backgroundColor: COLORS.error, color: COLORS.white, fontSize: '13px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1 }}
+              >
+                {isSubmitting ? '삭제 중...' : '삭제하기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </>
+  );
+}

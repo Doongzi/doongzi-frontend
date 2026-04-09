@@ -4,9 +4,8 @@ import ChecklistPage from './pages/ChecklistPage';
 import ScanPage from './pages/ScanPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
-import ProfilePage from './pages/ProfilePage';
-import ProfileNestCreatePage from './pages/ProfileNestCreatePage';
-import ProfileNestDetailPage from './pages/ProfileNestDetailPage';
+import NestSelectPage from './pages/NestSelectPage';
+import NestDetailRedirect from './routes/NestDetailRedirect';
 import { AuthProvider } from './context/AuthContext';
 import { NestProvider } from './context/NestContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -19,14 +18,19 @@ function AppContent() {
       <Route path={routes.home} element={<HomePage />} />
       <Route path={routes.login} element={<LoginPage />} />
       <Route path={routes.signup} element={<SignupPage />} />
-      <Route path={routes.profileNestNew} element={<ProfileNestCreatePage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path={routes.checklist} element={<ChecklistPage />} />
+        <Route path={routes.nests} element={<NestSelectPage />} />
+        <Route path={routes.nestDetail} element={<NestDetailRedirect />} />
+        <Route path={routes.nestChecklist} element={<ChecklistPage />} />
         <Route path={routes.scan} element={<ScanPage />} />
-        <Route path={routes.profile} element={<ProfilePage />} />
-        <Route path={routes.profileNestDetail} element={<ProfileNestDetailPage />} />
       </Route>
-      <Route path={routes.legacyMyPage} element={<Navigate to={routes.profile} replace />} />
+
+      {/* 레거시 리다이렉트 */}
+      <Route path={routes.profile} element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.profileNestNew} element={<Navigate to={routes.nests} replace />} />
+      <Route path="/profile/nests/:nestId" element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.legacyMyPage} element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.checklist} element={<Navigate to={routes.nests} replace />} />
       <Route path="*" element={<Navigate to={routes.home} replace />} />
     </Routes>
   );
