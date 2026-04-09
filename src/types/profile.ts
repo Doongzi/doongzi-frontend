@@ -29,6 +29,8 @@ export interface UpdateMeRequest {
   profile_url?: string | null;
 }
 
+export type IssuanceStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+
 export interface NestSummary {
   id: string;
   user_id: string;
@@ -42,8 +44,19 @@ export interface NestSummary {
   rent: number;
   exclusive_area: number | null;
   memo: string | null;
+  is_violation_building: boolean | null;
   created_at: string;
   updated_at: string | null;
+
+  // 최신 발급 상태
+  latest_registry_task_id?: string | null;
+  latest_registry_status?: IssuanceStatus | null;
+  latest_ledger_task_id?: string | null;
+  latest_ledger_status?: IssuanceStatus | null;
+
+  // 파일 URL (상세 전용)
+  latest_registry_file_url?: string | null;
+  latest_ledger_file_url?: string | null;
 }
 
 export interface CreateNestRequest {
