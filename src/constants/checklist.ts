@@ -493,7 +493,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       "확정일자가 생기면 집이 경매로 넘어가도 내 보증금을 돌려받을 우선순위(우선변제권)가 확보돼요.",
     lockedMessage: null,
     buttons: [
-      { label: '임대차신고제 신고하기', url: 'https://rtms.molit.go.kr/', type: 'primary' },
+      { label: '임대차신고제 신고하기', url: 'https://rtms.molit.go.kr/', type: 'secondary' },
     ],
   },
 
