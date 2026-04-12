@@ -13,8 +13,6 @@ export const env = {
   apiBaseUrl,
   apiTimeout: parseTimeout(import.meta.env.VITE_API_TIMEOUT, 180000),
   debug: import.meta.env.VITE_DEBUG === 'true',
-  legacyScanWebhookUrl: '/api/scan',
-  legacyChecklistWebhookUrl: '/api/checklist',
   devNestId,
 };
 

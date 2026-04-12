@@ -1,5 +1,5 @@
 import { apiClient } from './index';
-import type { ApiEnvelope, UpdateMeRequest, UserProfile } from '../types';
+import type { ApiEnvelope, UserProfile } from '../types';
 
 const unwrapRequiredResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
@@ -18,11 +18,6 @@ export interface ProfileImagePresignedUrlData {
 export const usersAPI = {
   getMe: async (): Promise<UserProfile> => {
     const response = await apiClient.get<ApiEnvelope<UserProfile>>('/users/me');
-    return unwrapRequiredResponseData(response.data);
-  },
-
-  updateMe: async (payload: UpdateMeRequest): Promise<UserProfile> => {
-    const response = await apiClient.patch<ApiEnvelope<UserProfile>>('/users/me', payload);
     return unwrapRequiredResponseData(response.data);
   },
 

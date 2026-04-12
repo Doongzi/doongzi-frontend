@@ -1,7 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import ChecklistPage from './pages/ChecklistPage';
-import ScanPage from './pages/ScanPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import NestSelectPage from './pages/NestSelectPage';
@@ -22,7 +21,6 @@ function AppContent() {
         <Route path={routes.nests} element={<NestSelectPage />} />
         <Route path={routes.nestDetail} element={<NestDetailRedirect />} />
         <Route path={routes.nestChecklist} element={<ChecklistPage />} />
-        <Route path={routes.scan} element={<ScanPage />} />
       </Route>
 
       {/* 레거시 리다이렉트 */}

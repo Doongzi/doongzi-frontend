@@ -88,4 +88,3 @@ const createClient = (baseURL: string | undefined, label: string) => {
 };
 
 export const apiClient = createClient(env.apiBaseUrl, 'api');
-export const legacyApiClient = createClient(undefined, 'legacy-api');
