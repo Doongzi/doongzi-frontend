@@ -2,11 +2,18 @@ import axios, { AxiosHeaders, type AxiosInstance, type InternalAxiosRequestConfi
 import { env } from '../config/env';
 
 type AccessTokenResolver = () => string | null | undefined;
+type TokenRefreshHandler = () => Promise<string | null>;
+type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 let accessTokenResolver: AccessTokenResolver | null = null;
+let tokenRefreshHandler: TokenRefreshHandler | null = null;
 
 export const setAccessTokenResolver = (resolver: AccessTokenResolver | null) => {
   accessTokenResolver = resolver;
+};
+
+export const setTokenRefreshHandler = (handler: TokenRefreshHandler | null) => {
+  tokenRefreshHandler = handler;
 };
 
 const formatUrl = (config: InternalAxiosRequestConfig) => {
@@ -58,7 +65,7 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
 
       return response;
     },
-    (error) => {
+    async (error) => {
       if (env.debug) {
         console.error(
           `[${label}] response error`,
@@ -66,6 +73,21 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
           error.message,
           error.response?.data
         );
+      }
+
+      const config = error.config as RetryableConfig | undefined;
+
+      if (error.response?.status === 401 && config && !config._retried && tokenRefreshHandler) {
+        config._retried = true;
+
+        const newToken = await tokenRefreshHandler();
+
+        if (newToken) {
+          const headers = AxiosHeaders.from(config.headers);
+          headers.set('Authorization', `Bearer ${newToken}`);
+          config.headers = headers;
+          return client(config);
+        }
       }
 
       return Promise.reject(error);
