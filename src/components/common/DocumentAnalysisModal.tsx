@@ -910,6 +910,7 @@ export default function DocumentAnalysisModal({
           <div style={{ flex: 1, overflow: 'hidden' }}>
             <iframe
               srcDoc={reportHtml}
+              sandbox="allow-same-origin"
               style={{
                 width: '100%',
                 height: '100%',
