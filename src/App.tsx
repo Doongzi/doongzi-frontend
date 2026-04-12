@@ -1,5 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import HomePage from './pages/HomePage';
+import LandingPage from './pages/LandingPage';
 import ChecklistPage from './pages/ChecklistPage';
 import ScanPage from './pages/ScanPage';
 import LoginPage from './pages/LoginPage';
@@ -15,7 +15,7 @@ import { routes } from './routes/paths';
 function AppContent() {
   return (
     <Routes>
-      <Route path={routes.home} element={<HomePage />} />
+      <Route path={routes.home} element={<LandingPage />} />
       <Route path={routes.login} element={<LoginPage />} />
       <Route path={routes.signup} element={<SignupPage />} />
       <Route element={<ProtectedRoute />}>
