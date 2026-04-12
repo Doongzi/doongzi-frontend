@@ -111,7 +111,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     if (isLoggedIn) {
       fetchUnreadCount();
-      connectSSE(handleSSEMessage);
+      connectSSE(handleSSEMessage, fetchUnreadCount);
     } else {
       disconnectSSE();
       setUnreadCount(0);
