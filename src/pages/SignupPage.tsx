@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios';
 import { CalendarDays, Lock, Mail, Shuffle, User } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authAPI } from '../api/auth';
+import { authAPI, createAuthSession } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
@@ -105,7 +105,7 @@ const helperTextStyle: CSSProperties = {
 
 export default function SignupPage() {
   const navigate = useNavigate();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, login } = useAuth();
   const [nickname, setNickname] = useState('');
   const [email, setEmail] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
@@ -261,13 +261,14 @@ export default function SignupPage() {
     setIsSubmitting(true);
 
     try {
-      await authAPI.signup({
+      const signupData = await authAPI.signup({
         email: email.trim(),
         password,
         nickname: nickname.trim(),
         birth,
       });
 
+      login(createAuthSession(signupData));
       navigate(routes.nests, {
         replace: true,
         state: { openCreateModal: true },
