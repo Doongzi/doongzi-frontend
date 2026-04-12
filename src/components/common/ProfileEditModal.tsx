@@ -117,11 +117,14 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     setErrorMessage('');
     try {
       const presigned = await usersAPI.getProfileImagePresignedUrl(file.type);
-      await fetch(presigned.upload_url, {
+      const uploadResponse = await fetch(presigned.upload_url, {
         method: 'PUT',
         headers: { 'Content-Type': file.type },
         body: file,
       });
+      if (!uploadResponse.ok) {
+        throw new Error('프로필 이미지 업로드에 실패했습니다.');
+      }
       await usersAPI.updateProfileImage(presigned.profile_url, presigned.s3_key);
       setUser((prev) => prev ? { ...prev, profile_url: presigned.profile_url } : prev);
       setSuccessMessage('프로필 사진을 변경했어요.');
