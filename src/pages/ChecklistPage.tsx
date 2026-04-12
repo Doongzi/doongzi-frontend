@@ -59,7 +59,6 @@ export default function ChecklistPage() {
     currentTabProgress,
     isAllCompleted,
     isExportingPDF,
-    isSendingEmail,
     actionNotice,
     setActionNotice,
     toggleItem,
@@ -67,7 +66,6 @@ export default function ChecklistPage() {
     isGroupCompleted,
     toggleExpand,
     handleExportPDF,
-    handleSendEmail,
   } = useChecklistPageState({
     nestId: nestId ?? null,
   });
@@ -154,10 +152,8 @@ export default function ChecklistPage() {
             currentTabProgress={currentTabProgress}
             isAllCompleted={isAllCompleted}
             isExportingPDF={isExportingPDF}
-            isSendingEmail={isSendingEmail}
-actionNotice={actionNotice}
+            actionNotice={actionNotice}
             onExportPDF={handleExportPDF}
-            onSendEmail={handleSendEmail}
             onTabChange={setActiveTab}
             colors={CHECKLIST_SUMMARY_COLORS}
           />

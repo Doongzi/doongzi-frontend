@@ -25,13 +25,6 @@ export const checklistAPI = {
     throw new Error('PDF 내보내기 기능은 현재 준비 중입니다.');
   },
 
-  sendEmail: async (
-    _email: string,
-    _checklistData: ChecklistTab[],
-  ): Promise<{ success: boolean; message: string }> => {
-    throw new Error('이메일 전송 기능은 현재 준비 중입니다.');
-  },
-
   checkInsurance: async (
     _registryFile: File,
     _buildingFile: File,

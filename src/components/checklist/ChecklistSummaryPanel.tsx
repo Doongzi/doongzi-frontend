@@ -1,4 +1,4 @@
-import { Download, Mail } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type {
   ActionNotice,
   ChecklistSummaryColors,
@@ -13,18 +13,14 @@ type ChecklistSummaryPanelProps = {
   currentTabProgress: number;
   isAllCompleted: boolean;
   isExportingPDF: boolean;
-  isSendingEmail: boolean;
   actionNotice: ActionNotice | null;
   onExportPDF: () => void;
-  onSendEmail: () => void;
   onTabChange: (tabId: ChecklistTabId) => void;
   colors: ChecklistSummaryColors;
 };
 
 const TITLE = '전월세 계약 체크리스트';
 const EXPORTING_LABEL = '생성 중...';
-const SENDING_LABEL = '전송 중...';
-const MAIL_LABEL = '메일';
 const PROGRESS_ALT = '진행 중 아이콘';
 const NEST_ALT = '둥지 아이콘';
 const COMPLETE_LABEL = '완료';
@@ -38,10 +34,8 @@ export default function ChecklistSummaryPanel({
   currentTabProgress,
   isAllCompleted,
   isExportingPDF,
-  isSendingEmail,
   actionNotice,
   onExportPDF,
-  onSendEmail,
   onTabChange,
   colors,
 }: ChecklistSummaryPanelProps) {
@@ -113,45 +107,6 @@ export default function ChecklistSummaryPanel({
                 <>
                   <Download size={14} />
                   PDF
-                </>
-              )}
-            </button>
-            <button
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 16px',
-                backgroundColor: colors.primary,
-                border: 'none',
-                borderRadius: '20px',
-                color: '#FFFFFF',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: isSendingEmail ? 'not-allowed' : 'pointer',
-                opacity: isSendingEmail ? 0.7 : 1,
-              }}
-              onClick={onSendEmail}
-              disabled={isSendingEmail}
-            >
-              {isSendingEmail ? (
-                <>
-                  <div
-                    style={{
-                      width: '14px',
-                      height: '14px',
-                      border: '2px solid #FFFFFF',
-                      borderTopColor: 'transparent',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite',
-                    }}
-                  />
-                  {SENDING_LABEL}
-                </>
-              ) : (
-                <>
-                  <Mail size={14} />
-                  {MAIL_LABEL}
                 </>
               )}
             </button>

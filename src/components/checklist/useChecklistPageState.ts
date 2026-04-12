@@ -44,7 +44,6 @@ export default function useChecklistPageState({
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const groupsInitialized = useRef(false);
   const [isExportingPDF, setIsExportingPDF] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
 
   const serverChecklist = useServerChecklist(nestId ?? null);
@@ -134,40 +133,6 @@ export default function useChecklistPageState({
     }
   };
 
-  const handleSendEmail = async () => {
-    setActionNotice(null);
-    setIsSendingEmail(true);
-
-    try {
-      const result = await checklistAPI.sendEmail('user@example.com', checklist);
-
-      if (result.success) {
-        setActionNotice({
-          kind: 'success',
-          message:
-            result.message ||
-            '이메일 전송 요청을 완료했습니다.',
-        });
-      } else {
-        setActionNotice({
-          kind: 'error',
-          message:
-            result.message ||
-            '이메일 전송에 실패했습니다.',
-        });
-      }
-    } catch (error) {
-      console.error('이메일 전송 실패:', error);
-      setActionNotice({
-        kind: 'error',
-        message:
-          '이메일 전송 중 오류가 발생했습니다.',
-      });
-    } finally {
-      setIsSendingEmail(false);
-    }
-  };
-
   return {
     activeTab,
     setActiveTab,
@@ -179,7 +144,6 @@ export default function useChecklistPageState({
     currentTabProgress,
     isAllCompleted,
     isExportingPDF,
-    isSendingEmail,
     actionNotice,
     setActionNotice,
     toggleItem,
@@ -187,6 +151,5 @@ export default function useChecklistPageState({
     isGroupCompleted,
     toggleExpand,
     handleExportPDF,
-    handleSendEmail,
   };
 }
