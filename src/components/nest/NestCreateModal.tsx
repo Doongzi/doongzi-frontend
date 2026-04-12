@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { nestAddressAPI } from '../../api/nestAddress';
 import { nestsAPI } from '../../api/nests';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';

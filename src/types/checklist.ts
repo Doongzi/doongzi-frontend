@@ -1,6 +1,6 @@
 import type { BaseResponse } from './common';
 
-export type RiskLevel = 'safe' | 'warning' | 'danger';
+export type RiskLevel = 'safe' | 'warning' | 'danger' | 'unknown';
 
 export interface RiskCheckResponse extends BaseResponse {
   result: {
