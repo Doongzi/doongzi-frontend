@@ -2,7 +2,6 @@ import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
-import { env } from '../../config/env';
 import type {
   AnalysisDocumentType,
   IssuanceStatusData,
@@ -131,7 +130,7 @@ export default function DocumentAnalysisModal({
 
   const title = DOCUMENT_LABELS[docType];
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
-  const activeNestId = nestId || env.devNestId;
+  const activeNestId = nestId;
   const isIssuancePreferred = preferredAction === 'issuance';
   const canUseBackendIssuance = Boolean(backendIssuanceType && activeNestId);
 

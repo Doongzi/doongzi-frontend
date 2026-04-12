@@ -194,6 +194,7 @@ export default function ChecklistPage() {
 
       <InsuranceCheckModal
         isOpen={isInsuranceModalOpen}
+        nestId={nestId ?? null}
         onClose={closeInsuranceModal}
       />
 

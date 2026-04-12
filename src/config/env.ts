@@ -7,13 +7,11 @@ const parseTimeout = (value: string | undefined, fallback: number) => {
 };
 
 const apiBaseUrl = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL || '/api/v1');
-const devNestId = import.meta.env.VITE_DEV_NEST_ID?.trim() || '';
 
 export const env = {
   apiBaseUrl,
   apiTimeout: parseTimeout(import.meta.env.VITE_API_TIMEOUT, 180000),
   debug: import.meta.env.VITE_DEBUG === 'true',
-  devNestId,
 };
 
 export const validateEnv = () => {
@@ -36,7 +34,6 @@ export const validateEnv = () => {
     console.info('Frontend config:', {
       apiBaseUrl: env.apiBaseUrl,
       apiTimeout: env.apiTimeout,
-devNestId: env.devNestId || '(not set)',
     });
   }
 

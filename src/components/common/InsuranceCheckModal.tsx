@@ -14,12 +14,12 @@ import {
 } from 'lucide-react';
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI } from '../../api/checklist';
-import { env } from '../../config/env';
 import type { AnalysisDocumentType, IssuanceStatusData, IssuanceTaskStatus } from '../../types/analysis';
 import type { InsuranceCheckItem } from '../../types/checklist';
 
 interface InsuranceCheckModalProps {
   isOpen: boolean;
+  nestId: string | null;
   onClose: () => void;
 }
 
@@ -89,6 +89,7 @@ const getStatusLabel = (status?: IssuanceTaskStatus | null) =>
 
 export default function InsuranceCheckModal({
   isOpen,
+  nestId,
   onClose,
 }: InsuranceCheckModalProps) {
   const [deposit, setDeposit] = useState('');
@@ -192,10 +193,10 @@ export default function InsuranceCheckModal({
   };
 
   const handleIssueFile = async (type: InsuranceDocumentType) => {
-    if (!env.devNestId) {
+    if (!nestId) {
       setNotice({
         kind: 'error',
-        message: 'VITE_DEV_NEST_ID가 설정되지 않아 dev 문서 발급 보조 기능을 사용할 수 없습니다.',
+        message: '둥지가 선택되지 않아 문서 발급 기능을 사용할 수 없습니다.',
       });
       return;
     }
@@ -212,7 +213,7 @@ export default function InsuranceCheckModal({
 
     try {
       const documentType = DOCUMENT_ISSUANCE_TYPE[type];
-      const request = await analysisAPI.requestIssuance(env.devNestId, documentType);
+      const request = await analysisAPI.requestIssuance(nestId, documentType);
 
       if (issuanceRunRef.current !== runId) {
         return;
@@ -228,7 +229,7 @@ export default function InsuranceCheckModal({
         },
       }));
 
-      const status = await pollIssuanceUntilSettled(env.devNestId, documentType, request.task_id, {
+      const status = await pollIssuanceUntilSettled(nestId, documentType, request.task_id, {
         shouldContinue: () => issuanceRunRef.current === runId,
         onStatus: (nextStatus) => {
           setIssuanceStatus((prev) => ({
@@ -543,9 +544,9 @@ export default function InsuranceCheckModal({
               margin: 0,
             }}
           >
-            {env.devNestId
+            {nestId
               ? '등기부등본과 건축물대장을 백엔드 발급 API로 가져와 업로드 슬롯에 채우는 테스트용 보조 기능입니다. 보증보험 점검 자체는 여전히 아래의 레거시 흐름을 사용합니다.'
-              : 'VITE_DEV_NEST_ID가 설정되지 않아 dev 문서 발급 보조 기능은 비활성화되어 있습니다.'}
+              : '둥지가 선택되지 않아 문서 발급 보조 기능은 비활성화되어 있습니다.'}
           </p>
 
           {issuanceStatus.registry || issuanceStatus.building ? (
@@ -582,32 +583,32 @@ export default function InsuranceCheckModal({
         >
           <button
             onClick={() => handleIssueFile('registry')}
-            disabled={!env.devNestId || isIssuing.registry}
+            disabled={!nestId || isIssuing.registry}
             style={{
               padding: '12px 14px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: !env.devNestId || isIssuing.registry ? '#CCCCCC' : COLORS.primary,
+              backgroundColor: !nestId || isIssuing.registry ? '#CCCCCC' : COLORS.primary,
               color: '#FFFFFF',
               fontSize: '13px',
               fontWeight: '600',
-              cursor: !env.devNestId || isIssuing.registry ? 'not-allowed' : 'pointer',
+              cursor: !nestId || isIssuing.registry ? 'not-allowed' : 'pointer',
             }}
           >
             {isIssuing.registry ? '등기부등본 발급 중...' : '등기부등본 발급'}
           </button>
           <button
             onClick={() => handleIssueFile('building')}
-            disabled={!env.devNestId || isIssuing.building}
+            disabled={!nestId || isIssuing.building}
             style={{
               padding: '12px 14px',
               borderRadius: '8px',
               border: 'none',
-              backgroundColor: !env.devNestId || isIssuing.building ? '#CCCCCC' : COLORS.primary,
+              backgroundColor: !nestId || isIssuing.building ? '#CCCCCC' : COLORS.primary,
               color: '#FFFFFF',
               fontSize: '13px',
               fontWeight: '600',
-              cursor: !env.devNestId || isIssuing.building ? 'not-allowed' : 'pointer',
+              cursor: !nestId || isIssuing.building ? 'not-allowed' : 'pointer',
             }}
           >
             {isIssuing.building ? '건축물대장 발급 중...' : '건축물대장 발급'}
