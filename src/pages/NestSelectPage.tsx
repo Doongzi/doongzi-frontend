@@ -24,6 +24,7 @@ export default function NestSelectPage() {
 
   const [nests, setNests] = useState<NestSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -31,12 +32,13 @@ export default function NestSelectPage() {
   const [detailNestId, setDetailNestId] = useState<string | null>(null);
 
   const fetchNests = useCallback(async () => {
+    setFetchError(false);
     try {
       const data = await nestsAPI.list();
       setNests(data);
       setPage(0);
     } catch {
-      // 로딩 실패 시 빈 목록 유지
+      setFetchError(true);
     } finally {
       setIsLoading(false);
     }
@@ -135,10 +137,33 @@ export default function NestSelectPage() {
             textAlign: 'center',
           }}
         >
-          {nests.length === 0 ? '아직 등록된 둥지가 없어요' : '어느 둥지를 확인할까요?'}
+          {fetchError ? '둥지 목록을 불러오지 못했어요' : nests.length === 0 ? '아직 등록된 둥지가 없어요' : '어느 둥지를 확인할까요?'}
         </h1>
 
-        {nests.length === 0 ? (
+        {fetchError ? (
+          /* 에러 상태 */
+          <div style={{ textAlign: 'center' }}>
+            <p style={{ color: COLORS.textSub, fontSize: '14px', marginBottom: '20px' }}>
+              네트워크 상태를 확인하고 다시 시도해 주세요.
+            </p>
+            <button
+              onClick={() => void fetchNests()}
+              style={{
+                minHeight: '52px',
+                padding: '0 28px',
+                borderRadius: RADII.lg,
+                border: 'none',
+                backgroundColor: COLORS.primary,
+                color: COLORS.white,
+                fontSize: '16px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              다시 불러오기
+            </button>
+          </div>
+        ) : nests.length === 0 ? (
           /* 빈 상태 */
           <div style={{ textAlign: 'center' }}>
             <div
