@@ -93,11 +93,16 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   // SSE 메시지 수신 핸들러
   const handleSSEMessage = useCallback((notification: NotificationData) => {
-    setNotifications((prev) => [notification, ...prev]);
-    setTotal((prev) => prev + 1);
-    if (!notification.is_read) {
-      setUnreadCount((prev) => prev + 1);
-    }
+    setNotifications((prev) => {
+      if (prev.some((n) => n.id === notification.id)) {
+        return prev;
+      }
+      if (!notification.is_read) {
+        setUnreadCount((c) => c + 1);
+      }
+      setTotal((t) => t + 1);
+      return [notification, ...prev];
+    });
   }, []);
 
   // 로그인 상태에 따라 SSE 연결/해제 + 초기 데이터 로드
