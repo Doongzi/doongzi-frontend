@@ -91,6 +91,7 @@ const getRiskIcon = (level: RiskLevel) => {
 };
 
 const getNeedleAngle = (ratio: number) => {
+  if (!Number.isFinite(ratio)) return -90;
   const normalizedRatio = Math.min(Math.max(ratio, 0), 100);
   return -90 + normalizedRatio * 1.8;
 };
@@ -521,7 +522,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       lineHeight: '1',
                     }}
                   >
-                    {result.ratio.toFixed(1)}%
+                    {Number.isFinite(result.ratio) ? result.ratio.toFixed(1) : '-'}%
                   </div>
                   <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
                     입력 기반 전세 위험 비율
