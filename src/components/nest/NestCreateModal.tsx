@@ -107,6 +107,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
   const [isSavingNest, setIsSavingNest] = useState(false);
   const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [showAddressConfirm, setShowAddressConfirm] = useState(false);
+  const isNameManuallyEdited = useRef(false);
 
   // 모달이 열릴 때마다 폼 초기화
   useEffect(() => {
@@ -119,6 +120,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       setStatusMessage('');
       setIsAddressVerified(false);
       setShowAddressConfirm(false);
+      isNameManuallyEdited.current = false;
     }
   }, [isOpen]);
 
@@ -132,6 +134,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const updateField = <Key extends keyof FormState>(key: Key, value: FormState[Key]) => {
     setForm((current) => ({ ...current, [key]: value }));
+    if (key === 'name') isNameManuallyEdited.current = true;
     if (key === 'addressDetail') resetAddressVerificationState();
   };
 
@@ -145,7 +148,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       resetAddressVerificationState();
       setForm((current) => ({
         ...current,
-        name: current.name.trim() ? current.name : suggestNestName(result),
+        name: isNameManuallyEdited.current ? current.name : suggestNestName(result),
         addressRoad: result.roadAddress || result.address,
       }));
       setStatusMessage(
