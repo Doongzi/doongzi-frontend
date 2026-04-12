@@ -310,6 +310,28 @@ export default function DocumentAnalysisModal({
         error_code: null,
       });
 
+      // 이미 발급 완료된 task를 재사용한 경우 polling 없이 바로 상태 조회
+      if (request.status === 'SUCCESS') {
+        const existingStatus = await analysisAPI.getIssuanceStatus(
+          activeNestId, backendIssuanceType, request.task_id,
+        );
+        if (issuanceRunRef.current !== runId) return;
+        setIssuanceStatus(existingStatus);
+        if (existingStatus.file_url) {
+          setIssuedDocumentUrl(existingStatus.file_url);
+          setNotice({
+            kind: 'success',
+            message: `${title} 발급이 이미 완료되어 있습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
+          });
+        } else {
+          setNotice({
+            kind: 'error',
+            message: `${title} 발급 완료 상태이나 파일을 찾을 수 없습니다.`,
+          });
+        }
+        return;
+      }
+
       const status = await pollIssuanceUntilSettled(
         activeNestId,
         backendIssuanceType,
