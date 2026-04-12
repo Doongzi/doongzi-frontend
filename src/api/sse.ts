@@ -40,13 +40,16 @@ async function _connect(onMessage: SSEMessageHandler, onReconnect?: () => void, 
     return;
   }
 
-  if (isReconnect) {
-    onReconnect?.();
-  }
-
   const url = `${env.apiBaseUrl}/notifications/stream?ticket=${encodeURIComponent(ticket)}`;
   const es = new EventSource(url);
   eventSource = es;
+
+  if (isReconnect) {
+    es.onopen = () => {
+      onReconnect?.();
+      es.onopen = null;
+    };
+  }
 
   es.onmessage = (event) => {
     try {
@@ -69,10 +72,10 @@ async function _connect(onMessage: SSEMessageHandler, onReconnect?: () => void, 
     ticketRefreshTimer = setTimeout(() => _connect(onMessage, onReconnect, true), 3000);
   };
 
-  // TTL 만료 전에 새 ticket으로 재연결
+  // TTL 만료 전에 새 ticket으로 재연결 (정상 갱신이므로 isReconnect=false)
   ticketRefreshTimer = setTimeout(() => {
     es.close();
     eventSource = null;
-    _connect(onMessage, onReconnect, true);
+    _connect(onMessage, onReconnect, false);
   }, TICKET_REFRESH_INTERVAL_MS);
 }
