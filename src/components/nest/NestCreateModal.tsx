@@ -503,7 +503,6 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
                   lineHeight: 1.6,
                   boxSizing: 'border-box',
                   resize: 'vertical',
-                  fontFamily: 'inherit',
                 }}
               />
             </div>

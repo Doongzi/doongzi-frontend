@@ -886,7 +886,6 @@ export default function ProfileNestCreatePage() {
                   lineHeight: 1.6,
                   boxSizing: 'border-box',
                   resize: 'vertical',
-                  fontFamily: 'inherit',
                 }}
               />
             </div>
