@@ -38,7 +38,8 @@ type NotificationAction =
   | { type: 'MARK_READ'; id: string }
   | { type: 'DELETE'; id: string }
   | { type: 'SSE_MESSAGE'; notification: NotificationData }
-  | { type: 'RESET' };
+  | { type: 'RESET' }
+  | { type: 'FETCH_ERROR' };
 
 const initialState: NotificationState = {
   notifications: [],
@@ -100,6 +101,9 @@ function notificationReducer(state: NotificationState, action: NotificationActio
       };
     }
 
+    case 'FETCH_ERROR':
+      return { ...state, isLoading: false };
+
     case 'RESET':
       return initialState;
   }
@@ -128,10 +132,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     } catch {
       // 조회 실패 시 로딩만 해제
       if (mountedRef.current) {
-        dispatch({ type: 'FETCH_SUCCESS', notifications: state.notifications, total: state.total, page: state.page });
+        dispatch({ type: 'FETCH_ERROR' });
       }
     }
-  }, [state.notifications, state.total, state.page]);
+  }, []);
 
   // 미확인 수 조회
   const fetchUnreadCount = useCallback(async () => {
