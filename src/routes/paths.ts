@@ -5,7 +5,6 @@ export const routes = {
   nests: '/nests',
   nestDetail: '/nests/:nestId',
   nestChecklist: '/nests/:nestId/checklist',
-  scan: '/scan',
 
   // legacy (리다이렉트 전용)
   checklist: '/checklist',

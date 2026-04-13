@@ -1,6 +1,6 @@
 import type { BaseResponse } from './common';
 
-export type RiskLevel = 'safe' | 'warning' | 'danger';
+export type RiskLevel = 'safe' | 'warning' | 'danger' | 'unknown';
 
 export interface RiskCheckResponse extends BaseResponse {
   result: {
@@ -56,12 +56,6 @@ export interface InsuranceCheckResponse extends BaseResponse {
   results?: InsuranceCheckItem[];
   details?: string;
 }
-
-export interface ExportPDFResponse extends BaseResponse {
-  pdfUrl?: string;
-}
-
-export interface SendEmailResponse extends BaseResponse {}
 
 export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
 

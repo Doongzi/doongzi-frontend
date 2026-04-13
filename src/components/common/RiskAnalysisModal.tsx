@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, Shield, TrendingUp, X } from 'lucide-react';
+import { AlertTriangle, HelpCircle, Shield, TrendingUp, X } from 'lucide-react';
 import { Cell, Pie, PieChart } from 'recharts';
 import { checklistAPI } from '../../api/checklist';
-import type { RiskCheckResponse, RiskPropertyType } from '../../types/checklist';
+import type { RiskCheckResponse, RiskLevel, RiskPropertyType } from '../../types/checklist';
 import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
 
 interface RiskAnalysisModalProps {
@@ -51,7 +51,7 @@ const COLORS = {
   errorText: '#8C0707',
 } as const;
 
-const getRiskColor = (level: 'safe' | 'warning' | 'danger') => {
+const getRiskColor = (level: RiskLevel) => {
   switch (level) {
     case 'safe':
       return COLORS.riskLow;
@@ -59,10 +59,12 @@ const getRiskColor = (level: 'safe' | 'warning' | 'danger') => {
       return COLORS.riskMedium;
     case 'danger':
       return COLORS.riskHigh;
+    case 'unknown':
+      return COLORS.textSub;
   }
 };
 
-const getRiskLabel = (level: 'safe' | 'warning' | 'danger') => {
+const getRiskLabel = (level: RiskLevel) => {
   switch (level) {
     case 'safe':
       return '안전';
@@ -70,10 +72,12 @@ const getRiskLabel = (level: 'safe' | 'warning' | 'danger') => {
       return '주의';
     case 'danger':
       return '위험';
+    case 'unknown':
+      return '분석 불가';
   }
 };
 
-const getRiskIcon = (level: 'safe' | 'warning' | 'danger') => {
+const getRiskIcon = (level: RiskLevel) => {
   switch (level) {
     case 'safe':
       return <Shield size={24} />;
@@ -81,10 +85,13 @@ const getRiskIcon = (level: 'safe' | 'warning' | 'danger') => {
       return <TrendingUp size={24} />;
     case 'danger':
       return <AlertTriangle size={24} />;
+    case 'unknown':
+      return <HelpCircle size={24} />;
   }
 };
 
 const getNeedleAngle = (ratio: number) => {
+  if (!Number.isFinite(ratio)) return -90;
   const normalizedRatio = Math.min(Math.max(ratio, 0), 100);
   return -90 + normalizedRatio * 1.8;
 };
@@ -169,11 +176,18 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
         return;
       }
 
-      setResult(response.result as RiskResult);
+      const VALID_RISK_LEVELS = new Set<string>(['safe', 'warning', 'danger']);
+      const raw = response.result as RiskResult;
+      const normalized: RiskResult = VALID_RISK_LEVELS.has(raw.riskLevel)
+        ? raw
+        : { ...raw, riskLevel: 'unknown' as const };
+      setResult(normalized);
       setNotice({
-        kind: 'success',
+        kind: normalized.riskLevel === 'unknown' ? 'error' : 'success',
         message:
-          '레거시 위험도 분석 결과를 불러왔습니다. 입력 기반 참고용 결과로 확인해 주세요.',
+          normalized.riskLevel === 'unknown'
+            ? '서버에서 유효하지 않은 위험도 등급이 반환되었습니다.'
+            : '레거시 위험도 분석 결과를 불러왔습니다. 입력 기반 참고용 결과로 확인해 주세요.',
       });
     } catch (error) {
       console.error('Risk analysis error:', error);
@@ -471,7 +485,25 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
             </button>
           </div>
 
-          {result ? (
+          {result?.riskLevel === 'unknown' ? (
+            <div
+              style={{
+                padding: '24px',
+                borderRadius: '12px',
+                backgroundColor: COLORS.bgSub,
+                border: `2px solid ${COLORS.textSub}`,
+                textAlign: 'center',
+              }}
+            >
+              <HelpCircle size={40} color={COLORS.textSub} style={{ marginBottom: '12px' }} />
+              <p style={{ fontSize: '15px', fontWeight: 600, color: COLORS.textMain, margin: '0 0 8px' }}>
+                분석 결과를 불러올 수 없습니다
+              </p>
+              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0, lineHeight: 1.6 }}>
+                서버에서 유효한 위험도 등급을 반환하지 않았습니다. 잠시 후 다시 시도해 주세요.
+              </p>
+            </div>
+          ) : result ? (
             <div
               style={{
                 padding: '24px',
@@ -490,7 +522,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       lineHeight: '1',
                     }}
                   >
-                    {result.ratio.toFixed(1)}%
+                    {Number.isFinite(result.ratio) ? result.ratio.toFixed(1) : '-'}%
                   </div>
                   <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
                     입력 기반 전세 위험 비율

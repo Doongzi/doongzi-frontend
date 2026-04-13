@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { checklistAPI } from '../../api/checklist';
 import type {
   ActionNotice,
   ChecklistItem,
@@ -43,8 +42,6 @@ export default function useChecklistPageState({
   const [activeTab, setActiveTab] = useState<ChecklistTabId>('before');
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const groupsInitialized = useRef(false);
-  const [isExportingPDF, setIsExportingPDF] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
 
   const serverChecklist = useServerChecklist(nestId ?? null);
@@ -104,70 +101,6 @@ export default function useChecklistPageState({
     });
   };
 
-  const handleExportPDF = async () => {
-    setActionNotice(null);
-    setIsExportingPDF(true);
-
-    try {
-      const result = await checklistAPI.exportPDF(checklist);
-
-      if (result.success && result.downloadUrl) {
-        window.open(result.downloadUrl, '_blank');
-        setActionNotice({
-          kind: 'success',
-          message: '체크리스트 PDF 링크를 열었습니다.',
-        });
-      } else {
-        setActionNotice({
-          kind: 'error',
-          message: 'PDF 생성에 실패했습니다.',
-        });
-      }
-    } catch (error) {
-      console.error('PDF 생성 실패:', error);
-      setActionNotice({
-        kind: 'error',
-        message: 'PDF 생성 중 오류가 발생했습니다.',
-      });
-    } finally {
-      setIsExportingPDF(false);
-    }
-  };
-
-  const handleSendEmail = async () => {
-    setActionNotice(null);
-    setIsSendingEmail(true);
-
-    try {
-      const result = await checklistAPI.sendEmail('user@example.com', checklist);
-
-      if (result.success) {
-        setActionNotice({
-          kind: 'success',
-          message:
-            result.message ||
-            '이메일 전송 요청을 완료했습니다.',
-        });
-      } else {
-        setActionNotice({
-          kind: 'error',
-          message:
-            result.message ||
-            '이메일 전송에 실패했습니다.',
-        });
-      }
-    } catch (error) {
-      console.error('이메일 전송 실패:', error);
-      setActionNotice({
-        kind: 'error',
-        message:
-          '이메일 전송 중 오류가 발생했습니다.',
-      });
-    } finally {
-      setIsSendingEmail(false);
-    }
-  };
-
   return {
     activeTab,
     setActiveTab,
@@ -178,15 +111,11 @@ export default function useChecklistPageState({
     currentTabCompleted,
     currentTabProgress,
     isAllCompleted,
-    isExportingPDF,
-    isSendingEmail,
     actionNotice,
     setActionNotice,
     toggleItem,
     toggleSubItem,
     isGroupCompleted,
     toggleExpand,
-    handleExportPDF,
-    handleSendEmail,
   };
 }
