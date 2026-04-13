@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { setAccessTokenResolver } from '../api/index';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { setAccessTokenResolver, setTokenRefreshHandler } from '../api/index';
+import { authAPI, createAuthSession } from '../api/auth';
 import type { AuthSession } from '../types/auth';
 import {
   clearStoredAuthSession,
@@ -46,6 +47,35 @@ const createCompatibilitySession = (): AuthSession => ({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(readInitialSession);
   const [isBootstrapped] = useState(true);
+  const sessionRef = useRef(session);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  useEffect(() => {
+    setTokenRefreshHandler(async () => {
+      const currentSession = sessionRef.current;
+
+      if (!currentSession?.refreshToken) {
+        return null;
+      }
+
+      try {
+        const data = await authAPI.refreshToken({ refresh_token: currentSession.refreshToken });
+        const newSession = createAuthSession(data);
+        writeStoredAuthSession(newSession);
+        setSession(newSession);
+        return newSession.accessToken;
+      } catch {
+        clearStoredAuthSession();
+        setSession(null);
+        return null;
+      }
+    });
+
+    return () => setTokenRefreshHandler(null);
+  }, []);
 
   useEffect(() => {
     setAccessTokenResolver(() => {

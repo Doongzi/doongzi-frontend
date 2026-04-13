@@ -58,16 +58,12 @@ export default function ChecklistPage() {
     currentTabCompleted,
     currentTabProgress,
     isAllCompleted,
-    isExportingPDF,
-    isSendingEmail,
     actionNotice,
     setActionNotice,
     toggleItem,
     toggleSubItem,
     isGroupCompleted,
     toggleExpand,
-    handleExportPDF,
-    handleSendEmail,
   } = useChecklistPageState({
     nestId: nestId ?? null,
   });
@@ -153,11 +149,7 @@ export default function ChecklistPage() {
             currentTabItems={currentTabItems}
             currentTabProgress={currentTabProgress}
             isAllCompleted={isAllCompleted}
-            isExportingPDF={isExportingPDF}
-            isSendingEmail={isSendingEmail}
-actionNotice={actionNotice}
-            onExportPDF={handleExportPDF}
-            onSendEmail={handleSendEmail}
+            actionNotice={actionNotice}
             onTabChange={setActiveTab}
             colors={CHECKLIST_SUMMARY_COLORS}
           />
@@ -198,14 +190,10 @@ actionNotice={actionNotice}
 
       <InsuranceCheckModal
         isOpen={isInsuranceModalOpen}
+        nestId={nestId ?? null}
         onClose={closeInsuranceModal}
       />
 
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

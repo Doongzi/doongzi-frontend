@@ -27,7 +27,7 @@ export interface SignUpRequest {
   birth: string;
 }
 
-export type SignUpData = null;
+export type SignUpData = LoginData;
 
 export interface LoginRequest {
   email: string;

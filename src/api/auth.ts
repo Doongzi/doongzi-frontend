@@ -60,9 +60,9 @@ export const authAPI = {
     return unwrapRequiredResponseData(response.data);
   },
 
-  signup: async (payload: SignUpRequest): Promise<void> => {
+  signup: async (payload: SignUpRequest): Promise<SignUpData> => {
     const response = await apiClient.post<ApiEnvelope<SignUpData>>('/auth/signup', payload);
-    unwrapNullableSuccess(response.data);
+    return unwrapRequiredResponseData(response.data);
   },
 
   login: async (payload: LoginRequest): Promise<LoginData> => {

@@ -8,6 +8,8 @@ import type { UserProfile } from '../../types/profile';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 type ProfileEditModalProps = {
   isOpen: boolean;
@@ -113,15 +115,27 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   };
 
   const handleImageUpload = async (file: File) => {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setErrorMessage('JPG, PNG, WebP 형식의 이미지만 업로드할 수 있습니다.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      setErrorMessage('이미지 크기는 5MB를 초과할 수 없습니다.');
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage('');
     try {
       const presigned = await usersAPI.getProfileImagePresignedUrl(file.type);
-      await fetch(presigned.upload_url, {
+      const uploadResponse = await fetch(presigned.upload_url, {
         method: 'PUT',
         headers: { 'Content-Type': file.type },
         body: file,
       });
+      if (!uploadResponse.ok) {
+        throw new Error('프로필 이미지 업로드에 실패했습니다.');
+      }
       await usersAPI.updateProfileImage(presigned.profile_url, presigned.s3_key);
       setUser((prev) => prev ? { ...prev, profile_url: presigned.profile_url } : prev);
       setSuccessMessage('프로필 사진을 변경했어요.');

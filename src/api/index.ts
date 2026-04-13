@@ -2,11 +2,19 @@ import axios, { AxiosHeaders, type AxiosInstance, type InternalAxiosRequestConfi
 import { env } from '../config/env';
 
 type AccessTokenResolver = () => string | null | undefined;
+type TokenRefreshHandler = () => Promise<string | null>;
+type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 let accessTokenResolver: AccessTokenResolver | null = null;
+let tokenRefreshHandler: TokenRefreshHandler | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
 export const setAccessTokenResolver = (resolver: AccessTokenResolver | null) => {
   accessTokenResolver = resolver;
+};
+
+export const setTokenRefreshHandler = (handler: TokenRefreshHandler | null) => {
+  tokenRefreshHandler = handler;
 };
 
 const formatUrl = (config: InternalAxiosRequestConfig) => {
@@ -58,7 +66,7 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
 
       return response;
     },
-    (error) => {
+    async (error) => {
       if (env.debug) {
         console.error(
           `[${label}] response error`,
@@ -66,6 +74,24 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
           error.message,
           error.response?.data
         );
+      }
+
+      const config = error.config as RetryableConfig | undefined;
+
+      if (error.response?.status === 401 && config && !config._retried && tokenRefreshHandler) {
+        config._retried = true;
+
+        if (!refreshPromise) {
+          refreshPromise = tokenRefreshHandler().finally(() => { refreshPromise = null; });
+        }
+        const newToken = await refreshPromise;
+
+        if (newToken) {
+          const headers = AxiosHeaders.from(config.headers);
+          headers.set('Authorization', `Bearer ${newToken}`);
+          config.headers = headers;
+          return client(config);
+        }
       }
 
       return Promise.reject(error);
@@ -88,4 +114,3 @@ const createClient = (baseURL: string | undefined, label: string) => {
 };
 
 export const apiClient = createClient(env.apiBaseUrl, 'api');
-export const legacyApiClient = createClient(undefined, 'legacy-api');
