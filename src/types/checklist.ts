@@ -57,12 +57,6 @@ export interface InsuranceCheckResponse extends BaseResponse {
   details?: string;
 }
 
-export interface ExportPDFResponse extends BaseResponse {
-  pdfUrl?: string;
-}
-
-export interface SendEmailResponse extends BaseResponse {}
-
 export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
 
 export interface ChecklistStatusItem {

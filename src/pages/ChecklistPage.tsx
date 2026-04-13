@@ -58,14 +58,12 @@ export default function ChecklistPage() {
     currentTabCompleted,
     currentTabProgress,
     isAllCompleted,
-    isExportingPDF,
     actionNotice,
     setActionNotice,
     toggleItem,
     toggleSubItem,
     isGroupCompleted,
     toggleExpand,
-    handleExportPDF,
   } = useChecklistPageState({
     nestId: nestId ?? null,
   });
@@ -151,9 +149,7 @@ export default function ChecklistPage() {
             currentTabItems={currentTabItems}
             currentTabProgress={currentTabProgress}
             isAllCompleted={isAllCompleted}
-            isExportingPDF={isExportingPDF}
             actionNotice={actionNotice}
-            onExportPDF={handleExportPDF}
             onTabChange={setActiveTab}
             colors={CHECKLIST_SUMMARY_COLORS}
           />
@@ -198,11 +194,6 @@ export default function ChecklistPage() {
         onClose={closeInsuranceModal}
       />
 
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
     </div>
   );
 }

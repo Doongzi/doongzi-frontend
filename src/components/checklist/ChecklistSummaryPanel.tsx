@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react';
 import type {
   ActionNotice,
   ChecklistSummaryColors,
@@ -12,15 +11,12 @@ type ChecklistSummaryPanelProps = {
   currentTabItems: number;
   currentTabProgress: number;
   isAllCompleted: boolean;
-  isExportingPDF: boolean;
   actionNotice: ActionNotice | null;
-  onExportPDF: () => void;
   onTabChange: (tabId: ChecklistTabId) => void;
   colors: ChecklistSummaryColors;
 };
 
 const TITLE = '전월세 계약 체크리스트';
-const EXPORTING_LABEL = '생성 중...';
 const PROGRESS_ALT = '진행 중 아이콘';
 const NEST_ALT = '둥지 아이콘';
 const COMPLETE_LABEL = '완료';
@@ -33,15 +29,13 @@ export default function ChecklistSummaryPanel({
   currentTabItems,
   currentTabProgress,
   isAllCompleted,
-  isExportingPDF,
   actionNotice,
-  onExportPDF,
   onTabChange,
   colors,
 }: ChecklistSummaryPanelProps) {
   return (
     <div>
-      {/* 비sticky 영역: 타이틀 + PDF/메일 버튼 */}
+      {/* 비sticky 영역: 타이틀 */}
       <div
         style={{
           borderRadius: '16px 16px 0 0',
@@ -65,52 +59,6 @@ export default function ChecklistSummaryPanel({
           >
             {TITLE}
           </h3>
-          <div
-            style={{
-              display: 'flex',
-              gap: '8px',
-            }}
-          >
-            <button
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 16px',
-                backgroundColor: '#FFFFFF',
-                border: `1px solid ${colors.primary}`,
-                borderRadius: '20px',
-                color: colors.primary,
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: isExportingPDF ? 'not-allowed' : 'pointer',
-                opacity: isExportingPDF ? 0.7 : 1,
-              }}
-              onClick={onExportPDF}
-              disabled={isExportingPDF}
-            >
-              {isExportingPDF ? (
-                <>
-                  <div
-                    style={{
-                      width: '14px',
-                      height: '14px',
-                      border: `2px solid ${colors.primary}`,
-                      borderTopColor: 'transparent',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite',
-                    }}
-                  />
-                  {EXPORTING_LABEL}
-                </>
-              ) : (
-                <>
-                  <Download size={14} />
-                  PDF
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
       </div>

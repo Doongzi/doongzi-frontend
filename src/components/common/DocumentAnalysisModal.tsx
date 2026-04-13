@@ -1,5 +1,5 @@
 import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle, Download, FileText, Mail, Shield, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle, FileText, Shield, Upload, X } from 'lucide-react';
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
 import type {
@@ -116,7 +116,6 @@ export default function DocumentAnalysisModal({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
   const [reportHtml, setReportHtml] = useState<string | null>(null);
-  const [fileKey, setFileKey] = useState<string | null>(null);
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
   const [issuanceStatus, setIssuanceStatus] = useState<IssuanceStatusData | null>(null);
   const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
@@ -142,7 +141,6 @@ export default function DocumentAnalysisModal({
     setIsAnalyzing(false);
     setAnalysisResult(null);
     setReportHtml(null);
-    setFileKey(null);
     setIsIssuingDocument(false);
     setIssuanceStatus(null);
     setIssuedDocumentUrl(null);
@@ -187,7 +185,6 @@ export default function DocumentAnalysisModal({
     setPreviewForFile(selectedFile);
     setAnalysisResult(null);
     setReportHtml(null);
-    setFileKey(null);
     setIssuedDocumentUrl(null);
     setIssuanceStatus(null);
     setNotice(null);
@@ -235,7 +232,6 @@ export default function DocumentAnalysisModal({
     setIsAnalyzing(true);
     setNotice(null);
     setReportHtml(null);
-    setFileKey(null);
 
     try {
       const result = await checklistAPI.analyzeDocuments([file], docType);
@@ -251,10 +247,6 @@ export default function DocumentAnalysisModal({
 
       if (result.result) {
         setReportHtml(result.result);
-      }
-
-      if (result.fileKey) {
-        setFileKey(result.fileKey);
       }
 
       setNotice({
@@ -382,75 +374,6 @@ export default function DocumentAnalysisModal({
     }
   };
 
-  const handleDownloadPDF = async () => {
-    if (!analysisResult) {
-      setNotice({
-        kind: 'error',
-        message: '현재 화면에 불러온 분석 결과가 없어 PDF 저장을 진행할 수 없습니다.',
-      });
-      return;
-    }
-
-    try {
-      const result = await checklistAPI.exportAnalysisPDF(
-        analysisResult.analysis || analysisResult,
-        fileKey || undefined,
-      );
-
-      if (result.success && result.downloadUrl) {
-        openUrlInNewTab(result.downloadUrl);
-        setNotice({
-          kind: 'success',
-          message: '레거시 PDF 저장 링크를 열었습니다.',
-        });
-        return;
-      }
-
-      setNotice({
-        kind: 'error',
-        message: result.message || 'PDF 저장 링크를 준비하지 못했습니다.',
-      });
-    } catch (error) {
-      console.error('PDF download failed:', error);
-      setNotice({
-        kind: 'error',
-        message: 'PDF 저장 중 오류가 발생했습니다.',
-      });
-    }
-  };
-
-  const handleSendEmail = async () => {
-    if (!analysisResult) {
-      setNotice({
-        kind: 'error',
-        message: '현재 화면에 불러온 분석 결과가 없어 메일 발송을 진행할 수 없습니다.',
-      });
-      return;
-    }
-
-    try {
-      const result = await checklistAPI.sendAnalysisEmail(
-        analysisResult.analysis || analysisResult,
-        fileKey || undefined,
-      );
-
-      setNotice({
-        kind: result.success ? 'success' : 'error',
-        message:
-          result.message ||
-          (result.success
-            ? '레거시 메일 발송 요청을 접수했습니다.'
-            : '메일 발송 요청에 실패했습니다.'),
-      });
-    } catch (error) {
-      console.error('Analysis email request failed:', error);
-      setNotice({
-        kind: 'error',
-        message: '메일 발송 중 오류가 발생했습니다.',
-      });
-    }
-  };
-
   const renderNotice = () =>
     notice ? (
       <div
@@ -476,60 +399,6 @@ export default function DocumentAnalysisModal({
         }}
       >
         {notice.message}
-      </div>
-    ) : null;
-
-  const renderActionButtons = () =>
-    analysisResult ? (
-      <div
-        style={{
-          display: 'flex',
-          gap: '12px',
-          marginTop: '20px',
-        }}
-      >
-        <button
-          onClick={handleDownloadPDF}
-          style={{
-            flex: 1,
-            padding: '12px',
-            borderRadius: '8px',
-            border: `1px solid ${COLORS.primary}`,
-            backgroundColor: COLORS.bgCard,
-            color: COLORS.primary,
-            fontSize: '15px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-          }}
-        >
-          <Download size={18} />
-          PDF 저장
-        </button>
-        <button
-          onClick={handleSendEmail}
-          style={{
-            flex: 1,
-            padding: '12px',
-            borderRadius: '8px',
-            border: 'none',
-            backgroundColor: COLORS.primary,
-            color: '#FFFFFF',
-            fontSize: '15px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-          }}
-        >
-          <Mail size={18} />
-          메일 보내기
-        </button>
       </div>
     ) : null;
 
@@ -601,7 +470,7 @@ export default function DocumentAnalysisModal({
         color: COLORS.textSub,
       }}
     >
-      현재 이 모달의 분석, PDF 저장, 메일 발송은 레거시 checklist 경계를 사용합니다.  
+      현재 이 모달의 분석은 레거시 checklist 경계를 사용합니다.
       새 백엔드의 report/export API가 열리기 전까지는 이 상태를 유지합니다.
     </div>
   );
@@ -870,8 +739,6 @@ export default function DocumentAnalysisModal({
             </div>
           </div>
         ) : null}
-
-        {renderActionButtons()}
       </div>
     );
   };
@@ -942,16 +809,6 @@ export default function DocumentAnalysisModal({
             />
           </div>
 
-          <div
-            style={{
-              padding: '16px 24px',
-              borderTop: `1px solid ${COLORS.border}`,
-              backgroundColor: COLORS.bgCard,
-              flexShrink: 0,
-            }}
-          >
-            {renderActionButtons()}
-          </div>
         </div>
       ) : (
         <div

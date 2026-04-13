@@ -1,6 +1,5 @@
 import type { ScanResponse } from '../types/analysis';
 import type {
-  ChecklistTab,
   InsuranceCheckResponse,
   RiskAnalysisRequest,
   RiskCheckResponse,
@@ -21,10 +20,6 @@ export const checklistAPI = {
     throw new Error('문서 분석 기능은 현재 준비 중입니다.');
   },
 
-  exportPDF: async (_checklistData: ChecklistTab[]): Promise<{ success: boolean; downloadUrl?: string }> => {
-    throw new Error('PDF 내보내기 기능은 현재 준비 중입니다.');
-  },
-
   checkInsurance: async (
     _registryFile: File,
     _buildingFile: File,
@@ -37,17 +32,4 @@ export const checklistAPI = {
     throw new Error('위험도 분석 기능은 현재 준비 중입니다.');
   },
 
-  exportAnalysisPDF: async (
-    _analysisResult: unknown,
-    _fileKey?: string,
-  ): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
-    throw new Error('분석 결과 PDF 저장 기능은 현재 준비 중입니다.');
-  },
-
-  sendAnalysisEmail: async (
-    _analysisResult: unknown,
-    _fileKey?: string,
-  ): Promise<{ success: boolean; downloadUrl?: string; message?: string }> => {
-    throw new Error('분석 결과 이메일 전송 기능은 현재 준비 중입니다.');
-  },
 };
