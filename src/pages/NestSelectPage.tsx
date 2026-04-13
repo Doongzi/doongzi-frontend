@@ -469,10 +469,8 @@ export default function NestSelectPage() {
                               style={{
                                 fontSize: '12px',
                                 color: COLORS.textSub,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
                                 marginTop: '2px',
+                                wordBreak: 'keep-all',
                               }}
                             >
                               {nest.address_road}
