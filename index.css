@@ -44,8 +44,7 @@ body {
   min-height: 100vh;
   background-color: var(--dz-surface-canvas);
   color: var(--dz-text-strong);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    system-ui, sans-serif;
+  font-family: 'Pretendard Variable', Pretendard, sans-serif;
   line-height: 1.5;
   letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;

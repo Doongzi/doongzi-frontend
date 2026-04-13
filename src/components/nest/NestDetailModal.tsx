@@ -432,7 +432,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                         value={editForm.memo}
                         onChange={(e) => setEditForm((f) => ({ ...f, memo: e.target.value }))}
                         rows={2}
-                        style={{ width: '100%', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, padding: '12px 14px', color: COLORS.textMain, fontSize: '14px', lineHeight: 1.5, boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }}
+                        style={{ width: '100%', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, padding: '12px 14px', color: COLORS.textMain, fontSize: '14px', lineHeight: 1.5, boxSizing: 'border-box', resize: 'vertical' }}
                       />
                     </div>
                     {errorMessage && (

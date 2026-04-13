@@ -426,7 +426,7 @@ export default function LandingPage() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ fontFamily: "'Pretendard Variable', Pretendard, -apple-system, sans-serif", color: COLORS.textMain, overflowX: 'hidden' }}>
+    <div style={{ color: COLORS.textMain, overflowX: 'hidden' }}>
 
       <LandingHeader />
 
