@@ -134,7 +134,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const updateField = <Key extends keyof FormState>(key: Key, value: FormState[Key]) => {
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === 'name') isNameManuallyEdited.current = true;
+    if (key === 'name') isNameManuallyEdited.current = (value as string).trim().length > 0;
     if (key === 'addressDetail') resetAddressVerificationState();
   };
 
