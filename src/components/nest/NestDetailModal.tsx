@@ -196,6 +196,55 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const [statusMessage, setStatusMessage] = useState('');
   const [issuingRegistry, setIssuingRegistry] = useState(false);
   const [issuingLedger, setIssuingLedger] = useState(false);
+  const [registryTimedOut, setRegistryTimedOut] = useState(false);
+  const [ledgerTimedOut, setLedgerTimedOut] = useState(false);
+
+  const ISSUANCE_TIMEOUT_MS = 2 * 60 * 1000; // 2분
+
+  const getPendingKey = (id: string, docType: 'registry' | 'ledger') =>
+    `issuance_pending_since:${id}:${docType}`;
+
+  const recordPendingStart = (id: string, docType: 'registry' | 'ledger') => {
+    localStorage.setItem(getPendingKey(id, docType), String(Date.now()));
+  };
+
+  const clearPendingRecord = (id: string, docType: 'registry' | 'ledger') => {
+    localStorage.removeItem(getPendingKey(id, docType));
+  };
+
+  const checkTimedOut = (id: string, docType: 'registry' | 'ledger'): { timedOut: boolean; remainingMs: number } => {
+    const raw = localStorage.getItem(getPendingKey(id, docType));
+    if (!raw) return { timedOut: false, remainingMs: ISSUANCE_TIMEOUT_MS };
+    const elapsed = Date.now() - Number(raw);
+    const remaining = ISSUANCE_TIMEOUT_MS - elapsed;
+    return { timedOut: remaining <= 0, remainingMs: Math.max(0, remaining) };
+  };
+
+  useEffect(() => {
+    const status = nest?.latest_registry_status;
+    const isPending = status === 'PENDING' || status === 'PROCESSING';
+    const isResolved = status === 'SUCCESS' || status === 'FAILED';
+    if (isResolved && nestId) clearPendingRecord(nestId, 'registry');
+    if (!isPending || !nestId) { setRegistryTimedOut(false); return; }
+    const { timedOut, remainingMs } = checkTimedOut(nestId, 'registry');
+    if (timedOut) { setRegistryTimedOut(true); return; }
+    setRegistryTimedOut(false);
+    const timer = setTimeout(() => setRegistryTimedOut(true), remainingMs);
+    return () => clearTimeout(timer);
+  }, [nest?.latest_registry_status, nestId]);
+
+  useEffect(() => {
+    const status = nest?.latest_ledger_status;
+    const isPending = status === 'PENDING' || status === 'PROCESSING';
+    const isResolved = status === 'SUCCESS' || status === 'FAILED';
+    if (isResolved && nestId) clearPendingRecord(nestId, 'ledger');
+    if (!isPending || !nestId) { setLedgerTimedOut(false); return; }
+    const { timedOut, remainingMs } = checkTimedOut(nestId, 'ledger');
+    if (timedOut) { setLedgerTimedOut(true); return; }
+    setLedgerTimedOut(false);
+    const timer = setTimeout(() => setLedgerTimedOut(true), remainingMs);
+    return () => clearTimeout(timer);
+  }, [nest?.latest_ledger_status, nestId]);
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -204,6 +253,8 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage('');
       setStatusMessage('');
       setShowDeleteConfirm(false);
+      setRegistryTimedOut(false);
+      setLedgerTimedOut(false);
       return;
     }
     let cancelled = false;
@@ -273,9 +324,12 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
 
   const handleIssue = async (docType: 'registry' | 'ledger') => {
     const setIssuing = docType === 'registry' ? setIssuingRegistry : setIssuingLedger;
+    const setTimedOut = docType === 'registry' ? setRegistryTimedOut : setLedgerTimedOut;
+    setTimedOut(false);
     setIssuing(true);
     try {
       await analysisAPI.requestIssuance(nestId!, docType);
+      recordPendingStart(nestId!, docType);
       const updated = await nestsAPI.get(nestId!);
       setNest(updated);
       setStatusMessage(`${docType === 'registry' ? '등기부등본' : '건축물대장'} 발급을 요청했어요.`);
@@ -489,14 +543,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <DocumentButton
                     label="등기부등본"
-                    status={nest.latest_registry_status}
+                    status={registryTimedOut ? 'FAILED' : nest.latest_registry_status}
                     fileUrl={nest.latest_registry_file_url}
                     onIssue={() => void handleIssue('registry')}
                     isIssuing={issuingRegistry}
                   />
                   <DocumentButton
                     label="건축물대장"
-                    status={nest.latest_ledger_status}
+                    status={ledgerTimedOut ? 'FAILED' : nest.latest_ledger_status}
                     fileUrl={nest.latest_ledger_file_url}
                     onIssue={() => void handleIssue('ledger')}
                     isIssuing={issuingLedger}
