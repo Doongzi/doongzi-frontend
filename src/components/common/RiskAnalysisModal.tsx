@@ -91,6 +91,7 @@ const getRiskIcon = (level: RiskLevel) => {
 };
 
 const getNeedleAngle = (ratio: number) => {
+  if (!Number.isFinite(ratio)) return -90;
   const normalizedRatio = Math.min(Math.max(ratio, 0), 100);
   return -90 + normalizedRatio * 1.8;
 };
@@ -177,14 +178,14 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
 
       const VALID_RISK_LEVELS = new Set<string>(['safe', 'warning', 'danger']);
       const raw = response.result as RiskResult;
-      if (!VALID_RISK_LEVELS.has(raw.riskLevel)) {
-        raw.riskLevel = 'unknown';
-      }
-      setResult(raw);
+      const normalized: RiskResult = VALID_RISK_LEVELS.has(raw.riskLevel)
+        ? raw
+        : { ...raw, riskLevel: 'unknown' as const };
+      setResult(normalized);
       setNotice({
-        kind: raw.riskLevel === 'unknown' ? 'error' : 'success',
+        kind: normalized.riskLevel === 'unknown' ? 'error' : 'success',
         message:
-          raw.riskLevel === 'unknown'
+          normalized.riskLevel === 'unknown'
             ? '서버에서 유효하지 않은 위험도 등급이 반환되었습니다.'
             : '레거시 위험도 분석 결과를 불러왔습니다. 입력 기반 참고용 결과로 확인해 주세요.',
       });
@@ -521,7 +522,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
                       lineHeight: '1',
                     }}
                   >
-                    {result.ratio.toFixed(1)}%
+                    {Number.isFinite(result.ratio) ? result.ratio.toFixed(1) : '-'}%
                   </div>
                   <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
                     입력 기반 전세 위험 비율

@@ -3,8 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useReducer,
   useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import { useAuth } from './AuthContext';
@@ -23,31 +23,121 @@ interface NotificationContextType {
   page: number;
 }
 
+interface NotificationState {
+  notifications: NotificationData[];
+  unreadCount: number;
+  total: number;
+  page: number;
+  isLoading: boolean;
+}
+
+type NotificationAction =
+  | { type: 'FETCH_START' }
+  | { type: 'FETCH_SUCCESS'; notifications: NotificationData[]; total: number; page: number }
+  | { type: 'SET_UNREAD_COUNT'; count: number }
+  | { type: 'MARK_READ'; id: string }
+  | { type: 'DELETE'; id: string }
+  | { type: 'SSE_MESSAGE'; notification: NotificationData }
+  | { type: 'RESET' }
+  | { type: 'FETCH_ERROR' };
+
+const initialState: NotificationState = {
+  notifications: [],
+  unreadCount: 0,
+  total: 0,
+  page: 1,
+  isLoading: false,
+};
+
+function notificationReducer(state: NotificationState, action: NotificationAction): NotificationState {
+  switch (action.type) {
+    case 'FETCH_START':
+      return { ...state, isLoading: true };
+
+    case 'FETCH_SUCCESS':
+      return {
+        ...state,
+        notifications: action.notifications,
+        total: action.total,
+        page: action.page,
+        isLoading: false,
+      };
+
+    case 'SET_UNREAD_COUNT':
+      return { ...state, unreadCount: action.count };
+
+    case 'MARK_READ': {
+      const target = state.notifications.find((n) => n.id === action.id);
+      return {
+        ...state,
+        notifications: state.notifications.map((n) =>
+          n.id === action.id ? { ...n, is_read: true } : n,
+        ),
+        unreadCount: target && !target.is_read
+          ? Math.max(0, state.unreadCount - 1)
+          : state.unreadCount,
+      };
+    }
+
+    case 'DELETE': {
+      const target = state.notifications.find((n) => n.id === action.id);
+      return {
+        ...state,
+        notifications: state.notifications.filter((n) => n.id !== action.id),
+        unreadCount: target && !target.is_read
+          ? Math.max(0, state.unreadCount - 1)
+          : state.unreadCount,
+        total: Math.max(0, state.total - 1),
+      };
+    }
+
+    case 'SSE_MESSAGE': {
+      if (state.notifications.some((n) => n.id === action.notification.id)) {
+        return state;
+      }
+      return {
+        ...state,
+        notifications: [action.notification, ...state.notifications],
+        unreadCount: action.notification.is_read
+          ? state.unreadCount
+          : state.unreadCount + 1,
+        total: state.total + 1,
+      };
+    }
+
+    case 'FETCH_ERROR':
+      return { ...state, isLoading: false };
+
+    case 'RESET':
+      return initialState;
+  }
+}
+
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { isLoggedIn } = useAuth();
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notifications, setNotifications] = useState<NotificationData[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
+  const [state, dispatch] = useReducer(notificationReducer, initialState);
   const mountedRef = useRef(true);
 
   // 알림 목록 조회
   const fetchNotifications = useCallback(async (requestPage = 1) => {
-    setIsLoading(true);
+    dispatch({ type: 'FETCH_START' });
     try {
       const data = await notificationAPI.getNotifications(requestPage);
       if (mountedRef.current) {
-        setNotifications(data.notifications);
-        setTotal(data.total);
-        setPage(data.page);
+        dispatch({
+          type: 'FETCH_SUCCESS',
+          notifications: data.notifications,
+          total: data.total,
+          page: data.page,
+        });
       }
     } catch {
-      // 조회 실패 무시
-    } finally {
-      if (mountedRef.current) setIsLoading(false);
+      // 조회 실패 시 로딩만 해제
+      if (mountedRef.current) {
+        dispatch({ type: 'FETCH_ERROR' });
+      }
     }
   }, []);
 
@@ -55,7 +145,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const fetchUnreadCount = useCallback(async () => {
     try {
       const count = await notificationAPI.getUnreadCount();
-      if (mountedRef.current) setUnreadCount(count);
+      if (mountedRef.current) dispatch({ type: 'SET_UNREAD_COUNT', count });
     } catch {
       // 조회 실패 무시
     }
@@ -65,10 +155,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const markAsRead = useCallback(async (notificationId: string) => {
     try {
       await notificationAPI.markAsRead(notificationId);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n)),
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      dispatch({ type: 'MARK_READ', id: notificationId });
     } catch {
       // 실패 무시
     }
@@ -78,14 +165,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const deleteNotification = useCallback(async (notificationId: string) => {
     try {
       await notificationAPI.deleteNotification(notificationId);
-      setNotifications((prev) => {
-        const target = prev.find((n) => n.id === notificationId);
-        if (target && !target.is_read) {
-          setUnreadCount((c) => Math.max(0, c - 1));
-        }
-        return prev.filter((n) => n.id !== notificationId);
-      });
-      setTotal((prev) => Math.max(0, prev - 1));
+      dispatch({ type: 'DELETE', id: notificationId });
     } catch {
       // 실패 무시
     }
@@ -93,16 +173,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   // SSE 메시지 수신 핸들러
   const handleSSEMessage = useCallback((notification: NotificationData) => {
-    setNotifications((prev) => {
-      if (prev.some((n) => n.id === notification.id)) {
-        return prev;
-      }
-      if (!notification.is_read) {
-        setUnreadCount((c) => c + 1);
-      }
-      setTotal((t) => t + 1);
-      return [notification, ...prev];
-    });
+    dispatch({ type: 'SSE_MESSAGE', notification });
   }, []);
 
   // 로그인 상태에 따라 SSE 연결/해제 + 초기 데이터 로드
@@ -111,13 +182,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
     if (isLoggedIn) {
       fetchUnreadCount();
-      connectSSE(handleSSEMessage);
+      connectSSE(handleSSEMessage, fetchUnreadCount);
     } else {
       disconnectSSE();
-      setUnreadCount(0);
-      setNotifications([]);
-      setTotal(0);
-      setPage(1);
+      dispatch({ type: 'RESET' });
     }
 
     return () => {
@@ -129,14 +197,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   return (
     <NotificationContext.Provider
       value={{
-        unreadCount,
-        notifications,
-        isLoading,
+        unreadCount: state.unreadCount,
+        notifications: state.notifications,
+        isLoading: state.isLoading,
         fetchNotifications,
         markAsRead,
         deleteNotification,
-        total,
-        page,
+        total: state.total,
+        page: state.page,
       }}
     >
       {children}

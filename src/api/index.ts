@@ -7,6 +7,7 @@ type RetryableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 let accessTokenResolver: AccessTokenResolver | null = null;
 let tokenRefreshHandler: TokenRefreshHandler | null = null;
+let refreshPromise: Promise<string | null> | null = null;
 
 export const setAccessTokenResolver = (resolver: AccessTokenResolver | null) => {
   accessTokenResolver = resolver;
@@ -80,7 +81,10 @@ const applySharedInterceptors = (client: AxiosInstance, label: string) => {
       if (error.response?.status === 401 && config && !config._retried && tokenRefreshHandler) {
         config._retried = true;
 
-        const newToken = await tokenRefreshHandler();
+        if (!refreshPromise) {
+          refreshPromise = tokenRefreshHandler().finally(() => { refreshPromise = null; });
+        }
+        const newToken = await refreshPromise;
 
         if (newToken) {
           const headers = AxiosHeaders.from(config.headers);

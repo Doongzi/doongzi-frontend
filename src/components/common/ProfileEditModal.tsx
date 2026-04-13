@@ -8,6 +8,8 @@ import type { UserProfile } from '../../types/profile';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 type ProfileEditModalProps = {
   isOpen: boolean;
@@ -113,14 +115,11 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   };
 
   const handleImageUpload = async (file: File) => {
-    const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    const MAX_SIZE = 5 * 1024 * 1024;
-
-    if (!ALLOWED_TYPES.has(file.type)) {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       setErrorMessage('JPG, PNG, WebP 형식의 이미지만 업로드할 수 있습니다.');
       return;
     }
-    if (file.size > MAX_SIZE) {
+    if (file.size > MAX_IMAGE_SIZE) {
       setErrorMessage('이미지 크기는 5MB를 초과할 수 없습니다.');
       return;
     }
