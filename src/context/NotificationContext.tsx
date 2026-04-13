@@ -66,14 +66,18 @@ function notificationReducer(state: NotificationState, action: NotificationActio
     case 'SET_UNREAD_COUNT':
       return { ...state, unreadCount: action.count };
 
-    case 'MARK_READ':
+    case 'MARK_READ': {
+      const target = state.notifications.find((n) => n.id === action.id);
       return {
         ...state,
         notifications: state.notifications.map((n) =>
           n.id === action.id ? { ...n, is_read: true } : n,
         ),
-        unreadCount: Math.max(0, state.unreadCount - 1),
+        unreadCount: target && !target.is_read
+          ? Math.max(0, state.unreadCount - 1)
+          : state.unreadCount,
       };
+    }
 
     case 'DELETE': {
       const target = state.notifications.find((n) => n.id === action.id);
