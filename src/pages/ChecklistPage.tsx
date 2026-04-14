@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -18,8 +18,8 @@ import Navigation from '../components/common/Navigation';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
+import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
-import { nestDetailPath } from '../routes/paths';
 import { WARM_THEME_COLORS } from '../styles/theme';
 
 const COLORS = WARM_THEME_COLORS;
@@ -27,6 +27,7 @@ const COLORS = WARM_THEME_COLORS;
 export default function ChecklistPage() {
   const { nestId } = useParams<{ nestId: string }>();
   const { selectNest } = useNest();
+  const navigate = useNavigate();
 
   // NestContext 동기화
   useEffect(() => {
@@ -35,6 +36,7 @@ export default function ChecklistPage() {
 
   // 둥지 이름/주소 fetch
   const [isNestLinkHovered, setIsNestLinkHovered] = useState(false);
+  const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
   const [nestAddress, setNestAddress] = useState('');
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function ChecklistPage() {
     nestsAPI.get(nestId).then((data) => {
       if (cancelled) return;
       setNestName(data.name);
-      setNestAddress(data.address_road);
+      setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [nestId]);
@@ -95,9 +97,8 @@ export default function ChecklistPage() {
           }}
         >
           <div style={{ position: 'relative', display: 'inline-block' }}>
-            <Link
-              to={nestDetailPath(nestId)}
-              state={{ from: 'checklist' }}
+            <button
+              onClick={() => setIsNestDetailModalOpen(true)}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -105,7 +106,10 @@ export default function ChecklistPage() {
                 color: COLORS.primary,
                 fontSize: '14px',
                 fontWeight: 700,
-                textDecoration: 'none',
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                cursor: 'pointer',
               }}
               onMouseEnter={() => setIsNestLinkHovered(true)}
               onMouseLeave={() => setIsNestLinkHovered(false)}
@@ -113,7 +117,7 @@ export default function ChecklistPage() {
               onBlur={() => setIsNestLinkHovered(false)}
             >
               <span>{nestName}</span>
-            </Link>
+            </button>
             {isNestLinkHovered && nestAddress && (
               <div
                 style={{
@@ -192,6 +196,19 @@ export default function ChecklistPage() {
         isOpen={isInsuranceModalOpen}
         nestId={nestId ?? null}
         onClose={closeInsuranceModal}
+      />
+
+      <NestDetailModal
+        isOpen={isNestDetailModalOpen}
+        nestId={nestId ?? null}
+        onClose={() => setIsNestDetailModalOpen(false)}
+        onUpdated={(updated) => {
+          setNestName(updated.name);
+          setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
+        }}
+        onDeleted={() => {
+          navigate('/nests');
+        }}
       />
 
     </div>

@@ -377,7 +377,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                   {nest.name}
                 </h2>
                 <p style={{ margin: '0 0 8px', color: COLORS.textSub, fontSize: '13px', lineHeight: 1.5 }}>
-                  {nest.address_road}
+                  {nest.address_road}{nest.address_detail ? ` ${nest.address_detail}` : ''}
                 </p>
                 {/* 보증금 / 월세 */}
                 <p style={{ margin: 0, color: COLORS.textMain, fontSize: '14px', fontWeight: 700 }}>
