@@ -117,6 +117,7 @@ export default function DocumentAnalysisModal({
   const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
   const [reportHtml, setReportHtml] = useState<string | null>(null);
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
+  const [issuanceTimedOut, setIssuanceTimedOut] = useState(false);
   const [issuanceStatus, setIssuanceStatus] = useState<IssuanceStatusData | null>(null);
   const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -142,6 +143,7 @@ export default function DocumentAnalysisModal({
     setAnalysisResult(null);
     setReportHtml(null);
     setIsIssuingDocument(false);
+    setIssuanceTimedOut(false);
     setIssuanceStatus(null);
     setIssuedDocumentUrl(null);
     setNotice(null);
@@ -329,6 +331,8 @@ export default function DocumentAnalysisModal({
         backendIssuanceType,
         request.task_id,
         {
+          intervalMs: 5_000,
+          maxAttempts: 36,
           shouldContinue: () => issuanceRunRef.current === runId,
           onStatus: setIssuanceStatus,
         },
@@ -339,9 +343,10 @@ export default function DocumentAnalysisModal({
       }
 
       if (!status) {
+        setIssuanceTimedOut(true);
         setNotice({
           kind: 'error',
-          message: '백엔드 발급 상태 확인 시간이 초과됐습니다. 잠시 후 다시 시도해 주세요.',
+          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
         });
         return;
       }
@@ -508,7 +513,7 @@ export default function DocumentAnalysisModal({
                 margin: '0 0 8px',
               }}
             >
-              백엔드 발급 테스트
+              {title} 자동 발급
             </h4>
             <p
               style={{
@@ -519,22 +524,9 @@ export default function DocumentAnalysisModal({
               }}
             >
               {canUseBackendIssuance
-                ? '현재 선택된 둥지나 개발용 둥지를 기준으로 발급 API를 호출합니다. 발급 상태와 결과 문서는 이 모달에서 바로 확인할 수 있어요.'
-                : '문서 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.'}
+                ? `버튼을 누르면 정부24에서 ${title}을 자동으로 발급해요. 완료되면 바로 다운로드할 수 있어요.`
+                : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
             </p>
-            {issuanceStatus ? (
-              <div
-                style={{
-                  marginTop: '12px',
-                  fontSize: '12px',
-                  lineHeight: '1.6',
-                  color: COLORS.textSub,
-                }}
-              >
-                <div>작업 상태: {issuanceStatus.status}</div>
-                <div>task_id: {issuanceStatus.task_id}</div>
-              </div>
-            ) : null}
           </div>
 
           <div
@@ -545,21 +537,21 @@ export default function DocumentAnalysisModal({
             }}
           >
             <button
-              onClick={handleRequestIssuance}
+              onClick={() => { setIssuanceTimedOut(false); void handleRequestIssuance(); }}
               disabled={!canUseBackendIssuance || isIssuingDocument}
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor:
-                  !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : COLORS.primary,
+                  !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : issuanceTimedOut ? COLORS.errorText : COLORS.primary,
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: '600',
                 cursor: !canUseBackendIssuance || isIssuingDocument ? 'not-allowed' : 'pointer',
               }}
             >
-              {isIssuingDocument ? '발급 상태 확인 중...' : '백엔드 발급 요청'}
+              {isIssuingDocument ? '발급 중...' : issuanceTimedOut ? '재발급 요청' : '발급 요청'}
             </button>
 
             {issuedDocumentUrl ? (
