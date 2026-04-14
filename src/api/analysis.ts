@@ -4,6 +4,8 @@ import type {
   AnalysisDocumentType,
   IssuanceData,
   IssuanceStatusData,
+  ManualUploadCompleteData,
+  ManualUploadPresignData,
 } from '../types/analysis';
 
 const DEFAULT_ISSUANCE_POLL_INTERVAL_MS = 2000;
@@ -65,6 +67,48 @@ export const analysisAPI = {
 
   getLedgerIssuanceStatus: async (nestId: string, taskId: string) =>
     analysisAPI.getIssuanceStatus(nestId, 'ledger', taskId),
+
+  createManualUploadUrl: async (
+    nestId: string,
+    documentType: AnalysisDocumentType,
+  ): Promise<ManualUploadPresignData> => {
+    const response = await apiClient.post<ApiEnvelope<ManualUploadPresignData>>(
+      `/nests/${nestId}/analysis/${documentType}/manual-upload-url`,
+      null,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  completeManualUpload: async (
+    nestId: string,
+    documentType: AnalysisDocumentType,
+    s3Key: string,
+  ): Promise<ManualUploadCompleteData> => {
+    const response = await apiClient.post<ApiEnvelope<ManualUploadCompleteData>>(
+      `/nests/${nestId}/analysis/${documentType}/manual-upload-complete`,
+      { s3_key: s3Key },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+};
+
+// S3 presigned PUT은 Authorization 헤더가 섞이면 서명이 깨지므로
+// 공용 apiClient(axios) 대신 fetch로 직접 호출한다.
+export const uploadPdfToPresignedUrl = async (
+  uploadUrl: string,
+  file: File,
+): Promise<void> => {
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: file,
+  });
+
+  if (!response.ok) {
+    throw new Error(`S3 업로드 실패 (HTTP ${response.status})`);
+  }
 };
 
 export const pollIssuanceUntilSettled = async (

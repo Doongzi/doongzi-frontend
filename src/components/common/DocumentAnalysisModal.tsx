@@ -1,19 +1,19 @@
-import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle, FileText, Shield, Upload, X } from 'lucide-react';
-import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
-import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
-import type {
-  AnalysisDocumentType,
-  IssuanceTaskStatus,
-  RiskGrade,
-  ScanResponse,
-} from '../../types/analysis';
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  analysisAPI,
+  pollIssuanceUntilSettled,
+  uploadPdfToPresignedUrl,
+} from '../../api/analysis';
+import type { LegacyDocumentType } from '../../api/checklist';
+import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
   docType: LegacyDocumentType;
   nestId?: string | null;
+  // 과거 호환용 prop. 현재는 동작에 영향 없음.
   preferredAction?: 'analysis' | 'issuance';
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
@@ -25,8 +25,7 @@ type Notice = {
   message: string;
 };
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']);
+const MANUAL_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 
 const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
   임대차계약서: '임대차계약서',
@@ -43,13 +42,9 @@ const COLORS = {
   bgCard: '#FFFFFF',
   bgSub: '#F9F7F5',
   primary: '#A68263',
-  primaryDark: '#8C6F5D',
   textMain: '#402211',
   textSub: '#857162',
   border: '#E6D8CC',
-  riskHigh: '#F44336',
-  riskMedium: '#FFC107',
-  riskLow: '#4CAF50',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
   infoBg: 'rgba(120, 144, 156, 0.12)',
@@ -57,50 +52,6 @@ const COLORS = {
   errorBg: 'rgba(140, 7, 7, 0.08)',
   errorText: '#8C0707',
 } as const;
-
-const getRiskColor = (grade: RiskGrade) => {
-  switch (grade) {
-    case 'low':
-      return COLORS.riskLow;
-    case 'medium':
-      return COLORS.riskMedium;
-    case 'high':
-      return COLORS.riskHigh;
-  }
-};
-
-const getRiskLabel = (grade: RiskGrade) => {
-  switch (grade) {
-    case 'low':
-      return '낮음';
-    case 'medium':
-      return '주의';
-    case 'high':
-      return '위험';
-  }
-};
-
-const getRiskIcon = (grade: RiskGrade) => {
-  switch (grade) {
-    case 'low':
-      return <Shield size={24} />;
-    case 'medium':
-    case 'high':
-      return <AlertTriangle size={24} />;
-  }
-};
-
-const validateFile = (selectedFile: File) => {
-  if (!ALLOWED_FILE_TYPES.has(selectedFile.type)) {
-    return 'PDF, JPG, PNG 형식만 업로드할 수 있습니다.';
-  }
-
-  if (selectedFile.size > MAX_FILE_SIZE) {
-    return '파일 크기는 10MB 이하여야 합니다.';
-  }
-
-  return null;
-};
 
 const openUrlInNewTab = (url: string) => {
   window.open(url, '_blank', 'noopener,noreferrer');
@@ -111,22 +62,16 @@ export default function DocumentAnalysisModal({
   onClose,
   docType,
   nestId = null,
-  preferredAction = 'analysis',
   currentIssuanceStatus = null,
   currentTaskId = null,
   onIssuanceTaskCreated,
 }: DocumentAnalysisModalProps) {
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
-  const [reportHtml, setReportHtml] = useState<string | null>(null);
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
+  const [isManualUploading, setIsManualUploading] = useState(false);
   const [issuanceTimedOut, setIssuanceTimedOut] = useState(false);
   const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const manualUploadInputRef = useRef<HTMLInputElement>(null);
   const issuanceRunRef = useRef(0);
 
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
@@ -213,19 +158,13 @@ export default function DocumentAnalysisModal({
     return null;
   }
 
-  const isIssuancePreferred = preferredAction === 'issuance';
+  const isBusy = isIssuingDocument || isManualUploading;
 
   const resetState = () => {
     issuanceRunRef.current += 1;
-    setFile(null);
-    setPreviewUrl(null);
-    setIsDragging(false);
-    setIsAnalyzing(false);
-    setAnalysisResult(null);
-    setReportHtml(null);
     setIsIssuingDocument(false);
+    setIsManualUploading(false);
     setIssuanceTimedOut(false);
-
     setIssuedDocumentUrl(null);
     setNotice(null);
   };
@@ -235,120 +174,82 @@ export default function DocumentAnalysisModal({
     onClose();
   };
 
-  const setPreviewForFile = (selectedFile: File) => {
-    if (selectedFile.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setPreviewUrl((event.target?.result as string) ?? null);
-      };
-      reader.readAsDataURL(selectedFile);
-      return;
-    }
-
-    if (selectedFile.type === 'application/pdf') {
-      setPreviewUrl('pdf');
-      return;
-    }
-
-    setPreviewUrl(null);
-  };
-
-  const handleFileSelect = (selectedFile: File) => {
-    const validationMessage = validateFile(selectedFile);
-
-    if (validationMessage) {
+  const handleManualUploadButtonClick = () => {
+    if (!backendIssuanceType || !nestId) {
       setNotice({
         kind: 'error',
-        message: validationMessage,
+        message: '직접 업로드를 하려면 먼저 프로필에서 둥지를 선택해 주세요.',
       });
       return;
     }
-
-    setFile(selectedFile);
-    setPreviewForFile(selectedFile);
-    setAnalysisResult(null);
-    setReportHtml(null);
-    setIssuedDocumentUrl(null);
-
-    setNotice(null);
+    manualUploadInputRef.current?.click();
   };
 
-  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(false);
-
-    const droppedFile = event.dataTransfer.files[0];
-    if (droppedFile) {
-      handleFileSelect(droppedFile);
-    }
-  };
-
-  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleManualUploadInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
-
-    if (selectedFile) {
-      handleFileSelect(selectedFile);
-    }
-
     event.target.value = '';
-  };
 
-  const handleAnalyze = async () => {
-    if (!file) {
-      setNotice({
-        kind: 'error',
-        message: '분석할 문서를 먼저 업로드해 주세요.',
-      });
+    if (!selectedFile) return;
+
+    if (selectedFile.type !== 'application/pdf') {
+      setNotice({ kind: 'error', message: 'PDF 파일만 업로드할 수 있어요.' });
       return;
     }
 
-    setIsAnalyzing(true);
-    setNotice(null);
-    setReportHtml(null);
+    if (selectedFile.size > MANUAL_UPLOAD_MAX_BYTES) {
+      setNotice({ kind: 'error', message: '파일 크기는 10MB 이하여야 해요.' });
+      return;
+    }
+
+    void runManualUpload(selectedFile);
+  };
+
+  const runManualUpload = async (uploadFile: File) => {
+    if (!backendIssuanceType || !nestId) return;
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsManualUploading(true);
+    setIssuanceTimedOut(false);
+    setIssuedDocumentUrl(null);
+    setNotice({
+      kind: 'info',
+      message: `${title} PDF를 업로드하는 중이에요.`,
+    });
 
     try {
-      const result = await checklistAPI.analyzeDocuments([file], docType);
-      setAnalysisResult(result);
+      const presign = await analysisAPI.createManualUploadUrl(nestId, backendIssuanceType);
+      if (issuanceRunRef.current !== runId) return;
 
-      if (!result.success) {
-        setNotice({
-          kind: 'error',
-          message: result.message || `${title} 분석 요청에 실패했습니다.`,
-        });
-        return;
-      }
+      await uploadPdfToPresignedUrl(presign.upload_url, uploadFile);
+      if (issuanceRunRef.current !== runId) return;
 
-      if (result.result) {
-        setReportHtml(result.result);
-      }
+      const complete = await analysisAPI.completeManualUpload(
+        nestId,
+        backendIssuanceType,
+        presign.s3_key,
+      );
+      if (issuanceRunRef.current !== runId) return;
+
+      // 수동 업로드 성공도 issuance task로 기록되므로 부모에 taskId 전달해
+      // 이후 재오픈 시 동일한 "DB PENDING" 폴링 경로를 탈 수 있게 한다.
+      onIssuanceTaskCreated?.(complete.issuance_task_id);
 
       setNotice({
-        kind: 'info',
-        message:
-          result.message ||
-          `${title} 레거시 분석 응답을 불러왔습니다. 상세 결과는 현재 연결된 범위 안에서만 표시됩니다.`,
+        kind: 'success',
+        message: `${title} PDF 등록이 완료됐어요.`,
       });
     } catch (error: any) {
-      console.error('Document analysis request failed:', error);
+      console.error('Manual upload failed:', error);
+      const serverMessage = error?.response?.data?.message as string | undefined;
       setNotice({
         kind: 'error',
-        message:
-          error?.code === 'ECONNABORTED'
-            ? '분석 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.'
-            : `${title} 분석 중 오류가 발생했습니다.`,
+        message: serverMessage ?? `${title} 업로드 중 오류가 발생했어요.`,
       });
     } finally {
-      setIsAnalyzing(false);
+      if (issuanceRunRef.current === runId) {
+        setIsManualUploading(false);
+      }
     }
   };
 
@@ -485,79 +386,6 @@ export default function DocumentAnalysisModal({
       </div>
     ) : null;
 
-  const renderPreview = () => {
-    if (!previewUrl) {
-      return null;
-    }
-
-    return (
-      <div
-        style={{
-          marginBottom: '20px',
-          padding: '16px',
-          backgroundColor: COLORS.bgSub,
-          borderRadius: '8px',
-        }}
-      >
-        <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
-          업로드 미리보기
-        </h4>
-
-        {previewUrl === 'pdf' ? (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '16px',
-              backgroundColor: COLORS.bgCard,
-              borderRadius: '8px',
-            }}
-          >
-            <FileText size={40} color={COLORS.riskHigh} />
-            <div>
-              <p style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 4px' }}>
-                {file?.name}
-              </p>
-              <p style={{ fontSize: '12px', color: COLORS.textSub, margin: 0 }}>
-                {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <img
-            src={previewUrl}
-            alt={`${title} 미리보기`}
-            style={{
-              width: '100%',
-              maxHeight: '300px',
-              objectFit: 'contain',
-              borderRadius: '8px',
-              backgroundColor: COLORS.bgCard,
-            }}
-          />
-        )}
-      </div>
-    );
-  };
-
-  const renderLegacyStatusBox = () => (
-    <div
-      style={{
-        backgroundColor: COLORS.bgSub,
-        borderRadius: '10px',
-        padding: '14px 16px',
-        marginBottom: '20px',
-        fontSize: '13px',
-        lineHeight: '1.6',
-        color: COLORS.textSub,
-      }}
-    >
-      현재 이 모달의 분석은 레거시 checklist 경계를 사용합니다.
-      새 백엔드의 report/export API가 열리기 전까지는 이 상태를 유지합니다.
-    </div>
-  );
-
   const renderBackendIssuanceCard = () => {
     if (!backendIssuanceType) {
       return null;
@@ -616,13 +444,13 @@ export default function DocumentAnalysisModal({
           >
             <button
               onClick={() => { setIssuanceTimedOut(false); void handleRequestIssuance(); }}
-              disabled={!canUseBackendIssuance || issuanceButtonState === 'issuing'}
+              disabled={!canUseBackendIssuance || isBusy}
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor:
-                  !canUseBackendIssuance || issuanceButtonState === 'issuing'
+                  !canUseBackendIssuance || isBusy
                     ? '#CCCCCC'
                     : issuanceButtonState === 'timedOut'
                       ? COLORS.errorText
@@ -630,11 +458,36 @@ export default function DocumentAnalysisModal({
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: '600',
-                cursor: !canUseBackendIssuance || issuanceButtonState === 'issuing' ? 'not-allowed' : 'pointer',
+                cursor: !canUseBackendIssuance || isBusy ? 'not-allowed' : 'pointer',
               }}
             >
               {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
             </button>
+
+            <button
+              onClick={handleManualUploadButtonClick}
+              disabled={!canUseBackendIssuance || isBusy}
+              style={{
+                padding: '12px 14px',
+                borderRadius: '8px',
+                border: `1px solid ${!canUseBackendIssuance || isBusy ? '#CCCCCC' : COLORS.primary}`,
+                backgroundColor: COLORS.bgCard,
+                color: !canUseBackendIssuance || isBusy ? '#999999' : COLORS.primary,
+                fontSize: '13px',
+                fontWeight: '600',
+                cursor: !canUseBackendIssuance || isBusy ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {isManualUploading ? '업로드 중...' : '내 PDF 올리기'}
+            </button>
+
+            <input
+              ref={manualUploadInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={handleManualUploadInputChange}
+              style={{ display: 'none' }}
+            />
 
             {issuedDocumentUrl ? (
               <button
@@ -659,164 +512,43 @@ export default function DocumentAnalysisModal({
     );
   };
 
-  const renderIssuanceModeGuide = () => {
-    if (!isIssuancePreferred || !backendIssuanceType) {
-      return null;
-    }
-
+  if (!backendIssuanceType) {
     return (
-      <div
-        style={{
-          marginBottom: '20px',
-          padding: '14px 16px',
-          borderRadius: '10px',
-          backgroundColor: COLORS.infoBg,
-          color: COLORS.infoText,
-          fontSize: '13px',
-          lineHeight: '1.6',
-        }}
-      >
-        {canUseBackendIssuance
-          ? `${title} 발급 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.`
-          : `${title} 발급 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.`}
-      </div>
-    );
-  };
-
-  const renderAnalysisSummary = () => {
-    if (!analysisResult) {
-      return null;
-    }
-
-    return (
-      <div
-        style={{
-          padding: '24px',
-          borderRadius: '12px',
-          backgroundColor: COLORS.bgSub,
-          border: `2px solid ${getRiskColor(analysisResult.analysis.riskGrade)}`,
-          marginBottom: '20px',
-        }}
-      >
+      <ModalShell title={title} onClose={handleClose}>
+        {renderNotice()}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            marginBottom: '16px',
+            padding: '18px 20px',
+            borderRadius: '10px',
+            backgroundColor: COLORS.infoBg,
+            color: COLORS.infoText,
+            fontSize: '13px',
+            lineHeight: '1.6',
           }}
         >
-          <div
-            style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              backgroundColor: getRiskColor(analysisResult.analysis.riskGrade),
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#FFFFFF',
-            }}
-          >
-            {getRiskIcon(analysisResult.analysis.riskGrade)}
-          </div>
-          <div>
-            <h3
-              style={{
-                fontSize: '18px',
-                fontWeight: '700',
-                color: getRiskColor(analysisResult.analysis.riskGrade),
-                margin: '0 0 4px',
-              }}
-            >
-              {getRiskLabel(analysisResult.analysis.riskGrade)}
-            </h3>
-            <p style={{ fontSize: '14px', color: COLORS.textSub, margin: 0 }}>
-              {title} 레거시 분석 결과
-            </p>
-          </div>
+          {title} 기능은 아직 준비 중이에요.
         </div>
-
-        <div
-          style={{
-            padding: '16px',
-            borderRadius: '8px',
-            backgroundColor: COLORS.bgCard,
-            marginBottom: analysisResult.analysis.issues.length > 0 ? '16px' : 0,
-          }}
-        >
-          <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '8px' }}>
-            요약
-          </h4>
-          <p style={{ fontSize: '14px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-            {analysisResult.analysis.summary}
-          </p>
-        </div>
-
-        {analysisResult.analysis.issues.length > 0 ? (
-          <div>
-            <h4 style={{ fontSize: '14px', fontWeight: '600', color: COLORS.textMain, marginBottom: '12px' }}>
-              확인이 필요한 항목
-            </h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {analysisResult.analysis.issues.map((issue, index) => (
-                <div
-                  key={`${issue.title}-${index}`}
-                  style={{
-                    padding: '12px',
-                    borderRadius: '8px',
-                    backgroundColor: COLORS.bgCard,
-                    borderLeft: `3px solid ${
-                      issue.severity === 'danger' ? COLORS.riskHigh : COLORS.riskMedium
-                    }`,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    {issue.severity === 'danger' ? (
-                      <AlertTriangle
-                        size={16}
-                        color={COLORS.riskHigh}
-                        style={{ marginTop: '2px', flexShrink: 0 }}
-                      />
-                    ) : (
-                      <CheckCircle
-                        size={16}
-                        color={COLORS.riskMedium}
-                        style={{ marginTop: '2px', flexShrink: 0 }}
-                      />
-                    )}
-                    <div style={{ flex: 1 }}>
-                      <p
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          color: COLORS.textMain,
-                          margin: '0 0 4px',
-                        }}
-                      >
-                        {issue.title}
-                      </p>
-                      <p
-                        style={{
-                          fontSize: '12px',
-                          color: COLORS.textSub,
-                          lineHeight: '1.5',
-                          margin: 0,
-                        }}
-                      >
-                        {issue.description}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
+      </ModalShell>
     );
-  };
+  }
 
+  return (
+    <ModalShell title={title} onClose={handleClose}>
+      {renderNotice()}
+      {renderBackendIssuanceCard()}
+    </ModalShell>
+  );
+}
+
+function ModalShell({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
     <div
       style={{
@@ -829,200 +561,59 @@ export default function DocumentAnalysisModal({
         zIndex: 1000,
         padding: '20px',
       }}
-      onClick={handleClose}
+      onClick={onClose}
     >
-      {reportHtml ? (
+      <div
+        style={{
+          backgroundColor: COLORS.bgCard,
+          borderRadius: '16px',
+          width: '100%',
+          maxWidth: '560px',
+          maxHeight: '90vh',
+          overflow: 'auto',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+        }}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div
           style={{
-            backgroundColor: COLORS.bgCard,
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '900px',
-            height: '90vh',
+            padding: '20px 24px',
+            borderBottom: `1px solid ${COLORS.border}`,
             display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+            alignItems: 'center',
+            justifyContent: 'space-between',
           }}
-          onClick={(event) => event.stopPropagation()}
         >
-          <div
+          <h2
             style={{
-              padding: '16px 24px',
-              borderBottom: `1px solid ${COLORS.border}`,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexShrink: 0,
+              fontSize: '18px',
+              fontWeight: 700,
+              color: COLORS.textMain,
+              margin: 0,
             }}
           >
-            <h2 style={{ fontSize: '18px', fontWeight: '700', margin: 0, color: COLORS.textMain }}>
-              {title} 분석 리포트
-            </h2>
-            <button onClick={handleClose} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>
-              <X size={24} color={COLORS.textSub} />
-            </button>
-          </div>
-
-          <div style={{ padding: '16px 24px 0', flexShrink: 0 }}>
-            {renderNotice()}
-            {renderLegacyStatusBox()}
-          </div>
-
-          <div style={{ flex: 1, overflow: 'hidden' }}>
-            <iframe
-              srcDoc={reportHtml}
-              sandbox=""
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                backgroundColor: '#f9f9f9',
-              }}
-              title="Analysis Report"
-            />
-          </div>
-
-        </div>
-      ) : (
-        <div
-          style={{
-            backgroundColor: COLORS.bgCard,
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '700px',
-            maxHeight: '90vh',
-            overflow: 'auto',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <div
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
             style={{
-              padding: '24px',
-              borderBottom: `1px solid ${COLORS.border}`,
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              border: 'none',
+              backgroundColor: COLORS.bgSub,
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: COLORS.textSub,
             }}
           >
-            <h2 style={{ fontSize: '20px', fontWeight: '700', color: COLORS.textMain, margin: 0 }}>
-              {title} 분석
-            </h2>
-            <button
-              onClick={handleClose}
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                border: 'none',
-                backgroundColor: COLORS.bgSub,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: COLORS.textSub,
-              }}
-            >
-              <X size={20} />
-            </button>
-          </div>
-
-          <div style={{ padding: '24px' }}>
-            {renderNotice()}
-            {renderIssuanceModeGuide()}
-            {isIssuancePreferred ? renderBackendIssuanceCard() : null}
-
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                border: `2px dashed ${isDragging ? COLORS.primary : COLORS.border}`,
-                borderRadius: '12px',
-                padding: '40px 20px',
-                textAlign: 'center',
-                cursor: 'pointer',
-                backgroundColor: isDragging ? COLORS.bgSub : '#FAFAFA',
-                transition: 'all 0.2s',
-                marginBottom: '20px',
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={handleFileInputChange}
-                style={{ display: 'none' }}
-              />
-
-              <Upload size={48} color={isDragging ? COLORS.primary : '#CCCCCC'} style={{ margin: '0 auto 16px' }} />
-
-              <p style={{ fontSize: '16px', fontWeight: '600', color: COLORS.textMain, margin: '0 0 8px' }}>
-                {file ? file.name : '문서를 드래그하거나 클릭해서 선택해 주세요'}
-              </p>
-
-              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0 }}>
-                PDF, JPG, PNG, 최대 10MB
-              </p>
-            </div>
-
-            {renderPreview()}
-            {renderLegacyStatusBox()}
-            {!isIssuancePreferred ? renderBackendIssuanceCard() : null}
-
-            {file && !analysisResult ? (
-              <button
-                onClick={handleAnalyze}
-                disabled={isAnalyzing}
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: isAnalyzing ? '#CCCCCC' : COLORS.primary,
-                  color: '#FFFFFF',
-                  fontSize: '15px',
-                  fontWeight: '600',
-                  cursor: isAnalyzing ? 'not-allowed' : 'pointer',
-                  marginBottom: '20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                }}
-              >
-                {isAnalyzing ? (
-                  <>
-                    <div
-                      style={{
-                        width: '16px',
-                        height: '16px',
-                        border: '2px solid #FFFFFF',
-                        borderTopColor: 'transparent',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite',
-                      }}
-                    />
-                    <span>문서를 분석하고 있습니다...</span>
-                  </>
-                ) : (
-                  '문서 분석 시작'
-                )}
-              </button>
-            ) : null}
-
-            {renderAnalysisSummary()}
-          </div>
-
-          <style>{`
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
+            <X size={20} />
+          </button>
         </div>
-      )}
+        <div style={{ padding: '24px' }}>{children}</div>
+      </div>
     </div>
   );
 }

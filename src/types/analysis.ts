@@ -65,3 +65,13 @@ export interface IssuanceStatusData extends IssuanceData {
   file_url: string | null;
   error_code: string | null;
 }
+
+export interface ManualUploadPresignData {
+  upload_url: string;
+  s3_key: string;
+}
+
+export interface ManualUploadCompleteData {
+  issuance_task_id: string;
+  status: IssuanceTaskStatus;
+}
