@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -27,6 +27,7 @@ const COLORS = WARM_THEME_COLORS;
 export default function ChecklistPage() {
   const { nestId } = useParams<{ nestId: string }>();
   const { selectNest } = useNest();
+  const navigate = useNavigate();
 
   // NestContext 동기화
   useEffect(() => {
@@ -201,6 +202,13 @@ export default function ChecklistPage() {
         isOpen={isNestDetailModalOpen}
         nestId={nestId ?? null}
         onClose={() => setIsNestDetailModalOpen(false)}
+        onUpdated={(updated) => {
+          setNestName(updated.name);
+          setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
+        }}
+        onDeleted={() => {
+          navigate('/nests');
+        }}
       />
 
     </div>
