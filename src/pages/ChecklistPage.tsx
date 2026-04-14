@@ -89,6 +89,13 @@ export default function ChecklistPage() {
     setActionNotice,
   });
 
+  const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
+  const prevDocumentModalTypeRef = useRef(documentModalType);
+  if (prevDocumentModalTypeRef.current !== documentModalType) {
+    prevDocumentModalTypeRef.current = documentModalType;
+    if (documentModalTaskId !== null) setDocumentModalTaskId(null);
+  }
+
   // 문서 발급 모달이 닫힐 때 둥지 발급 상태 갱신 (모달 재오픈 시 최신 상태 반영)
   useEffect(() => {
     if (isDocumentModalOpen || !nestId) return;
@@ -226,6 +233,8 @@ export default function ChecklistPage() {
           documentModalType === '건축물대장' ? nestLedgerStatus :
           null
         }
+        currentTaskId={documentModalTaskId}
+        onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
       />
 
       <InsuranceCheckModal

@@ -1,4 +1,4 @@
-import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle, FileText, Shield, Upload, X } from 'lucide-react';
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
@@ -16,6 +16,8 @@ interface DocumentAnalysisModalProps {
   nestId?: string | null;
   preferredAction?: 'analysis' | 'issuance';
   currentIssuanceStatus?: IssuanceTaskStatus | null;
+  currentTaskId?: string | null;
+  onIssuanceTaskCreated?: (taskId: string) => void;
 }
 
 type Notice = {
@@ -111,6 +113,8 @@ export default function DocumentAnalysisModal({
   nestId = null,
   preferredAction = 'analysis',
   currentIssuanceStatus = null,
+  currentTaskId = null,
+  onIssuanceTaskCreated,
 }: DocumentAnalysisModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -127,17 +131,74 @@ export default function DocumentAnalysisModal({
 
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
   const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
-  const showAsIssuing =
+  const title = DOCUMENT_LABELS[docType];
+  const showAsIssuing = !issuanceTimedOut && isIssuingDocument;
+  const isDbPendingIdle =
     !issuanceTimedOut &&
-    (isIssuingDocument ||
-      currentIssuanceStatus === 'PENDING' ||
-      currentIssuanceStatus === 'PROCESSING');
+    !isIssuingDocument &&
+    (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
+
+  // 모달 재오픈 시 DB PENDING 상태 + taskId가 있으면 자동으로 폴링 재개
+  // (requestIssuance POST 재호출 없이 GET 폴링만)
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!currentTaskId || !backendIssuanceType || !nestId) return;
+    if (isIssuingDocument || issuanceTimedOut) return;
+    if (currentIssuanceStatus !== 'PENDING' && currentIssuanceStatus !== 'PROCESSING') return;
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+
+    pollIssuanceUntilSettled(nestId, backendIssuanceType, currentTaskId, {
+      intervalMs: 5_000,
+      maxAttempts: 36,
+      shouldContinue: () => issuanceRunRef.current === runId,
+    }).then((status) => {
+      if (issuanceRunRef.current !== runId) return;
+      if (!status) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
+        });
+        return;
+      }
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setIssuedDocumentUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
+        });
+        return;
+      }
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
+          : `${title} 발급에 실패했습니다.`,
+      });
+    }).catch((error) => {
+      console.error('Auto-resume polling failed:', error);
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+        });
+      }
+    }).finally(() => {
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
   }
 
-  const title = DOCUMENT_LABELS[docType];
   const isIssuancePreferred = preferredAction === 'issuance';
 
   const resetState = () => {
@@ -302,6 +363,8 @@ export default function DocumentAnalysisModal({
       if (issuanceRunRef.current !== runId) {
         return;
       }
+
+      onIssuanceTaskCreated?.(request.task_id);
 
       // 이미 발급 완료된 task를 재사용한 경우 polling 없이 바로 상태 조회
       if (request.status === 'SUCCESS') {
@@ -545,14 +608,24 @@ export default function DocumentAnalysisModal({
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor:
-                  !canUseBackendIssuance || showAsIssuing ? '#CCCCCC' : issuanceTimedOut ? COLORS.errorText : COLORS.primary,
+                  !canUseBackendIssuance || showAsIssuing
+                    ? '#CCCCCC'
+                    : issuanceTimedOut
+                      ? COLORS.errorText
+                      : COLORS.primary,
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: '600',
                 cursor: !canUseBackendIssuance || showAsIssuing ? 'not-allowed' : 'pointer',
               }}
             >
-              {showAsIssuing ? '발급 중...' : issuanceTimedOut ? '재발급 요청' : '발급 요청'}
+              {showAsIssuing
+                ? '발급 중...'
+                : issuanceTimedOut
+                  ? '재발급 요청'
+                  : isDbPendingIdle
+                    ? '발급 상태 확인'
+                    : '발급 요청'}
             </button>
 
             {issuedDocumentUrl ? (
