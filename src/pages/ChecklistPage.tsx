@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
-import type { IssuanceStatus } from '../types/profile';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
@@ -22,6 +21,7 @@ import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
 import { WARM_THEME_COLORS } from '../styles/theme';
+import type { IssuanceStatus } from '../types/profile';
 
 const COLORS = WARM_THEME_COLORS;
 
@@ -40,10 +40,8 @@ export default function ChecklistPage() {
   const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
   const [nestAddress, setNestAddress] = useState('');
-  const [nestIssuanceStatus, setNestIssuanceStatus] = useState<{
-    registry: IssuanceStatus | null;
-    ledger: IssuanceStatus | null;
-  }>({ registry: null, ledger: null });
+  const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
+  const [nestLedgerStatus, setNestLedgerStatus] = useState<IssuanceStatus | null>(null);
   useEffect(() => {
     if (!nestId) return;
     let cancelled = false;
@@ -51,10 +49,8 @@ export default function ChecklistPage() {
       if (cancelled) return;
       setNestName(data.name);
       setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
-      setNestIssuanceStatus({
-        registry: data.latest_registry_status ?? null,
-        ledger: data.latest_ledger_status ?? null,
-      });
+      setNestRegistryStatus(data.latest_registry_status ?? null);
+      setNestLedgerStatus(data.latest_ledger_status ?? null);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [nestId]);
@@ -92,6 +88,18 @@ export default function ChecklistPage() {
   } = useChecklistActionFlow({
     setActionNotice,
   });
+
+  // 문서 발급 모달이 닫힐 때 둥지 발급 상태 갱신 (모달 재오픈 시 최신 상태 반영)
+  useEffect(() => {
+    if (isDocumentModalOpen || !nestId) return;
+    let cancelled = false;
+    nestsAPI.get(nestId).then((data) => {
+      if (cancelled) return;
+      setNestRegistryStatus(data.latest_registry_status ?? null);
+      setNestLedgerStatus(data.latest_ledger_status ?? null);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isDocumentModalOpen, nestId]);
 
   // 모달에서 "발급하러 가기" 링크로 진입 시 해당 발급 모달 자동 오픈
   const [searchParams] = useSearchParams();
@@ -207,22 +215,18 @@ export default function ChecklistPage() {
         onClose={closeRiskModal}
       />
 
-      {documentModalType && (
-        <DocumentAnalysisModal
-          isOpen={isDocumentModalOpen}
-          onClose={closeDocumentModal}
-          docType={documentModalType}
-          nestId={nestId ?? null}
-          preferredAction={documentModalMode}
-          currentIssuanceStatus={
-            documentModalType === '등기부등본'
-              ? nestIssuanceStatus.registry
-              : documentModalType === '건축물대장'
-                ? nestIssuanceStatus.ledger
-                : null
-          }
-        />
-      )}
+      <DocumentAnalysisModal
+        isOpen={isDocumentModalOpen}
+        onClose={closeDocumentModal}
+        docType={documentModalType ?? '등기부등본'}
+        nestId={nestId ?? null}
+        preferredAction={documentModalMode}
+        currentIssuanceStatus={
+          documentModalType === '등기부등본' ? nestRegistryStatus :
+          documentModalType === '건축물대장' ? nestLedgerStatus :
+          null
+        }
+      />
 
       <InsuranceCheckModal
         isOpen={isInsuranceModalOpen}
@@ -237,6 +241,8 @@ export default function ChecklistPage() {
         onUpdated={(updated) => {
           setNestName(updated.name);
           setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
+          setNestRegistryStatus(updated.latest_registry_status ?? null);
+          setNestLedgerStatus(updated.latest_ledger_status ?? null);
         }}
         onDeleted={() => {
           navigate('/nests');

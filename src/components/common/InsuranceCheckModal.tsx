@@ -280,10 +280,13 @@ export default function InsuranceCheckModal({
       });
     } catch (error) {
       console.error('Issued document load failed:', error);
-      setNotice({
-        kind: 'error',
-        message: `${DOCUMENT_LABELS[type]} 발급 파일을 불러오는 중 오류가 발생했습니다.`,
-      });
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut((prev) => ({ ...prev, [type]: true }));
+        setNotice({
+          kind: 'error',
+          message: `${DOCUMENT_LABELS[type]} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+        });
+      }
     } finally {
       if (issuanceRunRef.current === runId) {
         setIsIssuing((prev) => ({ ...prev, [type]: false }));

@@ -82,8 +82,7 @@ export default function useChecklistActionFlow({
 
   const closeDocumentModal = () => {
     setIsDocumentModalOpen(false);
-    setDocumentModalType(null);
-    setDocumentModalMode('analysis');
+    // documentModalType은 유지: 언마운트하면 폴링 중인 비동기 작업의 state 업데이트가 버려짐
   };
 
   const closeInsuranceModal = () => {
