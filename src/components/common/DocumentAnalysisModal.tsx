@@ -18,6 +18,7 @@ interface DocumentAnalysisModalProps {
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
   onIssuanceTaskCreated?: (taskId: string) => void;
+  onIssuanceComplete?: () => void;
 }
 
 type Notice = {
@@ -65,6 +66,7 @@ export default function DocumentAnalysisModal({
   currentIssuanceStatus = null,
   currentTaskId = null,
   onIssuanceTaskCreated,
+  onIssuanceComplete,
 }: DocumentAnalysisModalProps) {
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
   const [isManualUploading, setIsManualUploading] = useState(false);
@@ -73,6 +75,13 @@ export default function DocumentAnalysisModal({
   const [notice, setNotice] = useState<Notice | null>(null);
   const manualUploadInputRef = useRef<HTMLInputElement>(null);
   const issuanceRunRef = useRef(0);
+  const completionFiredRef = useRef(false);
+
+  const fireCompletionOnce = () => {
+    if (completionFiredRef.current) return;
+    completionFiredRef.current = true;
+    onIssuanceComplete?.();
+  };
 
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
   const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
@@ -98,8 +107,6 @@ export default function DocumentAnalysisModal({
     dbPending: '발급 상태 확인',
   };
 
-  // 모달 재오픈 시 DB PENDING 상태 + taskId가 있으면 자동으로 폴링 재개
-  // (requestIssuance POST 재호출 없이 GET 폴링만)
   useEffect(() => {
     if (!isOpen) return;
     if (!currentTaskId || !backendIssuanceType || !nestId) return;
@@ -130,6 +137,7 @@ export default function DocumentAnalysisModal({
           kind: 'success',
           message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
         });
+        fireCompletionOnce();
         return;
       }
       setNotice({
@@ -162,6 +170,7 @@ export default function DocumentAnalysisModal({
 
   const resetState = () => {
     issuanceRunRef.current += 1;
+    completionFiredRef.current = false;
     setIsIssuingDocument(false);
     setIsManualUploading(false);
     setIssuanceTimedOut(false);
@@ -239,6 +248,9 @@ export default function DocumentAnalysisModal({
         kind: 'success',
         message: `${title} PDF 등록이 완료됐어요.`,
       });
+      if (complete.status === 'SUCCESS') {
+        fireCompletionOnce();
+      }
     } catch (error: any) {
       console.error('Manual upload failed:', error);
       const serverMessage = error?.response?.data?.message as string | undefined;
@@ -293,6 +305,7 @@ export default function DocumentAnalysisModal({
             kind: 'success',
             message: `${title} 발급이 이미 완료되어 있습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
           });
+          fireCompletionOnce();
         } else {
           setNotice({
             kind: 'error',
@@ -333,6 +346,7 @@ export default function DocumentAnalysisModal({
           kind: 'success',
           message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
         });
+        fireCompletionOnce();
         return;
       }
 

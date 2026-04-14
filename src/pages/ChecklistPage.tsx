@@ -69,6 +69,7 @@ export default function ChecklistPage() {
     setActionNotice,
     toggleItem,
     toggleSubItem,
+    markItemSuccess,
     isGroupCompleted,
     toggleExpand,
   } = useChecklistPageState({
@@ -79,6 +80,7 @@ export default function ChecklistPage() {
     isDocumentModalOpen,
     documentModalType,
     documentModalMode,
+    documentModalSourceStatusId,
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
@@ -236,6 +238,11 @@ export default function ChecklistPage() {
         }
         currentTaskId={documentModalTaskId}
         onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
+        onIssuanceComplete={
+          documentModalSourceStatusId
+            ? () => markItemSuccess(documentModalSourceStatusId)
+            : undefined
+        }
       />
 
       <InsuranceCheckModal

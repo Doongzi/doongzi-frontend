@@ -21,6 +21,7 @@ export default function useChecklistActionFlow({
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [documentModalMode, setDocumentModalMode] = useState<DocumentActionMode>('analysis');
+  const [documentModalSourceStatusId, setDocumentModalSourceStatusId] = useState<string | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
 
   const openInsuranceModal = () => {
@@ -36,10 +37,12 @@ export default function useChecklistActionFlow({
   const openDocumentModal = (
     docType: DocumentModalType,
     mode: DocumentActionMode = 'analysis',
+    sourceStatusId: string | null = null,
   ) => {
     setActionNotice(null);
     setDocumentModalType(docType);
     setDocumentModalMode(mode);
+    setDocumentModalSourceStatusId(sourceStatusId);
     setIsDocumentModalOpen(true);
   };
 
@@ -50,7 +53,10 @@ export default function useChecklistActionFlow({
     });
   };
 
-  const handleActionButtonClick = (button: ChecklistActionButton) => {
+  const handleActionButtonClick = (
+    button: ChecklistActionButton,
+    sourceStatusId: string,
+  ) => {
     const action = resolveChecklistAction(button);
 
     if (action.kind === 'external') {
@@ -69,7 +75,7 @@ export default function useChecklistActionFlow({
     }
 
     if (action.kind === 'document') {
-      openDocumentModal(action.docType, action.mode);
+      openDocumentModal(action.docType, action.mode, sourceStatusId);
       return;
     }
 
@@ -82,7 +88,7 @@ export default function useChecklistActionFlow({
 
   const closeDocumentModal = () => {
     setIsDocumentModalOpen(false);
-    // documentModalType은 유지: 언마운트하면 폴링 중인 비동기 작업의 state 업데이트가 버려짐
+    // type/mode/sourceStatusId는 유지: 언마운트하면 폴링 중인 비동기 작업의 state 업데이트가 버려짐
   };
 
   const closeInsuranceModal = () => {
@@ -94,6 +100,7 @@ export default function useChecklistActionFlow({
     isDocumentModalOpen,
     documentModalType,
     documentModalMode,
+    documentModalSourceStatusId,
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
