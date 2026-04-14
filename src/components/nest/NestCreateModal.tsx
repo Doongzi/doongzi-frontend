@@ -134,7 +134,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const updateField = <Key extends keyof FormState>(key: Key, value: FormState[Key]) => {
     setForm((current) => ({ ...current, [key]: value }));
-    if (key === 'name') isNameManuallyEdited.current = true;
+    if (key === 'name') isNameManuallyEdited.current = (value as string).trim().length > 0;
     if (key === 'addressDetail') resetAddressVerificationState();
   };
 
@@ -218,7 +218,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       const serverNest = await nestsAPI.create({
         name: form.name.trim(),
         address_road: validatedAddress.road_address,
-        address_detail: validatedAddress.address_detail ?? (form.addressDetail.trim() || null),
+        address_detail: form.addressDetail.trim() || validatedAddress.address_detail || null,
         property_type: form.propertyType,
         contract_type: form.contractType as ContractType,
         deposit: depositManwon * 10000,
