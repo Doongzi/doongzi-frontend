@@ -79,6 +79,7 @@ function DocumentArchiveItem({
   nestId,
   actionParam,
   onIssuanceRequest,
+  onClose,
 }: {
   label: string;
   status: IssuanceStatus | null | undefined;
@@ -86,6 +87,7 @@ function DocumentArchiveItem({
   nestId: string;
   actionParam: string;
   onIssuanceRequest?: () => void;
+  onClose?: () => void;
 }) {
   const isPending = status === 'PENDING' || status === 'PROCESSING';
 
@@ -111,6 +113,7 @@ function DocumentArchiveItem({
         </div>
         <Link
           to={`/nests/${nestId}/checklist`}
+          onClick={onClose}
           style={{ color: COLORS.primary, fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
         >
           체크리스트에서 상태 확인 →
@@ -175,6 +178,7 @@ function DocumentArchiveItem({
       ) : (
         <Link
           to={`/nests/${nestId}/checklist?action=${actionParam}`}
+          onClick={onClose}
           style={{ color: '#8C0707', fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
         >
           발급하러 가기 →
@@ -488,6 +492,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                     nestId={nestId!}
                     actionParam="registryIssue"
                     onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('registry'); } : undefined}
+                    onClose={onClose}
                   />
                   <DocumentArchiveItem
                     label="건축물대장"
@@ -496,6 +501,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                     nestId={nestId!}
                     actionParam="buildingIssue"
                     onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('ledger'); } : undefined}
+                    onClose={onClose}
                   />
                 </div>
               </div>
