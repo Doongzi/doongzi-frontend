@@ -94,22 +94,27 @@ function DocumentArchiveItem({
       <div
         style={{
           flex: 1,
-          minHeight: '44px',
-          padding: '0 16px',
+          padding: '10px 16px',
           borderRadius: RADII.md,
           border: `1px solid ${COLORS.border}`,
           backgroundColor: COLORS.cardSoft,
-          color: COLORS.textSub,
-          fontSize: '13px',
-          fontWeight: 700,
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '6px',
+          gap: '4px',
         }}
       >
-        <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-        {label} 발급 중
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: COLORS.textSub, fontSize: '13px', fontWeight: 700 }}>
+          <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+          {label} 발급 요청됨
+        </div>
+        <Link
+          to={`/nests/${nestId}/checklist`}
+          style={{ color: COLORS.primary, fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
+        >
+          체크리스트에서 상태 확인 →
+        </Link>
       </div>
     );
   }
@@ -244,14 +249,15 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     if (!editForm.name.trim()) { setErrorMessage('둥지 이름을 입력해 주세요.'); return; }
     setIsSubmitting(true);
     try {
-      const updated = await nestsAPI.update(nestId!, {
+      await nestsAPI.update(nestId!, {
         name: editForm.name.trim(),
         memo: editForm.memo.trim() || null,
       });
-      setNest(updated);
+      const refreshed = await nestsAPI.get(nestId!);
+      setNest(refreshed);
       setIsEditing(false);
       setStatusMessage('둥지 정보를 수정했어요.');
-      onUpdated?.(updated);
+      onUpdated?.(refreshed);
     } catch (err) {
       setErrorMessage(formatApiError(err));
     } finally {

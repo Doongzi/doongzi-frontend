@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
+import type { IssuanceStatus } from '../types/profile';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
@@ -39,6 +40,10 @@ export default function ChecklistPage() {
   const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
   const [nestAddress, setNestAddress] = useState('');
+  const [nestIssuanceStatus, setNestIssuanceStatus] = useState<{
+    registry: IssuanceStatus | null;
+    ledger: IssuanceStatus | null;
+  }>({ registry: null, ledger: null });
   useEffect(() => {
     if (!nestId) return;
     let cancelled = false;
@@ -46,6 +51,10 @@ export default function ChecklistPage() {
       if (cancelled) return;
       setNestName(data.name);
       setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
+      setNestIssuanceStatus({
+        registry: data.latest_registry_status ?? null,
+        ledger: data.latest_ledger_status ?? null,
+      });
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [nestId]);
@@ -205,6 +214,13 @@ export default function ChecklistPage() {
           docType={documentModalType}
           nestId={nestId ?? null}
           preferredAction={documentModalMode}
+          currentIssuanceStatus={
+            documentModalType === '등기부등본'
+              ? nestIssuanceStatus.registry
+              : documentModalType === '건축물대장'
+                ? nestIssuanceStatus.ledger
+                : null
+          }
         />
       )}
 
