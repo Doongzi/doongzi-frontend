@@ -473,7 +473,7 @@ export default function NestSelectPage() {
                                 wordBreak: 'keep-all',
                               }}
                             >
-                              {nest.address_road}
+                              {nest.address_road}{nest.address_detail ? ` ${nest.address_detail}` : ''}
                             </div>
                           </div>
 
