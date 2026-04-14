@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -76,12 +76,28 @@ export default function ChecklistPage() {
     documentModalMode,
     isInsuranceModalOpen,
     handleActionButtonClick,
+    openDocumentModal,
     closeRiskModal,
     closeDocumentModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
     setActionNotice,
   });
+
+  // 모달에서 "발급하러 가기" 링크로 진입 시 해당 발급 모달 자동 오픈
+  const [searchParams] = useSearchParams();
+  const autoActionHandled = useRef(false);
+  useEffect(() => {
+    if (autoActionHandled.current) return;
+    const action = searchParams.get('action');
+    if (action === 'registryIssue') {
+      autoActionHandled.current = true;
+      openDocumentModal('등기부등본', 'issuance');
+    } else if (action === 'buildingIssue') {
+      autoActionHandled.current = true;
+      openDocumentModal('건축물대장', 'issuance');
+    }
+  }, [searchParams, openDocumentModal]);
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>
@@ -208,6 +224,9 @@ export default function ChecklistPage() {
         }}
         onDeleted={() => {
           navigate('/nests');
+        }}
+        onIssuanceRequest={(docType) => {
+          openDocumentModal(docType === 'registry' ? '등기부등본' : '건축물대장', 'issuance');
         }}
       />
 

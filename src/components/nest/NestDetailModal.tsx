@@ -1,16 +1,14 @@
 import axios from 'axios';
 import {
   Download,
-  FileText,
   Loader2,
   Pencil,
-  RefreshCw,
   Save,
   Trash2,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { analysisAPI } from '../../api/analysis';
+import { Link } from 'react-router-dom';
 
 import { nestsAPI } from '../../api/nests';
 import { useNest } from '../../context/NestContext';
@@ -74,25 +72,26 @@ const inputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 
-function DocumentButton({
+function DocumentArchiveItem({
   label,
   status,
   fileUrl,
-  onIssue,
-  isIssuing,
+  nestId,
+  actionParam,
+  onIssuanceRequest,
 }: {
   label: string;
   status: IssuanceStatus | null | undefined;
   fileUrl: string | null | undefined;
-  onIssue: () => void;
-  isIssuing: boolean;
+  nestId: string;
+  actionParam: string;
+  onIssuanceRequest?: () => void;
 }) {
   const isPending = status === 'PENDING' || status === 'PROCESSING';
 
-  if (isPending || isIssuing) {
+  if (isPending) {
     return (
-      <button
-        disabled
+      <div
         style={{
           flex: 1,
           minHeight: '44px',
@@ -103,17 +102,15 @@ function DocumentButton({
           color: COLORS.textSub,
           fontSize: '13px',
           fontWeight: 700,
-          cursor: 'not-allowed',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           gap: '6px',
-          opacity: 0.7,
         }}
       >
         <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-        {label} 발급 중...
-      </button>
+        {label} 발급 중
+      </div>
     );
   }
 
@@ -147,31 +144,38 @@ function DocumentButton({
     );
   }
 
-  const isFailed = status === 'FAILED';
-
   return (
-    <button
-      onClick={onIssue}
+    <div
       style={{
         flex: 1,
-        minHeight: '44px',
-        padding: '0 16px',
+        padding: '10px 16px',
         borderRadius: RADII.md,
-        border: 'none',
-        backgroundColor: isFailed ? COLORS.error : COLORS.primary,
-        color: COLORS.white,
-        fontSize: '13px',
-        fontWeight: 700,
-        cursor: 'pointer',
+        border: `1px dashed ${COLORS.border}`,
+        backgroundColor: COLORS.cardSoft,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '6px',
+        gap: '4px',
       }}
     >
-      {isFailed ? <RefreshCw size={14} /> : <FileText size={14} />}
-      {isFailed ? `${label} 재발급` : `${label} 발급`}
-    </button>
+      <span style={{ color: COLORS.textSub, fontSize: '13px' }}>{label} 미발급</span>
+      {onIssuanceRequest ? (
+        <button
+          onClick={onIssuanceRequest}
+          style={{ background: 'none', border: 'none', padding: 0, color: '#8C0707', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+        >
+          발급하러 가기 →
+        </button>
+      ) : (
+        <Link
+          to={`/nests/${nestId}/checklist?action=${actionParam}`}
+          style={{ color: '#8C0707', fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
+        >
+          발급하러 가기 →
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -181,9 +185,10 @@ type NestDetailModalProps = {
   onClose: () => void;
   onDeleted?: (nestId: string) => void;
   onUpdated?: (nest: NestSummary) => void;
+  onIssuanceRequest?: (docType: 'registry' | 'ledger') => void;
 };
 
-export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, onUpdated }: NestDetailModalProps) {
+export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, onUpdated, onIssuanceRequest }: NestDetailModalProps) {
   const { selectedNestId, selectNest } = useNest();
 
   const [nest, setNest] = useState<NestSummary | null>(null);
@@ -194,57 +199,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
-  const [issuingRegistry, setIssuingRegistry] = useState(false);
-  const [issuingLedger, setIssuingLedger] = useState(false);
-  const [registryTimedOut, setRegistryTimedOut] = useState(false);
-  const [ledgerTimedOut, setLedgerTimedOut] = useState(false);
-
-  const ISSUANCE_TIMEOUT_MS = 2 * 60 * 1000; // 2분
-
-  const getPendingKey = (id: string, docType: 'registry' | 'ledger') =>
-    `issuance_pending_since:${id}:${docType}`;
-
-  const recordPendingStart = (id: string, docType: 'registry' | 'ledger') => {
-    localStorage.setItem(getPendingKey(id, docType), String(Date.now()));
-  };
-
-  const clearPendingRecord = (id: string, docType: 'registry' | 'ledger') => {
-    localStorage.removeItem(getPendingKey(id, docType));
-  };
-
-  const checkTimedOut = (id: string, docType: 'registry' | 'ledger'): { timedOut: boolean; remainingMs: number } => {
-    const raw = localStorage.getItem(getPendingKey(id, docType));
-    if (!raw) return { timedOut: false, remainingMs: ISSUANCE_TIMEOUT_MS };
-    const elapsed = Date.now() - Number(raw);
-    const remaining = ISSUANCE_TIMEOUT_MS - elapsed;
-    return { timedOut: remaining <= 0, remainingMs: Math.max(0, remaining) };
-  };
-
-  useEffect(() => {
-    const status = nest?.latest_registry_status;
-    const isPending = status === 'PENDING' || status === 'PROCESSING';
-    const isResolved = status === 'SUCCESS' || status === 'FAILED';
-    if (isResolved && nestId) clearPendingRecord(nestId, 'registry');
-    if (!isPending || !nestId) { setRegistryTimedOut(false); return; }
-    const { timedOut, remainingMs } = checkTimedOut(nestId, 'registry');
-    if (timedOut) { setRegistryTimedOut(true); return; }
-    setRegistryTimedOut(false);
-    const timer = setTimeout(() => setRegistryTimedOut(true), remainingMs);
-    return () => clearTimeout(timer);
-  }, [nest?.latest_registry_status, nestId]);
-
-  useEffect(() => {
-    const status = nest?.latest_ledger_status;
-    const isPending = status === 'PENDING' || status === 'PROCESSING';
-    const isResolved = status === 'SUCCESS' || status === 'FAILED';
-    if (isResolved && nestId) clearPendingRecord(nestId, 'ledger');
-    if (!isPending || !nestId) { setLedgerTimedOut(false); return; }
-    const { timedOut, remainingMs } = checkTimedOut(nestId, 'ledger');
-    if (timedOut) { setLedgerTimedOut(true); return; }
-    setLedgerTimedOut(false);
-    const timer = setTimeout(() => setLedgerTimedOut(true), remainingMs);
-    return () => clearTimeout(timer);
-  }, [nest?.latest_ledger_status, nestId]);
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -253,8 +207,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage('');
       setStatusMessage('');
       setShowDeleteConfirm(false);
-      setRegistryTimedOut(false);
-      setLedgerTimedOut(false);
       return;
     }
     let cancelled = false;
@@ -319,24 +271,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage(formatApiError(err));
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handleIssue = async (docType: 'registry' | 'ledger') => {
-    const setIssuing = docType === 'registry' ? setIssuingRegistry : setIssuingLedger;
-    const setTimedOut = docType === 'registry' ? setRegistryTimedOut : setLedgerTimedOut;
-    setTimedOut(false);
-    setIssuing(true);
-    try {
-      await analysisAPI.requestIssuance(nestId!, docType);
-      recordPendingStart(nestId!, docType);
-      const updated = await nestsAPI.get(nestId!);
-      setNest(updated);
-      setStatusMessage(`${docType === 'registry' ? '등기부등본' : '건축물대장'} 발급을 요청했어요.`);
-    } catch (err) {
-      setErrorMessage(formatApiError(err));
-    } finally {
-      setIssuing(false);
     }
   };
 
@@ -537,27 +471,28 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 )}
               </div>
 
-              {/* 문서 관리 */}
+              {/* 발급 문서 */}
               <div style={{ marginBottom: '20px' }}>
-                <h3 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>문서 관리</h3>
+                <h3 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>발급 문서</h3>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <DocumentButton
+                  <DocumentArchiveItem
                     label="등기부등본"
-                    status={registryTimedOut ? 'FAILED' : nest.latest_registry_status}
+                    status={nest.latest_registry_status}
                     fileUrl={nest.latest_registry_file_url}
-                    onIssue={() => void handleIssue('registry')}
-                    isIssuing={issuingRegistry}
+                    nestId={nestId!}
+                    actionParam="registryIssue"
+                    onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('registry'); } : undefined}
                   />
-                  <DocumentButton
+                  <DocumentArchiveItem
                     label="건축물대장"
-                    status={ledgerTimedOut ? 'FAILED' : nest.latest_ledger_status}
+                    status={nest.latest_ledger_status}
                     fileUrl={nest.latest_ledger_file_url}
-                    onIssue={() => void handleIssue('ledger')}
-                    isIssuing={issuingLedger}
+                    nestId={nestId!}
+                    actionParam="buildingIssue"
+                    onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('ledger'); } : undefined}
                   />
                 </div>
               </div>
-
 
               {errorMessage && !isEditing && (
                 <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>

@@ -273,7 +273,7 @@ export default function DocumentAnalysisModal({
     if (!backendIssuanceType || !activeNestId) {
       setNotice({
         kind: 'error',
-        message: '등기부등본 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
       });
       return;
     }
@@ -603,8 +603,8 @@ export default function DocumentAnalysisModal({
         }}
       >
         {canUseBackendIssuance
-          ? '체크리스트의 등기부등본 발급 버튼과 연결된 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.'
-          : '체크리스트의 발급 버튼과 연결된 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.'}
+          ? `${title} 발급 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.`
+          : `${title} 발급 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.`}
       </div>
     );
   };

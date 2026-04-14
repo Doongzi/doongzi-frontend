@@ -97,6 +97,7 @@ export default function useChecklistActionFlow({
     documentModalMode,
     isInsuranceModalOpen,
     handleActionButtonClick,
+    openDocumentModal,
     closeRiskModal,
     closeDocumentModal,
     closeInsuranceModal,
