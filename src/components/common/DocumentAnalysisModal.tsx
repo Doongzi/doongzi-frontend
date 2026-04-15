@@ -192,8 +192,7 @@ export default function DocumentAnalysisModal({
         setIsIssuingDocument(false);
       }
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, currentTaskId, currentIssuanceStatus, backendIssuanceType, nestId]);
 
   if (!isOpen) {
     return null;
