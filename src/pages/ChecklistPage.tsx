@@ -109,19 +109,20 @@ export default function ChecklistPage() {
   }, [isDocumentModalOpen, nestId]);
 
   // 모달에서 "발급하러 가기" 링크로 진입 시 해당 발급 모달 자동 오픈
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const autoActionHandled = useRef(false);
   useEffect(() => {
     if (autoActionHandled.current) return;
     const action = searchParams.get('action');
-    if (action === 'registryIssue') {
-      autoActionHandled.current = true;
-      openDocumentModal('등기부등본', 'issuance');
-    } else if (action === 'buildingIssue') {
-      autoActionHandled.current = true;
-      openDocumentModal('건축물대장', 'issuance');
-    }
-  }, [searchParams, openDocumentModal]);
+    if (action !== 'registryIssue' && action !== 'buildingIssue') return;
+
+    autoActionHandled.current = true;
+    openDocumentModal(action === 'registryIssue' ? '등기부등본' : '건축물대장', 'issuance');
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, openDocumentModal]);
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>
