@@ -138,6 +138,21 @@ export default function DocumentAnalysisModal({
     !isIssuingDocument &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
 
+  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending';
+  const issuanceButtonState: IssuanceButtonState = showAsIssuing
+    ? 'issuing'
+    : issuanceTimedOut
+      ? 'timedOut'
+      : isDbPendingIdle
+        ? 'dbPending'
+        : 'idle';
+  const ISSUANCE_BUTTON_LABEL: Record<IssuanceButtonState, string> = {
+    idle: '발급 요청',
+    issuing: '발급 중...',
+    timedOut: '재발급 요청',
+    dbPending: '발급 상태 확인',
+  };
+
   // 모달 재오픈 시 DB PENDING 상태 + taskId가 있으면 자동으로 폴링 재개
   // (requestIssuance POST 재호출 없이 GET 폴링만)
   useEffect(() => {
@@ -601,30 +616,24 @@ export default function DocumentAnalysisModal({
           >
             <button
               onClick={() => { setIssuanceTimedOut(false); void handleRequestIssuance(); }}
-              disabled={!canUseBackendIssuance || showAsIssuing}
+              disabled={!canUseBackendIssuance || issuanceButtonState === 'issuing'}
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor:
-                  !canUseBackendIssuance || showAsIssuing
+                  !canUseBackendIssuance || issuanceButtonState === 'issuing'
                     ? '#CCCCCC'
-                    : issuanceTimedOut
+                    : issuanceButtonState === 'timedOut'
                       ? COLORS.errorText
                       : COLORS.primary,
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: '600',
-                cursor: !canUseBackendIssuance || showAsIssuing ? 'not-allowed' : 'pointer',
+                cursor: !canUseBackendIssuance || issuanceButtonState === 'issuing' ? 'not-allowed' : 'pointer',
               }}
             >
-              {showAsIssuing
-                ? '발급 중...'
-                : issuanceTimedOut
-                  ? '재발급 요청'
-                  : isDbPendingIdle
-                    ? '발급 상태 확인'
-                    : '발급 요청'}
+              {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
             </button>
 
             {issuedDocumentUrl ? (

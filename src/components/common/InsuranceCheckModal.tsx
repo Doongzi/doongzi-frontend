@@ -596,56 +596,43 @@ export default function InsuranceCheckModal({
             flexWrap: 'wrap',
           }}
         >
-          <button
-            onClick={() => handleIssueFile('registry')}
-            disabled={!nestId || isIssuing.registry}
-            style={{
-              padding: '12px 14px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor:
-                !nestId || isIssuing.registry
-                  ? '#CCCCCC'
-                  : issuanceTimedOut.registry
-                    ? COLORS.errorText
-                    : COLORS.primary,
-              color: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: !nestId || isIssuing.registry ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {isIssuing.registry
-              ? '등기부등본 발급 중...'
-              : issuanceTimedOut.registry
-                ? '등기부등본 재발급'
-                : '등기부등본 발급'}
-          </button>
-          <button
-            onClick={() => handleIssueFile('building')}
-            disabled={!nestId || isIssuing.building}
-            style={{
-              padding: '12px 14px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor:
-                !nestId || isIssuing.building
-                  ? '#CCCCCC'
-                  : issuanceTimedOut.building
-                    ? COLORS.errorText
-                    : COLORS.primary,
-              color: '#FFFFFF',
-              fontSize: '13px',
-              fontWeight: '600',
-              cursor: !nestId || isIssuing.building ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {isIssuing.building
-              ? '건축물대장 발급 중...'
-              : issuanceTimedOut.building
-                ? '건축물대장 재발급'
-                : '건축물대장 발급'}
-          </button>
+          {(['registry', 'building'] as const).map((docKey) => {
+            type IssueButtonState = 'idle' | 'issuing' | 'timedOut';
+            const buttonState: IssueButtonState = isIssuing[docKey]
+              ? 'issuing'
+              : issuanceTimedOut[docKey]
+                ? 'timedOut'
+                : 'idle';
+            const LABEL: Record<IssueButtonState, string> = {
+              idle: docKey === 'registry' ? '등기부등본 발급' : '건축물대장 발급',
+              issuing: docKey === 'registry' ? '등기부등본 발급 중...' : '건축물대장 발급 중...',
+              timedOut: docKey === 'registry' ? '등기부등본 재발급' : '건축물대장 재발급',
+            };
+            return (
+              <button
+                key={docKey}
+                onClick={() => handleIssueFile(docKey)}
+                disabled={!nestId || buttonState === 'issuing'}
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor:
+                    !nestId || buttonState === 'issuing'
+                      ? '#CCCCCC'
+                      : buttonState === 'timedOut'
+                        ? COLORS.errorText
+                        : COLORS.primary,
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: !nestId || buttonState === 'issuing' ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {LABEL[buttonState]}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
