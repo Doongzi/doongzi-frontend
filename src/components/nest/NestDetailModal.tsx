@@ -253,15 +253,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     if (!editForm.name.trim()) { setErrorMessage('둥지 이름을 입력해 주세요.'); return; }
     setIsSubmitting(true);
     try {
-      await nestsAPI.update(nestId!, {
+      const updated = await nestsAPI.update(nestId!, {
         name: editForm.name.trim(),
         memo: editForm.memo.trim() || null,
       });
-      const refreshed = await nestsAPI.get(nestId!);
-      setNest(refreshed);
+      setNest(updated);
       setIsEditing(false);
       setStatusMessage('둥지 정보를 수정했어요.');
-      onUpdated?.(refreshed);
+      onUpdated?.(updated);
     } catch (err) {
       setErrorMessage(formatApiError(err));
     } finally {
