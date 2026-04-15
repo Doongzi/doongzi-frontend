@@ -1,16 +1,14 @@
 import axios from 'axios';
 import {
   Download,
-  FileText,
   Loader2,
   Pencil,
-  RefreshCw,
   Save,
   Trash2,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { analysisAPI } from '../../api/analysis';
+import { Link } from 'react-router-dom';
 
 import { nestsAPI } from '../../api/nests';
 import { useNest } from '../../context/NestContext';
@@ -74,46 +72,53 @@ const inputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
 };
 
-function DocumentButton({
+function DocumentArchiveItem({
   label,
   status,
   fileUrl,
-  onIssue,
-  isIssuing,
+  nestId,
+  actionParam,
+  onIssuanceRequest,
+  onClose,
 }: {
   label: string;
   status: IssuanceStatus | null | undefined;
   fileUrl: string | null | undefined;
-  onIssue: () => void;
-  isIssuing: boolean;
+  nestId: string;
+  actionParam: string;
+  onIssuanceRequest?: () => void;
+  onClose?: () => void;
 }) {
   const isPending = status === 'PENDING' || status === 'PROCESSING';
 
-  if (isPending || isIssuing) {
+  if (isPending) {
     return (
-      <button
-        disabled
+      <div
         style={{
           flex: 1,
-          minHeight: '44px',
-          padding: '0 16px',
+          padding: '10px 16px',
           borderRadius: RADII.md,
           border: `1px solid ${COLORS.border}`,
           backgroundColor: COLORS.cardSoft,
-          color: COLORS.textSub,
-          fontSize: '13px',
-          fontWeight: 700,
-          cursor: 'not-allowed',
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '6px',
-          opacity: 0.7,
+          gap: '4px',
         }}
       >
-        <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-        {label} 발급 중...
-      </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: COLORS.textSub, fontSize: '13px', fontWeight: 700 }}>
+          <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
+          {label} 발급 요청됨
+        </div>
+        <Link
+          to={`/nests/${nestId}/checklist`}
+          onClick={onClose}
+          style={{ color: COLORS.primary, fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
+        >
+          체크리스트에서 상태 확인 →
+        </Link>
+      </div>
     );
   }
 
@@ -147,31 +152,39 @@ function DocumentButton({
     );
   }
 
-  const isFailed = status === 'FAILED';
-
   return (
-    <button
-      onClick={onIssue}
+    <div
       style={{
         flex: 1,
-        minHeight: '44px',
-        padding: '0 16px',
+        padding: '10px 16px',
         borderRadius: RADII.md,
-        border: 'none',
-        backgroundColor: isFailed ? COLORS.error : COLORS.primary,
-        color: COLORS.white,
-        fontSize: '13px',
-        fontWeight: 700,
-        cursor: 'pointer',
+        border: `1px dashed ${COLORS.border}`,
+        backgroundColor: COLORS.cardSoft,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: '6px',
+        gap: '4px',
       }}
     >
-      {isFailed ? <RefreshCw size={14} /> : <FileText size={14} />}
-      {isFailed ? `${label} 재발급` : `${label} 발급`}
-    </button>
+      <span style={{ color: COLORS.textSub, fontSize: '13px' }}>{label} 미발급</span>
+      {onIssuanceRequest ? (
+        <button
+          onClick={onIssuanceRequest}
+          style={{ background: 'none', border: 'none', padding: 0, color: '#8C0707', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+        >
+          발급하러 가기 →
+        </button>
+      ) : (
+        <Link
+          to={`/nests/${nestId}/checklist?action=${actionParam}`}
+          onClick={onClose}
+          style={{ color: '#8C0707', fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
+        >
+          발급하러 가기 →
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -181,9 +194,10 @@ type NestDetailModalProps = {
   onClose: () => void;
   onDeleted?: (nestId: string) => void;
   onUpdated?: (nest: NestSummary) => void;
+  onIssuanceRequest?: (docType: 'registry' | 'ledger') => void;
 };
 
-export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, onUpdated }: NestDetailModalProps) {
+export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, onUpdated, onIssuanceRequest }: NestDetailModalProps) {
   const { selectedNestId, selectNest } = useNest();
 
   const [nest, setNest] = useState<NestSummary | null>(null);
@@ -194,8 +208,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
-  const [issuingRegistry, setIssuingRegistry] = useState(false);
-  const [issuingLedger, setIssuingLedger] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -268,21 +280,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage(formatApiError(err));
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-  const handleIssue = async (docType: 'registry' | 'ledger') => {
-    const setIssuing = docType === 'registry' ? setIssuingRegistry : setIssuingLedger;
-    setIssuing(true);
-    try {
-      await analysisAPI.requestIssuance(nestId!, docType);
-      const updated = await nestsAPI.get(nestId!);
-      setNest(updated);
-      setStatusMessage(`${docType === 'registry' ? '등기부등본' : '건축물대장'} 발급을 요청했어요.`);
-    } catch (err) {
-      setErrorMessage(formatApiError(err));
-    } finally {
-      setIssuing(false);
     }
   };
 
@@ -483,27 +480,30 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 )}
               </div>
 
-              {/* 문서 관리 */}
+              {/* 발급 문서 */}
               <div style={{ marginBottom: '20px' }}>
-                <h3 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>문서 관리</h3>
+                <h3 style={{ margin: '0 0 12px', color: COLORS.textMain, fontSize: '15px', fontWeight: 800 }}>발급 문서</h3>
                 <div style={{ display: 'flex', gap: '10px' }}>
-                  <DocumentButton
+                  <DocumentArchiveItem
                     label="등기부등본"
                     status={nest.latest_registry_status}
                     fileUrl={nest.latest_registry_file_url}
-                    onIssue={() => void handleIssue('registry')}
-                    isIssuing={issuingRegistry}
+                    nestId={nestId!}
+                    actionParam="registryIssue"
+                    onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('registry'); } : undefined}
+                    onClose={onClose}
                   />
-                  <DocumentButton
+                  <DocumentArchiveItem
                     label="건축물대장"
                     status={nest.latest_ledger_status}
                     fileUrl={nest.latest_ledger_file_url}
-                    onIssue={() => void handleIssue('ledger')}
-                    isIssuing={issuingLedger}
+                    nestId={nestId!}
+                    actionParam="buildingIssue"
+                    onIssuanceRequest={onIssuanceRequest ? () => { onClose(); onIssuanceRequest('ledger'); } : undefined}
+                    onClose={onClose}
                   />
                 </div>
               </div>
-
 
               {errorMessage && !isEditing && (
                 <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>

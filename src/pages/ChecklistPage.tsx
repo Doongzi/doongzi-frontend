@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -21,6 +21,7 @@ import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
 import { WARM_THEME_COLORS } from '../styles/theme';
+import type { IssuanceStatus } from '../types/profile';
 
 const COLORS = WARM_THEME_COLORS;
 
@@ -39,6 +40,8 @@ export default function ChecklistPage() {
   const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
   const [nestAddress, setNestAddress] = useState('');
+  const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
+  const [nestLedgerStatus, setNestLedgerStatus] = useState<IssuanceStatus | null>(null);
   useEffect(() => {
     if (!nestId) return;
     let cancelled = false;
@@ -46,6 +49,8 @@ export default function ChecklistPage() {
       if (cancelled) return;
       setNestName(data.name);
       setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
+      setNestRegistryStatus(data.latest_registry_status ?? null);
+      setNestLedgerStatus(data.latest_ledger_status ?? null);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [nestId]);
@@ -76,12 +81,48 @@ export default function ChecklistPage() {
     documentModalMode,
     isInsuranceModalOpen,
     handleActionButtonClick,
+    openDocumentModal,
     closeRiskModal,
     closeDocumentModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
     setActionNotice,
   });
+
+  const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
+  const prevDocumentModalTypeRef = useRef(documentModalType);
+  if (prevDocumentModalTypeRef.current !== documentModalType) {
+    prevDocumentModalTypeRef.current = documentModalType;
+    if (documentModalTaskId !== null) setDocumentModalTaskId(null);
+  }
+
+  // 문서 발급 모달이 닫힐 때 둥지 발급 상태 갱신 (모달 재오픈 시 최신 상태 반영)
+  useEffect(() => {
+    if (isDocumentModalOpen || !nestId) return;
+    let cancelled = false;
+    nestsAPI.get(nestId).then((data) => {
+      if (cancelled) return;
+      setNestRegistryStatus(data.latest_registry_status ?? null);
+      setNestLedgerStatus(data.latest_ledger_status ?? null);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [isDocumentModalOpen, nestId]);
+
+  // 모달에서 "발급하러 가기" 링크로 진입 시 해당 발급 모달 자동 오픈
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autoActionHandled = useRef(false);
+  useEffect(() => {
+    if (autoActionHandled.current) return;
+    const action = searchParams.get('action');
+    if (action !== 'registryIssue' && action !== 'buildingIssue') return;
+
+    autoActionHandled.current = true;
+    openDocumentModal(action === 'registryIssue' ? '등기부등본' : '건축물대장', 'issuance');
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, openDocumentModal]);
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>
@@ -182,15 +223,20 @@ export default function ChecklistPage() {
         onClose={closeRiskModal}
       />
 
-      {documentModalType && (
-        <DocumentAnalysisModal
-          isOpen={isDocumentModalOpen}
-          onClose={closeDocumentModal}
-          docType={documentModalType}
-          nestId={nestId ?? null}
-          preferredAction={documentModalMode}
-        />
-      )}
+      <DocumentAnalysisModal
+        isOpen={isDocumentModalOpen}
+        onClose={closeDocumentModal}
+        docType={documentModalType ?? '등기부등본'}
+        nestId={nestId ?? null}
+        preferredAction={documentModalMode}
+        currentIssuanceStatus={
+          documentModalType === '등기부등본' ? nestRegistryStatus :
+          documentModalType === '건축물대장' ? nestLedgerStatus :
+          null
+        }
+        currentTaskId={documentModalTaskId}
+        onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
+      />
 
       <InsuranceCheckModal
         isOpen={isInsuranceModalOpen}
@@ -205,9 +251,14 @@ export default function ChecklistPage() {
         onUpdated={(updated) => {
           setNestName(updated.name);
           setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
+          setNestRegistryStatus(updated.latest_registry_status ?? null);
+          setNestLedgerStatus(updated.latest_ledger_status ?? null);
         }}
         onDeleted={() => {
           navigate('/nests');
+        }}
+        onIssuanceRequest={(docType) => {
+          openDocumentModal(docType === 'registry' ? '등기부등본' : '건축물대장', 'issuance');
         }}
       />
 

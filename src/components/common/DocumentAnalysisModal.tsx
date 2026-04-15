@@ -1,10 +1,10 @@
-import { type ChangeEvent, type DragEvent, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle, FileText, Shield, Upload, X } from 'lucide-react';
 import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI, type LegacyDocumentType } from '../../api/checklist';
 import type {
   AnalysisDocumentType,
-  IssuanceStatusData,
+  IssuanceTaskStatus,
   RiskGrade,
   ScanResponse,
 } from '../../types/analysis';
@@ -15,6 +15,9 @@ interface DocumentAnalysisModalProps {
   docType: LegacyDocumentType;
   nestId?: string | null;
   preferredAction?: 'analysis' | 'issuance';
+  currentIssuanceStatus?: IssuanceTaskStatus | null;
+  currentTaskId?: string | null;
+  onIssuanceTaskCreated?: (taskId: string) => void;
 }
 
 type Notice = {
@@ -109,6 +112,9 @@ export default function DocumentAnalysisModal({
   docType,
   nestId = null,
   preferredAction = 'analysis',
+  currentIssuanceStatus = null,
+  currentTaskId = null,
+  onIssuanceTaskCreated,
 }: DocumentAnalysisModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -117,21 +123,97 @@ export default function DocumentAnalysisModal({
   const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
   const [reportHtml, setReportHtml] = useState<string | null>(null);
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
-  const [issuanceStatus, setIssuanceStatus] = useState<IssuanceStatusData | null>(null);
+  const [issuanceTimedOut, setIssuanceTimedOut] = useState(false);
   const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const issuanceRunRef = useRef(0);
 
+  const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
+  const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
+  const title = DOCUMENT_LABELS[docType];
+  const showAsIssuing = !issuanceTimedOut && isIssuingDocument;
+  const isDbPendingIdle =
+    !issuanceTimedOut &&
+    !isIssuingDocument &&
+    (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
+
+  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending';
+  const issuanceButtonState: IssuanceButtonState = showAsIssuing
+    ? 'issuing'
+    : issuanceTimedOut
+      ? 'timedOut'
+      : isDbPendingIdle
+        ? 'dbPending'
+        : 'idle';
+  const ISSUANCE_BUTTON_LABEL: Record<IssuanceButtonState, string> = {
+    idle: '발급 요청',
+    issuing: '발급 중...',
+    timedOut: '재발급 요청',
+    dbPending: '발급 상태 확인',
+  };
+
+  // 모달 재오픈 시 DB PENDING 상태 + taskId가 있으면 자동으로 폴링 재개
+  // (requestIssuance POST 재호출 없이 GET 폴링만)
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!currentTaskId || !backendIssuanceType || !nestId) return;
+    if (isIssuingDocument || issuanceTimedOut) return;
+    if (currentIssuanceStatus !== 'PENDING' && currentIssuanceStatus !== 'PROCESSING') return;
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+
+    pollIssuanceUntilSettled(nestId, backendIssuanceType, currentTaskId, {
+      intervalMs: 5_000,
+      maxAttempts: 36,
+      shouldContinue: () => issuanceRunRef.current === runId,
+    }).then((status) => {
+      if (issuanceRunRef.current !== runId) return;
+      if (!status) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
+        });
+        return;
+      }
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setIssuedDocumentUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
+        });
+        return;
+      }
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
+          : `${title} 발급에 실패했습니다.`,
+      });
+    }).catch((error) => {
+      console.error('Auto-resume polling failed:', error);
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+        });
+      }
+    }).finally(() => {
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
+    });
+  }, [isOpen, currentTaskId, currentIssuanceStatus, backendIssuanceType, nestId]);
+
   if (!isOpen) {
     return null;
   }
 
-  const title = DOCUMENT_LABELS[docType];
-  const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
-  const activeNestId = nestId;
   const isIssuancePreferred = preferredAction === 'issuance';
-  const canUseBackendIssuance = Boolean(backendIssuanceType && activeNestId);
 
   const resetState = () => {
     issuanceRunRef.current += 1;
@@ -142,7 +224,8 @@ export default function DocumentAnalysisModal({
     setAnalysisResult(null);
     setReportHtml(null);
     setIsIssuingDocument(false);
-    setIssuanceStatus(null);
+    setIssuanceTimedOut(false);
+
     setIssuedDocumentUrl(null);
     setNotice(null);
   };
@@ -186,7 +269,7 @@ export default function DocumentAnalysisModal({
     setAnalysisResult(null);
     setReportHtml(null);
     setIssuedDocumentUrl(null);
-    setIssuanceStatus(null);
+
     setNotice(null);
   };
 
@@ -270,10 +353,10 @@ export default function DocumentAnalysisModal({
   };
 
   const handleRequestIssuance = async () => {
-    if (!backendIssuanceType || !activeNestId) {
+    if (!backendIssuanceType || !nestId) {
       setNotice({
         kind: 'error',
-        message: '등기부등본 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
       });
       return;
     }
@@ -282,33 +365,27 @@ export default function DocumentAnalysisModal({
     issuanceRunRef.current = runId;
     setIsIssuingDocument(true);
     setIssuedDocumentUrl(null);
-    setIssuanceStatus(null);
+
     setNotice({
       kind: 'info',
       message: `${title} 백엔드 발급 요청을 접수했습니다. 상태를 확인하는 중입니다.`,
     });
 
     try {
-      const request = await analysisAPI.requestIssuance(activeNestId, backendIssuanceType);
+      const request = await analysisAPI.requestIssuance(nestId, backendIssuanceType);
 
       if (issuanceRunRef.current !== runId) {
         return;
       }
 
-      setIssuanceStatus({
-        task_id: request.task_id,
-        status: request.status,
-        file_url: null,
-        error_code: null,
-      });
+      onIssuanceTaskCreated?.(request.task_id);
 
       // 이미 발급 완료된 task를 재사용한 경우 polling 없이 바로 상태 조회
       if (request.status === 'SUCCESS') {
         const existingStatus = await analysisAPI.getIssuanceStatus(
-          activeNestId, backendIssuanceType, request.task_id,
+          nestId, backendIssuanceType, request.task_id,
         );
         if (issuanceRunRef.current !== runId) return;
-        setIssuanceStatus(existingStatus);
         if (existingStatus.file_url) {
           setIssuedDocumentUrl(existingStatus.file_url);
           setNotice({
@@ -325,12 +402,14 @@ export default function DocumentAnalysisModal({
       }
 
       const status = await pollIssuanceUntilSettled(
-        activeNestId,
+        nestId,
         backendIssuanceType,
         request.task_id,
         {
+          intervalMs: 5_000,
+          maxAttempts: 36,
           shouldContinue: () => issuanceRunRef.current === runId,
-          onStatus: setIssuanceStatus,
+          onStatus: undefined,
         },
       );
 
@@ -339,9 +418,10 @@ export default function DocumentAnalysisModal({
       }
 
       if (!status) {
+        setIssuanceTimedOut(true);
         setNotice({
           kind: 'error',
-          message: '백엔드 발급 상태 확인 시간이 초과됐습니다. 잠시 후 다시 시도해 주세요.',
+          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
         });
         return;
       }
@@ -363,10 +443,13 @@ export default function DocumentAnalysisModal({
       });
     } catch (error) {
       console.error('Backend issuance request failed:', error);
-      setNotice({
-        kind: 'error',
-        message: `${title} 백엔드 발급 요청 중 오류가 발생했습니다.`,
-      });
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+        });
+      }
     } finally {
       if (issuanceRunRef.current === runId) {
         setIsIssuingDocument(false);
@@ -508,7 +591,7 @@ export default function DocumentAnalysisModal({
                 margin: '0 0 8px',
               }}
             >
-              백엔드 발급 테스트
+              {title} 자동 발급
             </h4>
             <p
               style={{
@@ -519,22 +602,9 @@ export default function DocumentAnalysisModal({
               }}
             >
               {canUseBackendIssuance
-                ? '현재 선택된 둥지나 개발용 둥지를 기준으로 발급 API를 호출합니다. 발급 상태와 결과 문서는 이 모달에서 바로 확인할 수 있어요.'
-                : '문서 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.'}
+                ? `버튼을 누르면 정부24에서 ${title}을 자동으로 발급해요. 완료되면 바로 다운로드할 수 있어요.`
+                : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
             </p>
-            {issuanceStatus ? (
-              <div
-                style={{
-                  marginTop: '12px',
-                  fontSize: '12px',
-                  lineHeight: '1.6',
-                  color: COLORS.textSub,
-                }}
-              >
-                <div>작업 상태: {issuanceStatus.status}</div>
-                <div>task_id: {issuanceStatus.task_id}</div>
-              </div>
-            ) : null}
           </div>
 
           <div
@@ -545,21 +615,25 @@ export default function DocumentAnalysisModal({
             }}
           >
             <button
-              onClick={handleRequestIssuance}
-              disabled={!canUseBackendIssuance || isIssuingDocument}
+              onClick={() => { setIssuanceTimedOut(false); void handleRequestIssuance(); }}
+              disabled={!canUseBackendIssuance || issuanceButtonState === 'issuing'}
               style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
                 border: 'none',
                 backgroundColor:
-                  !canUseBackendIssuance || isIssuingDocument ? '#CCCCCC' : COLORS.primary,
+                  !canUseBackendIssuance || issuanceButtonState === 'issuing'
+                    ? '#CCCCCC'
+                    : issuanceButtonState === 'timedOut'
+                      ? COLORS.errorText
+                      : COLORS.primary,
                 color: '#FFFFFF',
                 fontSize: '13px',
                 fontWeight: '600',
-                cursor: !canUseBackendIssuance || isIssuingDocument ? 'not-allowed' : 'pointer',
+                cursor: !canUseBackendIssuance || issuanceButtonState === 'issuing' ? 'not-allowed' : 'pointer',
               }}
             >
-              {isIssuingDocument ? '발급 상태 확인 중...' : '백엔드 발급 요청'}
+              {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
             </button>
 
             {issuedDocumentUrl ? (
@@ -603,8 +677,8 @@ export default function DocumentAnalysisModal({
         }}
       >
         {canUseBackendIssuance
-          ? '체크리스트의 등기부등본 발급 버튼과 연결된 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.'
-          : '체크리스트의 발급 버튼과 연결된 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.'}
+          ? `${title} 발급 화면입니다. 먼저 발급을 요청하고, 필요하면 아래에서 바로 분석도 이어서 진행할 수 있어요.`
+          : `${title} 발급 화면입니다. 발급 요청을 보내려면 먼저 프로필에서 둥지를 선택해 주세요.`}
       </div>
     );
   };
