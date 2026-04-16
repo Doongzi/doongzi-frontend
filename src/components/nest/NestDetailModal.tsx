@@ -1,7 +1,6 @@
 import axios from 'axios';
 import {
   Download,
-  Loader2,
   Pencil,
   Save,
   Trash2,
@@ -89,39 +88,6 @@ function DocumentArchiveItem({
   onIssuanceRequest?: () => void;
   onClose?: () => void;
 }) {
-  const isPending = status === 'PENDING' || status === 'PROCESSING';
-
-  if (isPending) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          padding: '10px 16px',
-          borderRadius: RADII.md,
-          border: `1px solid ${COLORS.border}`,
-          backgroundColor: COLORS.cardSoft,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '4px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: COLORS.textSub, fontSize: '13px', fontWeight: 700 }}>
-          <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-          {label} 발급 요청됨
-        </div>
-        <Link
-          to={`/nests/${nestId}/checklist`}
-          onClick={onClose}
-          style={{ color: COLORS.primary, fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
-        >
-          체크리스트에서 상태 확인 →
-        </Link>
-      </div>
-    );
-  }
-
   if (status === 'SUCCESS' && fileUrl) {
     return (
       <a
@@ -547,7 +513,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
         </div>
       )}
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </>
   );
 }

@@ -90,6 +90,7 @@ export default function DocumentAnalysisModal({
   const isDbPendingIdle =
     !issuanceTimedOut &&
     !isIssuingDocument &&
+    !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
 
   type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending';
@@ -311,7 +312,7 @@ export default function DocumentAnalysisModal({
           setIssuedDocumentUrl(existingStatus.file_url);
           setNotice({
             kind: 'success',
-            message: `${title} 발급이 이미 완료되어 있습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
+            message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
           });
           fireCompletionOnce();
         } else {
