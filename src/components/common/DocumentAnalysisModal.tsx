@@ -240,17 +240,25 @@ export default function DocumentAnalysisModal({
       );
       if (issuanceRunRef.current !== runId) return;
 
-      // 수동 업로드 성공도 issuance task로 기록되므로 부모에 taskId 전달해
-      // 이후 재오픈 시 동일한 "DB PENDING" 폴링 경로를 탈 수 있게 한다.
       onIssuanceTaskCreated?.(complete.issuance_task_id);
+
+      if (complete.status === 'SUCCESS') {
+        const statusData = await analysisAPI.getIssuanceStatus(
+          nestId,
+          backendIssuanceType,
+          complete.issuance_task_id,
+        );
+        if (issuanceRunRef.current !== runId) return;
+        if (statusData.file_url) {
+          setIssuedDocumentUrl(statusData.file_url);
+        }
+        fireCompletionOnce();
+      }
 
       setNotice({
         kind: 'success',
         message: `${title} PDF 등록이 완료됐어요.`,
       });
-      if (complete.status === 'SUCCESS') {
-        fireCompletionOnce();
-      }
     } catch (error: any) {
       console.error('Manual upload failed:', error);
       const serverMessage = error?.response?.data?.message as string | undefined;
