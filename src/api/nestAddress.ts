@@ -1,5 +1,11 @@
 import { apiClient } from './index';
-import type { ApiEnvelope, ValidateNestAddressData, ValidateNestAddressRequest } from '../types';
+import type {
+  ApiEnvelope,
+  NestResolveAreaData,
+  NestResolveAreaRequest,
+  ValidateNestAddressData,
+  ValidateNestAddressRequest,
+} from '../types';
 
 const unwrapRequiredResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
@@ -30,6 +36,18 @@ export const nestAddressAPI = {
     const response = await apiClient.post<ApiEnvelope<ValidateNestAddressData>>(
       '/nests/validate-address',
       buildValidationPayload(payload)
+    );
+
+    return unwrapRequiredResponseData(response.data);
+  },
+
+  resolveArea: async (
+    nestId: string,
+    payload: NestResolveAreaRequest = {}
+  ): Promise<NestResolveAreaData> => {
+    const response = await apiClient.post<ApiEnvelope<NestResolveAreaData>>(
+      `/nests/${nestId}/resolve-area`,
+      { selectedDong: payload.selectedDong ?? null }
     );
 
     return unwrapRequiredResponseData(response.data);
