@@ -42,6 +42,10 @@ export default function ChecklistPage() {
   const [nestAddress, setNestAddress] = useState('');
   const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
   const [nestLedgerStatus, setNestLedgerStatus] = useState<IssuanceStatus | null>(null);
+  const [nestRegistryHasFile, setNestRegistryHasFile] = useState(false);
+  const [nestLedgerHasFile, setNestLedgerHasFile] = useState(false);
+  const [nestRegistryFileUrl, setNestRegistryFileUrl] = useState<string | null>(null);
+  const [nestLedgerFileUrl, setNestLedgerFileUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!nestId) return;
     let cancelled = false;
@@ -51,6 +55,10 @@ export default function ChecklistPage() {
       setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
       setNestRegistryStatus(data.latest_registry_status ?? null);
       setNestLedgerStatus(data.latest_ledger_status ?? null);
+      setNestRegistryHasFile(data.has_registry_file ?? false);
+      setNestLedgerHasFile(data.has_ledger_file ?? false);
+      setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
+      setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [nestId]);
@@ -106,6 +114,10 @@ export default function ChecklistPage() {
       if (cancelled) return;
       setNestRegistryStatus(data.latest_registry_status ?? null);
       setNestLedgerStatus(data.latest_ledger_status ?? null);
+      setNestRegistryHasFile(data.has_registry_file ?? false);
+      setNestLedgerHasFile(data.has_ledger_file ?? false);
+      setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
+      setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [isDocumentModalOpen, nestId]);
@@ -236,6 +248,16 @@ export default function ChecklistPage() {
           documentModalType === '건축물대장' ? nestLedgerStatus :
           null
         }
+        hasFile={
+          documentModalType === '등기부등본' ? nestRegistryHasFile :
+          documentModalType === '건축물대장' ? nestLedgerHasFile :
+          false
+        }
+        existingFileUrl={
+          documentModalType === '등기부등본' ? nestRegistryFileUrl :
+          documentModalType === '건축물대장' ? nestLedgerFileUrl :
+          null
+        }
         currentTaskId={documentModalTaskId}
         onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
         onIssuanceComplete={
@@ -260,6 +282,10 @@ export default function ChecklistPage() {
           setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
           setNestRegistryStatus(updated.latest_registry_status ?? null);
           setNestLedgerStatus(updated.latest_ledger_status ?? null);
+          setNestRegistryHasFile(updated.has_registry_file ?? false);
+          setNestLedgerHasFile(updated.has_ledger_file ?? false);
+          setNestRegistryFileUrl(updated.latest_registry_file_url ?? null);
+          setNestLedgerFileUrl(updated.latest_ledger_file_url ?? null);
         }}
         onDeleted={() => {
           navigate('/nests');
