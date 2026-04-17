@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   analysisAPI,
@@ -7,6 +7,7 @@ import {
 } from '../../api/analysis';
 import type { LegacyDocumentType } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
+import DocumentReplaceConfirmModal from './DocumentReplaceConfirmModal';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
@@ -17,6 +18,12 @@ interface DocumentAnalysisModalProps {
   preferredAction?: 'analysis' | 'issuance';
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
+  // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
+  hasFile?: boolean;
+  // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
+  existingFileUrl?: string | null;
+  // 최신 FAILED task의 error_code (있으면 버튼 서브텍스트로 노출)
+  latestErrorCode?: string | null;
   onIssuanceTaskCreated?: (taskId: string) => void;
   onIssuanceComplete?: () => void;
 }
@@ -46,6 +53,7 @@ const COLORS = {
   textMain: '#402211',
   textSub: '#857162',
   border: '#E6D8CC',
+  success: '#3B7A57',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
   infoBg: 'rgba(120, 144, 156, 0.12)',
@@ -58,6 +66,21 @@ const openUrlInNewTab = (url: string) => {
   window.open(url, '_blank', 'noopener,noreferrer');
 };
 
+const unifiedButtonStyle = (disabled: boolean): CSSProperties => ({
+  padding: '12px 14px',
+  borderRadius: '8px',
+  border: 'none',
+  backgroundColor: disabled ? '#CCCCCC' : COLORS.primary,
+  color: '#FFFFFF',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: disabled ? 'not-allowed' : 'pointer',
+});
+
+type PendingAction =
+  | { kind: 'issue' }
+  | { kind: 'upload' };
+
 export default function DocumentAnalysisModal({
   isOpen,
   onClose,
@@ -65,14 +88,18 @@ export default function DocumentAnalysisModal({
   nestId = null,
   currentIssuanceStatus = null,
   currentTaskId = null,
+  hasFile = false,
+  existingFileUrl = null,
+  latestErrorCode = null,
   onIssuanceTaskCreated,
   onIssuanceComplete,
 }: DocumentAnalysisModalProps) {
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
   const [isManualUploading, setIsManualUploading] = useState(false);
   const [issuanceTimedOut, setIssuanceTimedOut] = useState(false);
-  const [issuedDocumentUrl, setIssuedDocumentUrl] = useState<string | null>(null);
+  const [sessionSuccessUrl, setSessionSuccessUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingAction | null>(null);
   const manualUploadInputRef = useRef<HTMLInputElement>(null);
   const issuanceRunRef = useRef(0);
   const completionFiredRef = useRef(false);
@@ -92,21 +119,44 @@ export default function DocumentAnalysisModal({
     !isIssuingDocument &&
     !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
+  // 세션 내 성공이 아직 없을 때만 "최신 task가 FAILED" 를 노출. (세션 내 재시도 성공하면 숨김)
+  const showFailedLabel =
+    !showAsIssuing &&
+    !issuanceTimedOut &&
+    !isDbPendingIdle &&
+    !sessionSuccessUrl &&
+    currentIssuanceStatus === 'FAILED';
 
-  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending';
+  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending' | 'failed';
   const issuanceButtonState: IssuanceButtonState = showAsIssuing
     ? 'issuing'
     : issuanceTimedOut
       ? 'timedOut'
       : isDbPendingIdle
         ? 'dbPending'
-        : 'idle';
+        : showFailedLabel
+          ? 'failed'
+          : 'idle';
   const ISSUANCE_BUTTON_LABEL: Record<IssuanceButtonState, string> = {
-    idle: '발급 요청',
+    idle: '자동발급하기',
     issuing: '발급 중...',
-    timedOut: '재발급 요청',
+    timedOut: '발급 지연 · 재시도',
     dbPending: '발급 상태 확인',
+    failed: '자동발급 실패 · 재시도',
   };
+
+  // 모달 재오픈 시 세션 상태 리셋 (SUCCESS는 리셋, FAILED는 props 기반으로 버튼 라벨에 유지)
+  useEffect(() => {
+    if (!isOpen) return;
+    issuanceRunRef.current += 1;
+    completionFiredRef.current = false;
+    setIsIssuingDocument(false);
+    setIsManualUploading(false);
+    setIssuanceTimedOut(false);
+    setSessionSuccessUrl(null);
+    setNotice(null);
+    setPendingConfirm(null);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,19 +174,20 @@ export default function DocumentAnalysisModal({
       shouldContinue: () => issuanceRunRef.current === runId,
     }).then((status) => {
       if (issuanceRunRef.current !== runId) return;
+      const preservedSuffix = hasFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
       if (!status) {
         setIssuanceTimedOut(true);
         setNotice({
           kind: 'error',
-          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
+          message: `${title} 발급이 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.${preservedSuffix}`,
         });
         return;
       }
       if (status.status === 'SUCCESS' && status.file_url) {
-        setIssuedDocumentUrl(status.file_url);
+        setSessionSuccessUrl(status.file_url);
         setNotice({
           kind: 'success',
-          message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
+          message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
         });
         fireCompletionOnce();
         return;
@@ -144,16 +195,17 @@ export default function DocumentAnalysisModal({
       setNotice({
         kind: 'error',
         message: status.error_code
-          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
-          : `${title} 발급에 실패했습니다.`,
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
+          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
       });
     }).catch((error) => {
       console.error('Auto-resume polling failed:', error);
       if (issuanceRunRef.current === runId) {
         setIssuanceTimedOut(true);
+        const preservedSuffix = hasFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
         setNotice({
           kind: 'error',
-          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.${preservedSuffix}`,
         });
       }
     }).finally(() => {
@@ -168,20 +220,132 @@ export default function DocumentAnalysisModal({
   }
 
   const isBusy = isIssuingDocument || isManualUploading;
-
-  const resetState = () => {
-    issuanceRunRef.current += 1;
-    completionFiredRef.current = false;
-    setIsIssuingDocument(false);
-    setIsManualUploading(false);
-    setIssuanceTimedOut(false);
-    setIssuedDocumentUrl(null);
-    setNotice(null);
-  };
+  const downloadUrl = sessionSuccessUrl ?? existingFileUrl ?? null;
+  const canDownload = Boolean(downloadUrl) && (hasFile || Boolean(sessionSuccessUrl));
 
   const handleClose = () => {
-    resetState();
     onClose();
+  };
+
+  const performIssuance = async (force: boolean) => {
+    if (!backendIssuanceType || !nestId) {
+      setNotice({
+        kind: 'error',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
+      });
+      return;
+    }
+
+    const hadPriorFile = hasFile || sessionSuccessUrl !== null;
+    const preservedSuffix = hadPriorFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+    setIssuanceTimedOut(false);
+    setSessionSuccessUrl(null);
+
+    setNotice({
+      kind: 'info',
+      message: `${title} 자동발급 요청을 접수했습니다. 상태를 확인하는 중이에요.`,
+    });
+
+    try {
+      const request = await analysisAPI.requestIssuance(nestId, backendIssuanceType, { force });
+
+      if (issuanceRunRef.current !== runId) return;
+
+      onIssuanceTaskCreated?.(request.task_id);
+
+      // force=false + LEDGER 캐시 히트 등으로 이미 SUCCESS 상태로 반환될 수 있음
+      if (request.status === 'SUCCESS') {
+        const existingStatus = await analysisAPI.getIssuanceStatus(
+          nestId, backendIssuanceType, request.task_id,
+        );
+        if (issuanceRunRef.current !== runId) return;
+        if (existingStatus.file_url) {
+          setSessionSuccessUrl(existingStatus.file_url);
+          setNotice({
+            kind: 'success',
+            message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
+          });
+          fireCompletionOnce();
+        } else {
+          setNotice({
+            kind: 'error',
+            message: `${title} 발급 완료 상태이나 파일을 찾을 수 없습니다.`,
+          });
+        }
+        return;
+      }
+
+      const status = await pollIssuanceUntilSettled(
+        nestId,
+        backendIssuanceType,
+        request.task_id,
+        {
+          intervalMs: 5_000,
+          maxAttempts: 36,
+          shouldContinue: () => issuanceRunRef.current === runId,
+        },
+      );
+
+      if (issuanceRunRef.current !== runId) return;
+
+      if (!status) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급이 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.${preservedSuffix}`,
+        });
+        return;
+      }
+
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setSessionSuccessUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
+        });
+        fireCompletionOnce();
+        return;
+      }
+
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
+          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
+      });
+    } catch (error) {
+      console.error('Backend issuance request failed:', error);
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.${preservedSuffix}`,
+        });
+      }
+    } finally {
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
+    }
+  };
+
+  const handleIssuanceButtonClick = () => {
+    if (!canUseBackendIssuance) {
+      setNotice({
+        kind: 'error',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
+      });
+      return;
+    }
+    if (hasFile || sessionSuccessUrl) {
+      setPendingConfirm({ kind: 'issue' });
+      return;
+    }
+    void performIssuance(false);
   };
 
   const handleManualUploadButtonClick = () => {
@@ -192,7 +356,26 @@ export default function DocumentAnalysisModal({
       });
       return;
     }
+    if (hasFile || sessionSuccessUrl) {
+      setPendingConfirm({ kind: 'upload' });
+      return;
+    }
     manualUploadInputRef.current?.click();
+  };
+
+  const handleConfirmReplace = () => {
+    const pending = pendingConfirm;
+    setPendingConfirm(null);
+    if (!pending) return;
+    if (pending.kind === 'issue') {
+      void performIssuance(true);
+    } else {
+      manualUploadInputRef.current?.click();
+    }
+  };
+
+  const handleCancelReplace = () => {
+    setPendingConfirm(null);
   };
 
   const handleManualUploadInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -221,7 +404,7 @@ export default function DocumentAnalysisModal({
     issuanceRunRef.current = runId;
     setIsManualUploading(true);
     setIssuanceTimedOut(false);
-    setIssuedDocumentUrl(null);
+    setSessionSuccessUrl(null);
     setNotice({
       kind: 'info',
       message: `${title} PDF를 업로드하는 중이에요.`,
@@ -251,7 +434,7 @@ export default function DocumentAnalysisModal({
         );
         if (issuanceRunRef.current !== runId) return;
         if (statusData.file_url) {
-          setIssuedDocumentUrl(statusData.file_url);
+          setSessionSuccessUrl(statusData.file_url);
         }
         fireCompletionOnce();
       }
@@ -274,118 +457,11 @@ export default function DocumentAnalysisModal({
     }
   };
 
-  const handleRequestIssuance = async () => {
-    if (!backendIssuanceType || !nestId) {
-      setNotice({
-        kind: 'error',
-        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
-      });
-      return;
-    }
-
-    const runId = issuanceRunRef.current + 1;
-    issuanceRunRef.current = runId;
-    setIsIssuingDocument(true);
-    setIssuedDocumentUrl(null);
-
-    setNotice({
-      kind: 'info',
-      message: `${title} 백엔드 발급 요청을 접수했습니다. 상태를 확인하는 중입니다.`,
-    });
-
-    try {
-      const request = await analysisAPI.requestIssuance(nestId, backendIssuanceType);
-
-      if (issuanceRunRef.current !== runId) {
-        return;
-      }
-
-      onIssuanceTaskCreated?.(request.task_id);
-
-      // 이미 발급 완료된 task를 재사용한 경우 polling 없이 바로 상태 조회
-      if (request.status === 'SUCCESS') {
-        const existingStatus = await analysisAPI.getIssuanceStatus(
-          nestId, backendIssuanceType, request.task_id,
-        );
-        if (issuanceRunRef.current !== runId) return;
-        if (existingStatus.file_url) {
-          setIssuedDocumentUrl(existingStatus.file_url);
-          setNotice({
-            kind: 'success',
-            message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
-          });
-          fireCompletionOnce();
-        } else {
-          setNotice({
-            kind: 'error',
-            message: `${title} 발급 완료 상태이나 파일을 찾을 수 없습니다.`,
-          });
-        }
-        return;
-      }
-
-      const status = await pollIssuanceUntilSettled(
-        nestId,
-        backendIssuanceType,
-        request.task_id,
-        {
-          intervalMs: 5_000,
-          maxAttempts: 36,
-          shouldContinue: () => issuanceRunRef.current === runId,
-          onStatus: undefined,
-        },
-      );
-
-      if (issuanceRunRef.current !== runId) {
-        return;
-      }
-
-      if (!status) {
-        setIssuanceTimedOut(true);
-        setNotice({
-          kind: 'error',
-          message: `${title} 발급 확인이 3분을 초과했어요. 워커 상태를 확인하거나 재발급을 시도해 주세요.`,
-        });
-        return;
-      }
-
-      if (status.status === 'SUCCESS' && status.file_url) {
-        setIssuedDocumentUrl(status.file_url);
-        setNotice({
-          kind: 'success',
-          message: `${title} 발급이 완료됐습니다. 발급 문서 열기 버튼으로 파일을 확인할 수 있습니다.`,
-        });
-        fireCompletionOnce();
-        return;
-      }
-
-      setNotice({
-        kind: 'error',
-        message: status.error_code
-          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
-          : `${title} 발급에 실패했습니다.`,
-      });
-    } catch (error) {
-      console.error('Backend issuance request failed:', error);
-      if (issuanceRunRef.current === runId) {
-        setIssuanceTimedOut(true);
-        setNotice({
-          kind: 'error',
-          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
-        });
-      }
-    } finally {
-      if (issuanceRunRef.current === runId) {
-        setIsIssuingDocument(false);
-      }
-    }
-  };
-
   const renderNotice = () =>
     notice ? (
       <div
         style={{
-          marginBottom: '20px',
+          marginBottom: '16px',
           padding: '14px 16px',
           borderRadius: '10px',
           backgroundColor:
@@ -414,123 +490,94 @@ export default function DocumentAnalysisModal({
       return null;
     }
 
+    const issuanceDisabled = !canUseBackendIssuance || isBusy;
+    const uploadDisabled = !canUseBackendIssuance || isBusy;
+    const downloadDisabled = !canDownload || isBusy;
+
     return (
       <div
         style={{
           backgroundColor: COLORS.bgSub,
           borderRadius: '10px',
           padding: '16px',
-          marginBottom: '20px',
           border: `1px solid ${COLORS.border}`,
         }}
       >
-        <div
+        <h4
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: '16px',
-            flexWrap: 'wrap',
+            fontSize: '15px',
+            fontWeight: 700,
+            color: COLORS.textMain,
+            margin: '0 0 6px',
           }}
         >
-          <div style={{ flex: 1, minWidth: '220px' }}>
-            <h4
-              style={{
-                fontSize: '15px',
-                fontWeight: '700',
-                color: COLORS.textMain,
-                margin: '0 0 8px',
-              }}
-            >
-              {title} 자동 발급
-            </h4>
-            <p
-              style={{
-                fontSize: '13px',
-                lineHeight: '1.6',
-                color: COLORS.textSub,
-                margin: 0,
-              }}
-            >
-              {canUseBackendIssuance
-                ? `버튼을 누르면 정부24에서 ${title}을 자동으로 발급해요. 완료되면 바로 다운로드할 수 있어요.`
-                : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
-            </p>
-          </div>
+          {title} 발급 / 업로드
+        </h4>
+        <p
+          style={{
+            fontSize: '13px',
+            lineHeight: '1.6',
+            color: COLORS.textSub,
+            margin: '0 0 16px',
+          }}
+        >
+          {canUseBackendIssuance
+            ? '자동발급으로 정부24에서 바로 받거나, 이미 가지고 있는 PDF를 업로드할 수 있어요. 가장 최근 파일은 다운로드로 다시 받을 수 있어요.'
+            : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
+        </p>
 
-          <div
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+            gap: '8px',
+          }}
+        >
+          <button
+            onClick={handleIssuanceButtonClick}
+            disabled={issuanceDisabled}
+            style={unifiedButtonStyle(issuanceDisabled)}
+          >
+            {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
+          </button>
+
+          <button
+            onClick={handleManualUploadButtonClick}
+            disabled={uploadDisabled}
+            style={unifiedButtonStyle(uploadDisabled)}
+          >
+            {isManualUploading ? '업로드 중...' : 'PDF 업로드'}
+          </button>
+
+          <input
+            ref={manualUploadInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={handleManualUploadInputChange}
+            style={{ display: 'none' }}
+          />
+
+          <button
+            onClick={() => downloadUrl && openUrlInNewTab(downloadUrl)}
+            disabled={downloadDisabled}
+            style={unifiedButtonStyle(downloadDisabled)}
+          >
+            다운로드
+          </button>
+        </div>
+
+        {issuanceButtonState === 'failed' && latestErrorCode ? (
+          <p
             style={{
-              display: 'flex',
-              gap: '8px',
-              flexWrap: 'wrap',
+              margin: '10px 0 0',
+              color: COLORS.errorText,
+              fontSize: '12px',
+              lineHeight: 1.5,
             }}
           >
-            <button
-              onClick={() => { setIssuanceTimedOut(false); void handleRequestIssuance(); }}
-              disabled={!canUseBackendIssuance || isBusy}
-              style={{
-                padding: '12px 14px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor:
-                  !canUseBackendIssuance || isBusy
-                    ? '#CCCCCC'
-                    : issuanceButtonState === 'timedOut'
-                      ? COLORS.errorText
-                      : COLORS.primary,
-                color: '#FFFFFF',
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: !canUseBackendIssuance || isBusy ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
-            </button>
-
-            <button
-              onClick={handleManualUploadButtonClick}
-              disabled={!canUseBackendIssuance || isBusy}
-              style={{
-                padding: '12px 14px',
-                borderRadius: '8px',
-                border: `1px solid ${!canUseBackendIssuance || isBusy ? '#CCCCCC' : COLORS.primary}`,
-                backgroundColor: COLORS.bgCard,
-                color: !canUseBackendIssuance || isBusy ? '#999999' : COLORS.primary,
-                fontSize: '13px',
-                fontWeight: '600',
-                cursor: !canUseBackendIssuance || isBusy ? 'not-allowed' : 'pointer',
-              }}
-            >
-              {isManualUploading ? '업로드 중...' : '내 PDF 올리기'}
-            </button>
-
-            <input
-              ref={manualUploadInputRef}
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={handleManualUploadInputChange}
-              style={{ display: 'none' }}
-            />
-
-            {issuedDocumentUrl ? (
-              <button
-                onClick={() => openUrlInNewTab(issuedDocumentUrl)}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: '8px',
-                  border: `1px solid ${COLORS.primary}`,
-                  backgroundColor: COLORS.bgCard,
-                  color: COLORS.primary,
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                }}
-              >
-                발급 문서 열기
-              </button>
-            ) : null}
-          </div>
-        </div>
+            이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
+          </p>
+        ) : null}
       </div>
     );
   };
@@ -556,10 +603,29 @@ export default function DocumentAnalysisModal({
   }
 
   return (
-    <ModalShell title={title} onClose={handleClose}>
-      {renderNotice()}
-      {renderBackendIssuanceCard()}
-    </ModalShell>
+    <>
+      <ModalShell title={title} onClose={handleClose}>
+        {renderNotice()}
+        {renderBackendIssuanceCard()}
+      </ModalShell>
+
+      <DocumentReplaceConfirmModal
+        isOpen={pendingConfirm !== null}
+        title={`이미 ${title} 이 있어요`}
+        message={
+          <>
+            이미 발급된 {title} 파일이 있어요.
+            <br />
+            {pendingConfirm?.kind === 'issue'
+              ? '새로 자동발급을 받으면 다운로드 파일이 새 문서로 바뀌어요. 계속할까요?'
+              : '새 PDF를 업로드하면 다운로드 파일이 업로드한 문서로 바뀌어요. 계속할까요?'}
+          </>
+        }
+        confirmLabel={pendingConfirm?.kind === 'issue' ? '자동발급 진행' : '업로드 진행'}
+        onConfirm={handleConfirmReplace}
+        onCancel={handleCancelReplace}
+      />
+    </>
   );
 }
 
