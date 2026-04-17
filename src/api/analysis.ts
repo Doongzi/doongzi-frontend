@@ -31,14 +31,20 @@ export type AnalysisIssuancePollOptions = {
   onStatus?: (status: IssuanceStatusData) => void;
 };
 
+export type RequestIssuanceOptions = {
+  force?: boolean;
+};
+
 export const analysisAPI = {
   requestIssuance: async (
     nestId: string,
     documentType: AnalysisDocumentType,
+    options: RequestIssuanceOptions = {},
   ): Promise<IssuanceData> => {
     const response = await apiClient.post<ApiEnvelope<IssuanceData>>(
       createIssuancePath(nestId, documentType),
       null,
+      { params: options.force ? { force: true } : undefined },
     );
 
     return unwrapResponseData(response.data);
@@ -56,14 +62,14 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
-  requestRegistryIssuance: async (nestId: string) =>
-    analysisAPI.requestIssuance(nestId, 'registry'),
+  requestRegistryIssuance: async (nestId: string, options?: RequestIssuanceOptions) =>
+    analysisAPI.requestIssuance(nestId, 'registry', options),
 
   getRegistryIssuanceStatus: async (nestId: string, taskId: string) =>
     analysisAPI.getIssuanceStatus(nestId, 'registry', taskId),
 
-  requestLedgerIssuance: async (nestId: string) =>
-    analysisAPI.requestIssuance(nestId, 'ledger'),
+  requestLedgerIssuance: async (nestId: string, options?: RequestIssuanceOptions) =>
+    analysisAPI.requestIssuance(nestId, 'ledger', options),
 
   getLedgerIssuanceStatus: async (nestId: string, taskId: string) =>
     analysisAPI.getIssuanceStatus(nestId, 'ledger', taskId),
