@@ -12,6 +12,7 @@ import type {
 import { PROPERTY_TYPE_LABELS } from '../../types/profile';
 import type { ContractType, NestSummary, PropertyType } from '../../types/profile';
 import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
+import AreaPickerModal from './AreaPickerModal';
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
@@ -48,6 +49,7 @@ type FormState = {
   contractType: ContractType | '';
   deposit: string;
   rent: string;
+  exclusiveArea: string;
   memo: string;
 };
 
@@ -65,6 +67,15 @@ const parseCurrencyInput = (value: string) => {
   const parsed = Number(value.replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : null;
 };
+
+const parseExclusiveAreaInput = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+
+const appendDongSuffix = (dong: string) => (dong.endsWith('동') ? dong : `${dong}동`);
 
 const formatValidationError = (error: unknown) => {
   if (axios.isAxiosError(error)) {
@@ -94,6 +105,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     contractType: '',
     deposit: '',
     rent: '',
+    exclusiveArea: '',
     memo: '',
   });
   const [selectedAddress, setSelectedAddress] = useState<PostcodeSelectedAddress | null>(null);
@@ -107,12 +119,13 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
   const [isSavingNest, setIsSavingNest] = useState(false);
   const [isAddressVerified, setIsAddressVerified] = useState(false);
   const [showAddressConfirm, setShowAddressConfirm] = useState(false);
+  const [showAreaPicker, setShowAreaPicker] = useState(false);
   const isNameManuallyEdited = useRef(false);
 
   // 모달이 열릴 때마다 폼 초기화
   useEffect(() => {
     if (isOpen) {
-      setForm({ name: '', addressRoad: '', addressDetail: '', propertyType: '', contractType: '', deposit: '', rent: '', memo: '' });
+      setForm({ name: '', addressRoad: '', addressDetail: '', propertyType: '', contractType: '', deposit: '', rent: '', exclusiveArea: '', memo: '' });
       setSelectedAddress(null);
       setValidatedAddress(null);
       setPropertyTypeSelectionReason(null);
@@ -120,6 +133,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       setStatusMessage('');
       setIsAddressVerified(false);
       setShowAddressConfirm(false);
+      setShowAreaPicker(false);
       isNameManuallyEdited.current = false;
     }
   }, [isOpen]);
@@ -129,7 +143,8 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     setPropertyTypeSelectionReason(null);
     setIsAddressVerified(false);
     setStatusMessage('');
-    setForm((current) => ({ ...current, propertyType: '' }));
+    setShowAreaPicker(false);
+    setForm((current) => ({ ...current, propertyType: '', exclusiveArea: '' }));
   };
 
   const updateField = <Key extends keyof FormState>(key: Key, value: FormState[Key]) => {
@@ -169,36 +184,72 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     }
   };
 
-  const handleValidateAddress = async () => {
-    if (!selectedAddress) {
-      setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
-      return;
+  const applyValidation = (validation: ValidateNestAddressData) => {
+    setValidatedAddress(validation);
+    setIsAddressVerified(true);
+
+    if (validation.property_type) {
+      setPropertyTypeSelectionReason(null);
+      setForm((current) => ({ ...current, propertyType: validation.property_type! }));
+      setStatusMessage(
+        `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`,
+      );
+    } else {
+      setPropertyTypeSelectionReason(validation.property_type_reason);
+      setStatusMessage(getManualSelectionMessage(validation.property_type_reason));
     }
+
+    if (validation.exclusive_area != null) {
+      setForm((current) => ({ ...current, exclusiveArea: String(validation.exclusive_area) }));
+      setShowAreaPicker(false);
+    } else {
+      setForm((current) => ({ ...current, exclusiveArea: '' }));
+      setShowAreaPicker(validation.dong_candidates.length > 0);
+    }
+  };
+
+  const requestValidation = async (addressDetail: string) => {
+    if (!selectedAddress) return null;
     setIsValidatingAddress(true);
     setErrorMessage('');
     setStatusMessage('');
     try {
       const validation = await nestAddressAPI.validate({
         selectedAddress,
-        addressDetail: form.addressDetail.trim(),
+        addressDetail,
       });
-      setValidatedAddress(validation);
-      setIsAddressVerified(true);
-      if (validation.property_type) {
-        setPropertyTypeSelectionReason(null);
-        setForm((current) => ({ ...current, propertyType: validation.property_type! }));
-        setStatusMessage(
-          `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`,
-        );
-      } else {
-        setPropertyTypeSelectionReason(validation.property_type_reason);
-        setStatusMessage(getManualSelectionMessage(validation.property_type_reason));
-      }
+      applyValidation(validation);
+      return validation;
     } catch (error) {
       setErrorMessage(formatValidationError(error));
+      return null;
     } finally {
       setIsValidatingAddress(false);
     }
+  };
+
+  const handleValidateAddress = async () => {
+    if (!selectedAddress) {
+      setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
+      return;
+    }
+    await requestValidation(form.addressDetail.trim());
+  };
+
+  const handleAreaPickerSelect = async (dong: string) => {
+    if (!validatedAddress) return;
+    const ho = validatedAddress.ho ?? '';
+    const newDetail = ho
+      ? `${appendDongSuffix(dong)} ${ho}`
+      : appendDongSuffix(dong);
+    setShowAreaPicker(false);
+    setForm((current) => ({ ...current, addressDetail: newDetail, exclusiveArea: '' }));
+    await requestValidation(newDetail);
+  };
+
+  const handleAreaPickerCancel = () => {
+    setShowAreaPicker(false);
+    setStatusMessage('동 선택을 취소했어요. 전용면적을 직접 입력하거나 주소 확인을 다시 해주세요.');
   };
 
   const submitNest = async () => {
@@ -223,7 +274,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
         contract_type: form.contractType as ContractType,
         deposit: depositManwon * 10000,
         rent: rentManwon * 10000,
-        exclusive_area: validatedAddress.exclusive_area,
+        exclusive_area: parseExclusiveAreaInput(form.exclusiveArea),
         memo: form.memo.trim() || null,
       });
       onCreated(serverNest);
@@ -489,6 +540,48 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
             </div>
 
             <div>
+              <label style={labelStyle}>전용면적 (㎡)</label>
+              <input
+                inputMode="decimal"
+                value={form.exclusiveArea}
+                onChange={(e) => setForm((current) => ({ ...current, exclusiveArea: e.target.value }))}
+                readOnly={validatedAddress?.exclusive_area != null}
+                placeholder={
+                  validatedAddress?.exclusive_area != null
+                    ? ''
+                    : '자동 조회 실패 시 직접 입력해 주세요 (예: 59.85)'
+                }
+                style={{
+                  ...inputStyle,
+                  backgroundColor:
+                    validatedAddress?.exclusive_area != null ? '#f5efe7' : COLORS.card,
+                }}
+              />
+              {validatedAddress && validatedAddress.exclusive_area == null
+                && validatedAddress.dong_candidates.length > 0 && (
+                <p style={{ margin: '6px 0 0', fontSize: '13px', color: COLORS.textSub }}>
+                  같은 호수를 가진 동이 여러 개 있어요.{' '}
+                  <button
+                    type="button"
+                    onClick={() => setShowAreaPicker(true)}
+                    style={{
+                      padding: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      color: COLORS.primary,
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                    }}
+                  >
+                    동을 다시 선택
+                  </button>
+                </p>
+              )}
+            </div>
+
+            <div>
               <label style={labelStyle}>메모</label>
               <textarea
                 value={form.memo}
@@ -579,6 +672,14 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
               </button>
             </div>
         </form>
+
+        <AreaPickerModal
+          isOpen={showAreaPicker}
+          candidates={validatedAddress?.dong_candidates ?? []}
+          onSelect={handleAreaPickerSelect}
+          onCancel={handleAreaPickerCancel}
+          isSubmitting={isValidatingAddress}
+        />
 
         {/* 주소 확인 팝업 */}
         {showAddressConfirm && (
