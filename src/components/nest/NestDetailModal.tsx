@@ -9,6 +9,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
+import { nestAddressAPI } from '../../api/nestAddress';
 import { nestsAPI } from '../../api/nests';
 import { useNest } from '../../context/NestContext';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
@@ -16,6 +17,14 @@ import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../../types/profile';
 import { formatManwonToKorean } from '../../utils/currency';
 import type { NestSummary } from '../../types/profile';
+import AreaPickerModal from './AreaPickerModal';
+
+const parseExclusiveAreaInput = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
 
 type EditForm = { name: string; memo: string };
 
@@ -174,6 +183,11 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const [isResolvingArea, setIsResolvingArea] = useState(false);
+  const [showAreaPicker, setShowAreaPicker] = useState(false);
+  const [areaCandidates, setAreaCandidates] = useState<string[]>([]);
+  const [isManualAreaMode, setIsManualAreaMode] = useState(false);
+  const [manualAreaInput, setManualAreaInput] = useState('');
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -182,6 +196,10 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage('');
       setStatusMessage('');
       setShowDeleteConfirm(false);
+      setShowAreaPicker(false);
+      setAreaCandidates([]);
+      setIsManualAreaMode(false);
+      setManualAreaInput('');
       return;
     }
     let cancelled = false;
@@ -231,6 +249,76 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setErrorMessage(formatApiError(err));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const refetchNest = async () => {
+    if (!nestId) return;
+    try {
+      const updated = await nestsAPI.get(nestId);
+      setNest(updated);
+      onUpdated?.(updated);
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    }
+  };
+
+  const runResolveArea = async (selectedDong?: string) => {
+    if (!nestId) return;
+    setIsResolvingArea(true);
+    setErrorMessage('');
+    setStatusMessage('');
+    try {
+      const result = await nestAddressAPI.resolveArea(nestId, { selectedDong });
+      if (result.exclusive_area != null) {
+        await refetchNest();
+        setShowAreaPicker(false);
+        setAreaCandidates([]);
+        setIsManualAreaMode(false);
+        setStatusMessage('전용면적을 확인했어요.');
+      } else if (result.dong_candidates.length > 0) {
+        setAreaCandidates(result.dong_candidates);
+        setShowAreaPicker(true);
+      } else {
+        setAreaCandidates([]);
+        setShowAreaPicker(false);
+        setIsManualAreaMode(true);
+        setStatusMessage('자동으로 확인할 수 없어요. 전용면적을 직접 입력해 주세요.');
+      }
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    } finally {
+      setIsResolvingArea(false);
+    }
+  };
+
+  const handleAreaPickerCancel = () => {
+    setShowAreaPicker(false);
+    setIsManualAreaMode(true);
+    setStatusMessage('동 선택을 취소했어요. 전용면적을 직접 입력해 주세요.');
+  };
+
+  const handleManualAreaSave = async () => {
+    if (!nestId) return;
+    const parsed = parseExclusiveAreaInput(manualAreaInput);
+    if (parsed == null) {
+      setErrorMessage('전용면적은 0 보다 큰 숫자여야 해요.');
+      return;
+    }
+    setIsResolvingArea(true);
+    setErrorMessage('');
+    setStatusMessage('');
+    try {
+      const updated = await nestsAPI.update(nestId, { exclusive_area: parsed });
+      setNest(updated);
+      onUpdated?.(updated);
+      setIsManualAreaMode(false);
+      setManualAreaInput('');
+      setStatusMessage('전용면적을 저장했어요.');
+    } catch (err) {
+      setErrorMessage(formatApiError(err));
+    } finally {
+      setIsResolvingArea(false);
     }
   };
 
@@ -424,12 +512,57 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                         <div style={fieldStyle}>{contractTypeLabel}</div>
                       </div>
                     </div>
-                    {nest.exclusive_area != null && (
-                      <div>
-                        <div style={labelStyle}>전용면적</div>
+                    <div>
+                      <div style={labelStyle}>전용면적</div>
+                      {nest.exclusive_area != null ? (
                         <div style={fieldStyle}>{nest.exclusive_area}㎡</div>
-                      </div>
-                    )}
+                      ) : isManualAreaMode ? (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input
+                            inputMode="decimal"
+                            value={manualAreaInput}
+                            onChange={(e) => setManualAreaInput(e.target.value)}
+                            placeholder="예: 59.85"
+                            style={{ ...inputStyle, minHeight: '38px', flex: 1 }}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleManualAreaSave}
+                            disabled={isResolvingArea}
+                            style={{ minHeight: '38px', padding: '0 14px', borderRadius: RADII.md, border: 'none', backgroundColor: COLORS.primary, color: COLORS.white, fontSize: '13px', fontWeight: 700, cursor: isResolvingArea ? 'not-allowed' : 'pointer', opacity: isResolvingArea ? 0.7 : 1 }}
+                          >
+                            {isResolvingArea ? '저장 중...' : '저장'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setIsManualAreaMode(false); setManualAreaInput(''); setErrorMessage(''); }}
+                            disabled={isResolvingArea}
+                            style={{ minHeight: '38px', padding: '0 12px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            취소
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => runResolveArea()}
+                            disabled={isResolvingArea}
+                            style={{ minHeight: '38px', padding: '0 14px', borderRadius: RADII.md, border: 'none', backgroundColor: COLORS.primary, color: COLORS.white, fontSize: '13px', fontWeight: 700, cursor: isResolvingArea ? 'not-allowed' : 'pointer', opacity: isResolvingArea ? 0.7 : 1 }}
+                          >
+                            {isResolvingArea ? '확인 중...' : '전용면적 확인하기'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => { setIsManualAreaMode(true); setErrorMessage(''); setStatusMessage(''); }}
+                            disabled={isResolvingArea}
+                            style={{ minHeight: '38px', padding: '0 12px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            직접 입력
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <div>
                       <div style={labelStyle}>메모</div>
                       <div style={fieldStyle}>{nest.memo || '-'}</div>
@@ -478,6 +611,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
           )}
         </div>
       </div>
+
+      <AreaPickerModal
+        isOpen={showAreaPicker}
+        candidates={areaCandidates}
+        onSelect={(dong) => runResolveArea(dong)}
+        onCancel={handleAreaPickerCancel}
+        isSubmitting={isResolvingArea}
+      />
 
       {/* 삭제 확인 모달 */}
       {showDeleteConfirm && (
