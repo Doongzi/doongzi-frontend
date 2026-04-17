@@ -110,6 +110,7 @@ type UseServerChecklistResult = {
   error: string | null;
   toggleItem: (statusId: string) => Promise<void>;
   toggleSubItem: (itemId: string, subItemId: string) => Promise<void>;
+  markItemSuccess: (statusId: string) => Promise<void>;
 };
 
 export default function useServerChecklist(nestId: string | null): UseServerChecklistResult {
@@ -189,5 +190,24 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     [toggleItem],
   );
 
-  return { checklist, isLoading, error, toggleItem, toggleSubItem };
+  const markItemSuccess = useCallback(
+    async (statusId: string) => {
+      if (!nestId) return;
+
+      const current = serverItemsRef.current.find((item) => item.id === statusId);
+      if (!current || current.status === 'SUCCESS' || current.status === 'LOCKED') {
+        return;
+      }
+
+      try {
+        const result = await nestsAPI.toggleChecklistItem(nestId, statusId, 'SUCCESS');
+        applyUpdates(result.updated);
+      } catch {
+        // 자동 체크 실패는 사용자 흐름을 막지 않는다
+      }
+    },
+    [nestId, applyUpdates],
+  );
+
+  return { checklist, isLoading, error, toggleItem, toggleSubItem, markItemSuccess };
 }

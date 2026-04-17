@@ -9,7 +9,7 @@ type ChecklistItemSectionProps = {
   onToggleExpand: (id: string) => void;
   onToggleItem: (id: string) => void;
   onToggleSubItem: (parentId: string, subItemId: string) => void;
-  onActionButtonClick: (button: ChecklistActionButton) => void;
+  onActionButtonClick: (button: ChecklistActionButton, sourceStatusId: string) => void;
   colors: ChecklistColors;
 };
 
@@ -28,7 +28,11 @@ export default function ChecklistItemSection({
   onActionButtonClick,
   colors,
 }: ChecklistItemSectionProps) {
-  const renderActionButtons = (buttons: ChecklistActionButton[], paddingH: string) => {
+  const renderActionButtons = (
+    buttons: ChecklistActionButton[],
+    paddingH: string,
+    sourceStatusId: string,
+  ) => {
     const primaryButtons = buttons.filter((b) => b.type === 'primary');
     const secondaryButtons = buttons.filter((b) => b.type !== 'primary');
 
@@ -50,7 +54,7 @@ export default function ChecklistItemSection({
                 href={button.url ?? '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={button.url ? undefined : (e) => { e.preventDefault(); onActionButtonClick(button); }}
+                onClick={button.url ? undefined : (e) => { e.preventDefault(); onActionButtonClick(button, sourceStatusId); }}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -74,7 +78,7 @@ export default function ChecklistItemSection({
             {primaryButtons.map((button, index) => (
               <button
                 key={`primary-${index}`}
-                onClick={() => onActionButtonClick(button)}
+                onClick={() => onActionButtonClick(button, sourceStatusId)}
                 style={{
                   flex: '1 1 auto',
                   padding: '12px 20px',
@@ -277,13 +281,13 @@ export default function ChecklistItemSection({
             ) : null}
 
             {subItem.completed && subItem.buttons && subItem.buttons.length > 0
-              ? renderActionButtons(subItem.buttons, '0px')
+              ? renderActionButtons(subItem.buttons, '0px', subItem.id)
               : null}
           </div>
         ) : null}
 
         {!isLocked && !subItem.completed && subItem.buttons && subItem.buttons.length > 0
-          ? renderActionButtons(subItem.buttons, '18px')
+          ? renderActionButtons(subItem.buttons, '18px', subItem.id)
           : null}
       </div>
     );
@@ -355,7 +359,7 @@ export default function ChecklistItemSection({
         ) : null}
 
         {!isGroupLocked && !groupCompleted && item.buttons && item.buttons.length > 0
-          ? renderActionButtons(item.buttons, '10px')
+          ? renderActionButtons(item.buttons, '10px', item.id)
           : null}
       </div>
     );
@@ -465,13 +469,13 @@ export default function ChecklistItemSection({
           })}
 
           {item.completed && item.buttons && item.buttons.length > 0
-            ? renderActionButtons(item.buttons, '0px')
+            ? renderActionButtons(item.buttons, '0px', item.id)
             : null}
         </div>
       ) : null}
 
       {!isItemLocked && !item.completed && item.buttons && item.buttons.length > 0
-        ? renderActionButtons(item.buttons, '14px')
+        ? renderActionButtons(item.buttons, '14px', item.id)
         : null}
     </div>
   );

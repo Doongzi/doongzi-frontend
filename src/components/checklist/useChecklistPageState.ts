@@ -79,6 +79,10 @@ export default function useChecklistPageState({
     void serverChecklist.toggleSubItem(itemId, subItemId);
   };
 
+  const markItemSuccess = (statusId: string) => {
+    void serverChecklist.markItemSuccess(statusId);
+  };
+
   const isGroupCompleted = (item: ChecklistItem) => {
     if (!item.subItems) {
       return false;
@@ -115,6 +119,7 @@ export default function useChecklistPageState({
     setActionNotice,
     toggleItem,
     toggleSubItem,
+    markItemSuccess,
     isGroupCompleted,
     toggleExpand,
   };

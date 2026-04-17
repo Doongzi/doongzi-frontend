@@ -48,11 +48,15 @@ export interface NestSummary {
   created_at: string;
   updated_at: string | null;
 
-  // 최신 발급 상태
+  // 최신 발급 상태 — 가장 최근 IssuanceTask의 status
   latest_registry_status?: IssuanceStatus | null;
   latest_ledger_status?: IssuanceStatus | null;
 
-  // 파일 URL (상세 전용)
+  // 성공 파일 보유 여부 — 최신 task가 FAILED/PROCESSING이어도 과거 성공 파일이 있으면 true
+  has_registry_file?: boolean;
+  has_ledger_file?: boolean;
+
+  // 파일 URL (상세 전용) — 가장 최근 SUCCESS 파일의 presigned URL
   latest_registry_file_url?: string | null;
   latest_ledger_file_url?: string | null;
 }

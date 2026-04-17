@@ -1,7 +1,6 @@
 import axios from 'axios';
 import {
   Download,
-  Loader2,
   Pencil,
   Save,
   Trash2,
@@ -16,7 +15,7 @@ import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 
 import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../../types/profile';
 import { formatManwonToKorean } from '../../utils/currency';
-import type { IssuanceStatus, NestSummary } from '../../types/profile';
+import type { NestSummary } from '../../types/profile';
 
 type EditForm = { name: string; memo: string };
 
@@ -74,7 +73,7 @@ const inputStyle: React.CSSProperties = {
 
 function DocumentArchiveItem({
   label,
-  status,
+  hasFile,
   fileUrl,
   nestId,
   actionParam,
@@ -82,47 +81,14 @@ function DocumentArchiveItem({
   onClose,
 }: {
   label: string;
-  status: IssuanceStatus | null | undefined;
+  hasFile: boolean | undefined;
   fileUrl: string | null | undefined;
   nestId: string;
   actionParam: string;
   onIssuanceRequest?: () => void;
   onClose?: () => void;
 }) {
-  const isPending = status === 'PENDING' || status === 'PROCESSING';
-
-  if (isPending) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          padding: '10px 16px',
-          borderRadius: RADII.md,
-          border: `1px solid ${COLORS.border}`,
-          backgroundColor: COLORS.cardSoft,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '4px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: COLORS.textSub, fontSize: '13px', fontWeight: 700 }}>
-          <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
-          {label} 발급 요청됨
-        </div>
-        <Link
-          to={`/nests/${nestId}/checklist`}
-          onClick={onClose}
-          style={{ color: COLORS.primary, fontSize: '11px', fontWeight: 700, textDecoration: 'none' }}
-        >
-          체크리스트에서 상태 확인 →
-        </Link>
-      </div>
-    );
-  }
-
-  if (status === 'SUCCESS' && fileUrl) {
+  if (hasFile && fileUrl) {
     return (
       <a
         href={fileUrl}
@@ -486,7 +452,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 <div style={{ display: 'flex', gap: '10px' }}>
                   <DocumentArchiveItem
                     label="등기부등본"
-                    status={nest.latest_registry_status}
+                    hasFile={nest.has_registry_file}
                     fileUrl={nest.latest_registry_file_url}
                     nestId={nestId!}
                     actionParam="registryIssue"
@@ -495,7 +461,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                   />
                   <DocumentArchiveItem
                     label="건축물대장"
-                    status={nest.latest_ledger_status}
+                    hasFile={nest.has_ledger_file}
                     fileUrl={nest.latest_ledger_file_url}
                     nestId={nestId!}
                     actionParam="buildingIssue"
@@ -547,7 +513,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
         </div>
       )}
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </>
   );
 }
