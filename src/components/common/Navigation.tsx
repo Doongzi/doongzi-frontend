@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -23,8 +23,14 @@ function formatTimeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('ko-KR');
 }
 
-export default function Navigation() {
+type NavigationProps = {
+  nestName?: string;
+  onNestNameClick?: () => void;
+};
+
+export default function Navigation({ nestName, onNestNameClick }: NavigationProps = {}) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoggedIn } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
@@ -81,12 +87,52 @@ export default function Navigation() {
           boxShadow: WARM_THEME_SHADOWS.subtle,
         }}
       >
-        {/* 좌측: 비워둠 (탭 제거) */}
-        <div style={{ width: '120px' }} />
+        {/* 좌측: 체크리스트 페이지일 때 둥지 이름 표시 */}
+        <div style={{ minWidth: '120px' }}>
+          {isLoggedIn && nestName && onNestNameClick && (
+            <button
+              onClick={onNestNameClick}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'none',
+                border: 'none',
+                padding: '4px 8px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                color: COLORS.primary,
+                fontSize: '14px',
+                fontWeight: 700,
+                transition: 'background-color 0.15s',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = COLORS.activeBg; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+            >
+              <span
+                style={{
+                  maxWidth: '160px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {nestName}
+              </span>
+            </button>
+          )}
+        </div>
 
         {/* 중앙: 로고 */}
         <div
-          onClick={() => navigate(routes.home)}
+          onClick={() => {
+            const target = isLoggedIn ? routes.nests : routes.home;
+            if (location.pathname === target) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              navigate(target);
+            }
+          }}
           style={{
             position: 'absolute',
             left: '50%',

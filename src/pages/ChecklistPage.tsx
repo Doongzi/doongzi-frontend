@@ -20,10 +20,7 @@ import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
-import { WARM_THEME_COLORS } from '../styles/theme';
 import type { IssuanceStatus } from '../types/profile';
-
-const COLORS = WARM_THEME_COLORS;
 
 export default function ChecklistPage() {
   const { nestId } = useParams<{ nestId: string }>();
@@ -36,10 +33,8 @@ export default function ChecklistPage() {
   }, [nestId, selectNest]);
 
   // 둥지 이름/주소 fetch
-  const [isNestLinkHovered, setIsNestLinkHovered] = useState(false);
   const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
-  const [nestAddress, setNestAddress] = useState('');
   const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
   const [nestLedgerStatus, setNestLedgerStatus] = useState<IssuanceStatus | null>(null);
   const [nestRegistryHasFile, setNestRegistryHasFile] = useState(false);
@@ -52,7 +47,6 @@ export default function ChecklistPage() {
     nestsAPI.get(nestId).then((data) => {
       if (cancelled) return;
       setNestName(data.name);
-      setNestAddress(data.address_road + (data.address_detail ? ` ${data.address_detail}` : ''));
       setNestRegistryStatus(data.latest_registry_status ?? null);
       setNestLedgerStatus(data.latest_ledger_status ?? null);
       setNestRegistryHasFile(data.has_registry_file ?? false);
@@ -140,62 +134,10 @@ export default function ChecklistPage() {
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>
-      <Navigation />
-
-      {/* 둥지 이름 링크 (호버 시 주소 tooltip) */}
-      {nestId && nestName && (
-        <div
-          style={{
-            maxWidth: '1120px',
-            margin: '0 auto',
-            padding: '16px 24px 0',
-          }}
-        >
-          <div style={{ position: 'relative', display: 'inline-block' }}>
-            <button
-              onClick={() => setIsNestDetailModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                color: COLORS.primary,
-                fontSize: '14px',
-                fontWeight: 700,
-                background: 'none',
-                border: 'none',
-                padding: 0,
-                cursor: 'pointer',
-              }}
-              onMouseEnter={() => setIsNestLinkHovered(true)}
-              onMouseLeave={() => setIsNestLinkHovered(false)}
-              onFocus={() => setIsNestLinkHovered(true)}
-              onBlur={() => setIsNestLinkHovered(false)}
-            >
-              <span>{nestName}</span>
-            </button>
-            {isNestLinkHovered && nestAddress && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  left: 0,
-                  marginTop: '4px',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  backgroundColor: COLORS.textMain,
-                  color: COLORS.white,
-                  fontSize: '12px',
-                  whiteSpace: 'nowrap',
-                  zIndex: 10,
-                  pointerEvents: 'none',
-                }}
-              >
-                {nestAddress}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <Navigation
+        nestName={nestName || undefined}
+        onNestNameClick={nestName ? () => setIsNestDetailModalOpen(true) : undefined}
+      />
 
       <ChecklistPageHero />
 
@@ -279,7 +221,6 @@ export default function ChecklistPage() {
         onClose={() => setIsNestDetailModalOpen(false)}
         onUpdated={(updated) => {
           setNestName(updated.name);
-          setNestAddress(updated.address_road + (updated.address_detail ? ` ${updated.address_detail}` : ''));
           setNestRegistryStatus(updated.latest_registry_status ?? null);
           setNestLedgerStatus(updated.latest_ledger_status ?? null);
           setNestRegistryHasFile(updated.has_registry_file ?? false);
