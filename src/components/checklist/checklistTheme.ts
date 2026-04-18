@@ -10,9 +10,9 @@ export const CHECKLIST_PAGE_SHELL_STYLE: CSSProperties = {
 };
 
 export const CHECKLIST_CONTENT_WRAPPER_STYLE: CSSProperties = {
-  maxWidth: '1000px',
-  margin: '-30px auto 60px',
-  padding: '0 20px',
+  maxWidth: '1120px',
+  margin: '48px auto 60px',
+  padding: '0 12px',
   position: 'relative',
   zIndex: 10,
 };
@@ -24,7 +24,7 @@ export const CHECKLIST_CARD_SHELL_STYLE: CSSProperties = {
 };
 
 export const CHECKLIST_ITEM_LIST_STYLE: CSSProperties = {
-  padding: '24px 28px 36px',
+  padding: '24px 20px 36px',
 };
 
 export const CHECKLIST_SUMMARY_COLORS: ChecklistSummaryColors = {

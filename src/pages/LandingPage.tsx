@@ -337,10 +337,8 @@ function LandingHeader() {
 
   return (
     <nav style={{
-      position: 'fixed',
+      position: 'sticky',
       top: 0,
-      left: 0,
-      right: 0,
       zIndex: 100,
       backgroundColor: 'rgba(255, 255, 255, 0.85)',
       backdropFilter: 'blur(10px)',
@@ -366,7 +364,7 @@ function LandingHeader() {
 
       {/* 중앙: 로고 */}
       <div
-        onClick={() => navigate('/')}
+        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         style={{
           position: 'absolute',
           left: '50%',
@@ -426,12 +424,12 @@ export default function LandingPage() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ color: COLORS.textMain, overflowX: 'hidden' }}>
+    <div style={{ color: COLORS.textMain, overflowX: 'clip' }}>
 
       <LandingHeader />
 
       {/* ── 1. Hero ── */}
-      <section style={{ ...fullSection('#ffffff'), position: 'relative', overflow: 'hidden', paddingTop: 162 }}>
+      <section style={{ ...fullSection('#ffffff'), position: 'relative', overflow: 'hidden' }}>
         <div style={{
           position: 'absolute', top: '50%', left: '50%',
           transform: 'translate(-50%, -50%)',
