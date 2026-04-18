@@ -11,7 +11,7 @@ export const CHECKLIST_PAGE_SHELL_STYLE: CSSProperties = {
 
 export const CHECKLIST_CONTENT_WRAPPER_STYLE: CSSProperties = {
   maxWidth: '1120px',
-  margin: '24px auto 60px',
+  margin: '48px auto 60px',
   padding: '0 12px',
   position: 'relative',
   zIndex: 10,
