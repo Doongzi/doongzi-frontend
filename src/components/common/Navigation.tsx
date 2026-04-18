@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell } from 'lucide-react';
+import { Bell, Home } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { nestDetailPath, routes } from '../../routes/paths';
@@ -98,17 +98,18 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                 gap: '6px',
                 background: 'none',
                 border: 'none',
-                padding: '4px 8px',
+                padding: '4px 10px',
                 borderRadius: '8px',
                 cursor: 'pointer',
                 color: COLORS.primary,
-                fontSize: '14px',
+                fontSize: '15px',
                 fontWeight: 700,
                 transition: 'background-color 0.15s',
               }}
               onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = COLORS.activeBg; }}
               onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             >
+              <Home size={16} color={COLORS.primary} />
               <span
                 style={{
                   maxWidth: '160px',

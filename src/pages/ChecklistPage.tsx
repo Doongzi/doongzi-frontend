@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
-import ChecklistPageHero from '../components/checklist/ChecklistPageHero';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
 import {
@@ -138,8 +137,6 @@ export default function ChecklistPage() {
         nestName={nestName || undefined}
         onNestNameClick={nestName ? () => setIsNestDetailModalOpen(true) : undefined}
       />
-
-      <ChecklistPageHero />
 
       <div style={CHECKLIST_CONTENT_WRAPPER_STYLE}>
         <div style={CHECKLIST_CARD_SHELL_STYLE}>

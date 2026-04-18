@@ -16,7 +16,6 @@ type ChecklistSummaryPanelProps = {
   colors: ChecklistSummaryColors;
 };
 
-const TITLE = '전월세 계약 체크리스트';
 const PROGRESS_ALT = '진행 중 아이콘';
 const NEST_ALT = '둥지 아이콘';
 const COMPLETE_LABEL = '완료';
@@ -35,51 +34,26 @@ export default function ChecklistSummaryPanel({
 }: ChecklistSummaryPanelProps) {
   return (
     <div>
-      {/* 비sticky 영역: 타이틀 */}
-      <div
-        style={{
-          borderRadius: '16px 16px 0 0',
-          padding: '20px 28px 16px',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '14px',
-          }}
-        >
-          <h3
-            style={{
-              fontSize: '16px',
-              fontWeight: '600',
-              color: '#2C2C2C',
-            }}
-          >
-            {TITLE}
-          </h3>
-        </div>
-
-      </div>
-
-      {/* sticky 영역: 탭만 */}
+      {/* sticky: 탭 + 프로그레스바 */}
       <div
         style={{
           position: 'sticky',
           top: '82px',
           zIndex: 20,
           backgroundColor: '#FFFFFF',
-          padding: '0 28px 16px',
+          padding: '16px 20px',
           borderBottom: `1px solid ${colors.border}`,
           boxShadow: '0 4px 12px rgba(64,34,17,0.06)',
+          borderRadius: '16px 16px 0 0',
         }}
       >
+        {/* 탭 */}
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
             gap: '8px',
+            marginBottom: '20px',
           }}
         >
           {tabs.map((tab) => (
@@ -102,137 +76,131 @@ export default function ChecklistSummaryPanel({
             </button>
           ))}
         </div>
-      </div>
 
-      {/* 비sticky 영역: 알림 + 진행률 */}
-      <div style={{ padding: '20px 28px 0' }}>
-        {actionNotice ? (
-          <div
-            style={{
-              marginBottom: '20px',
-              padding: '14px 16px',
-              borderRadius: '12px',
-              backgroundColor:
-                actionNotice.kind === 'success'
-                  ? 'rgba(59, 122, 87, 0.08)'
-                  : actionNotice.kind === 'error'
-                    ? 'rgba(140, 7, 7, 0.08)'
-                    : 'rgba(120, 144, 156, 0.12)',
-              color:
-                actionNotice.kind === 'success'
-                  ? '#3B7A57'
-                  : actionNotice.kind === 'error'
-                    ? '#8C0707'
-                    : '#5F6F7A',
-              fontSize: '13px',
-              lineHeight: '1.6',
-            }}
-          >
-            {actionNotice.message}
-          </div>
-        ) : null}
-
-      <div
-        style={{
-          position: 'relative',
-          marginBottom: '32px',
-          marginTop: '12px',
-          marginLeft: '3%',
-        }}
-      >
+        {/* 프로그레스바 */}
         <div
           style={{
-            height: '14px',
-            backgroundColor: colors.bgSub,
-            borderRadius: '16px',
-            width: '85%',
-            marginTop: '32px',
             position: 'relative',
+            marginLeft: '3%',
+            marginBottom: '12px',
           }}
         >
           <div
             style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              height: '100%',
-              width: `${currentTabProgress}%`,
-              backgroundColor: colors.primary,
-              transition: 'width 0.3s ease',
+              height: '14px',
+              backgroundColor: colors.bgSub,
               borderRadius: '16px',
+              width: '85%',
+              marginTop: '28px',
+              position: 'relative',
             }}
-          />
-          {currentTabProgress < 100 ? (
-            <img
-              src="/baby.png"
-              alt={PROGRESS_ALT}
+          >
+            <div
               style={{
                 position: 'absolute',
-                left: `calc(${currentTabProgress}% - 25px)`,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: '52px',
-                height: '52px',
-                objectFit: 'contain',
-                zIndex: 2,
-                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.15))',
-                transition: 'left 0.3s ease',
+                left: 0,
+                top: 0,
+                height: '100%',
+                width: `${currentTabProgress}%`,
+                backgroundColor: colors.primary,
+                transition: 'width 0.3s ease',
+                borderRadius: '16px',
               }}
             />
-          ) : null}
-          <img
-            src={currentTabProgress >= 100 ? '/rest.png' : '/nest.png'}
-            alt={NEST_ALT}
+            {currentTabProgress < 100 ? (
+              <img
+                src="/baby.png"
+                alt={PROGRESS_ALT}
+                style={{
+                  position: 'absolute',
+                  left: `calc(${currentTabProgress}% - 25px)`,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: '52px',
+                  height: '52px',
+                  objectFit: 'contain',
+                  zIndex: 2,
+                  filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.15))',
+                  transition: 'left 0.3s ease',
+                }}
+              />
+            ) : null}
+            <img
+              src={currentTabProgress >= 100 ? '/rest.png' : '/nest.png'}
+              alt={NEST_ALT}
+              style={{
+                position: 'absolute',
+                right: '-20px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '58px',
+                height: '58px',
+                objectFit: 'contain',
+                zIndex: 1,
+                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))',
+              }}
+            />
+          </div>
+          <div
             style={{
               position: 'absolute',
-              right: '-20px',
+              right: '3%',
               top: '50%',
               transform: 'translateY(-50%)',
-              width: '58px',
-              height: '58px',
-              objectFit: 'contain',
-              zIndex: 1,
-              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))',
+              fontSize: '15px',
+              fontWeight: '700',
+              color: colors.textSub,
             }}
-          />
-        </div>
-        <div
-          style={{
-            position: 'absolute',
-            right: '3%',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            fontSize: '15px',
-            fontWeight: '700',
-            color: colors.textSub,
-          }}
-        >
-          {currentTabCompleted} / {currentTabItems} {COMPLETE_LABEL}
+          >
+            {currentTabCompleted} / {currentTabItems} {COMPLETE_LABEL}
+          </div>
         </div>
       </div>
 
-        {isAllCompleted ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '8px',
-              backgroundColor: colors.whyBg,
-              borderRadius: '8px',
-              marginTop: '12px',
-            }}
-          >
-            <span
+      {/* 비sticky: 알림 + 완료 배너 */}
+      {(actionNotice || isAllCompleted) && (
+        <div style={{ padding: '16px 20px 0' }}>
+          {actionNotice && (
+            <div
               style={{
-                fontSize: '14px',
-                color: colors.textMain,
-                fontWeight: '600',
+                marginBottom: '12px',
+                padding: '14px 16px',
+                borderRadius: '12px',
+                backgroundColor:
+                  actionNotice.kind === 'success'
+                    ? 'rgba(59, 122, 87, 0.08)'
+                    : actionNotice.kind === 'error'
+                      ? 'rgba(140, 7, 7, 0.08)'
+                      : 'rgba(120, 144, 156, 0.12)',
+                color:
+                  actionNotice.kind === 'success'
+                    ? '#3B7A57'
+                    : actionNotice.kind === 'error'
+                      ? '#8C0707'
+                      : '#5F6F7A',
+                fontSize: '13px',
+                lineHeight: '1.6',
               }}
             >
-              {COMPLETE_BANNER}
-            </span>
-          </div>
-        ) : null}
-      </div>
+              {actionNotice.message}
+            </div>
+          )}
+          {isAllCompleted && (
+            <div
+              style={{
+                textAlign: 'center',
+                padding: '8px',
+                backgroundColor: colors.whyBg,
+                borderRadius: '8px',
+              }}
+            >
+              <span style={{ fontSize: '14px', color: colors.textMain, fontWeight: '600' }}>
+                {COMPLETE_BANNER}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
