@@ -46,10 +46,11 @@ export default function useChecklistActionFlow({
     setIsDocumentModalOpen(true);
   };
 
-  const showPendingActionNotice = (label: string) => {
+  const showPendingActionNotice = (label: string, sourceItemId: string) => {
     setActionNotice({
       kind: 'info',
       message: createPendingActionMessage(label),
+      sourceItemId,
     });
   };
 
@@ -79,7 +80,7 @@ export default function useChecklistActionFlow({
       return;
     }
 
-    showPendingActionNotice(action.label);
+    showPendingActionNotice(action.label, sourceStatusId);
   };
 
   const closeRiskModal = () => {

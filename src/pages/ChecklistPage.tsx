@@ -147,7 +147,6 @@ export default function ChecklistPage() {
             currentTabItems={currentTabItems}
             currentTabProgress={currentTabProgress}
             isAllCompleted={isAllCompleted}
-            actionNotice={actionNotice}
             onTabChange={setActiveTab}
             colors={CHECKLIST_SUMMARY_COLORS}
           />
@@ -160,6 +159,7 @@ export default function ChecklistPage() {
                 isExpanded={expandedItems.has(item.id)}
                 expandedItems={expandedItems}
                 groupCompleted={isGroupCompleted(item)}
+                actionNotice={actionNotice}
                 onToggleExpand={toggleExpand}
                 onToggleItem={toggleItem}
                 onToggleSubItem={toggleSubItem}
