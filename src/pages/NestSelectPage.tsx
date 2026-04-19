@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import NestCreateModal from '../components/nest/NestCreateModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
+import InlineFeedback from '../components/common/InlineFeedback';
 import Navigation from '../components/common/Navigation';
 import { useNest } from '../context/NestContext';
 import { nestChecklistPath } from '../routes/paths';
@@ -27,6 +28,7 @@ export default function NestSelectPage() {
   const [fetchError, setFetchError] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ nestId: string; message: string } | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [detailNestId, setDetailNestId] = useState<string | null>(null);
@@ -47,6 +49,12 @@ export default function NestSelectPage() {
   useEffect(() => {
     void fetchNests();
   }, [fetchNests]);
+
+  useEffect(() => {
+    if (!deleteError) return;
+    const timer = setTimeout(() => setDeleteError(null), 1500);
+    return () => clearTimeout(timer);
+  }, [deleteError]);
 
   // location state로 모달 자동 오픈
   useEffect(() => {
@@ -69,6 +77,7 @@ export default function NestSelectPage() {
 
   const handleDelete = async (nestId: string) => {
     if (!window.confirm('이 둥지를 삭제할까요? 체크리스트와 발급 기록이 함께 삭제됩니다.')) return;
+    setDeleteError(null);
     setDeletingId(nestId);
     try {
       await nestsAPI.remove(nestId);
@@ -81,7 +90,7 @@ export default function NestSelectPage() {
         return next;
       });
     } catch {
-      alert('둥지 삭제에 실패했습니다.');
+      setDeleteError({ nestId, message: '둥지 삭제에 실패했어요. 잠시 후 다시 시도해 주세요.' });
     } finally {
       setDeletingId(null);
     }
@@ -476,6 +485,12 @@ export default function NestSelectPage() {
                               {nest.address_road}{nest.address_detail ? ` ${nest.address_detail}` : ''}
                             </div>
                           </div>
+
+                          {deleteError?.nestId === nest.id && (
+                            <div style={{ marginTop: '8px' }}>
+                              <InlineFeedback kind="error" message={deleteError.message} size="sm" />
+                            </div>
+                          )}
 
                         </div>
                       );
