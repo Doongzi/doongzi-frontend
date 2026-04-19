@@ -1,3 +1,5 @@
+import { WARM_THEME_COLORS } from '../../styles/theme';
+
 interface AreaPickerModalProps {
   isOpen: boolean;
   candidates: string[];
@@ -6,15 +8,7 @@ interface AreaPickerModalProps {
   isSubmitting?: boolean;
 }
 
-const COLORS = {
-  bgCard: '#FFFFFF',
-  bgSub: '#F9F7F5',
-  primary: '#A68263',
-  primaryHover: '#8C6A4F',
-  textMain: '#402211',
-  textSub: '#857162',
-  border: '#E6D8CC',
-} as const;
+const COLORS = WARM_THEME_COLORS;
 
 export default function AreaPickerModal({
   isOpen,
@@ -41,7 +35,7 @@ export default function AreaPickerModal({
     >
       <div
         style={{
-          backgroundColor: COLORS.bgCard,
+          backgroundColor: COLORS.card,
           borderRadius: '16px',
           width: '100%',
           maxWidth: '380px',
@@ -91,7 +85,7 @@ export default function AreaPickerModal({
                 padding: '0 16px',
                 borderRadius: '10px',
                 border: `1px solid ${COLORS.border}`,
-                backgroundColor: COLORS.bgSub,
+                backgroundColor: COLORS.cardSoft,
                 color: COLORS.textMain,
                 fontSize: '14px',
                 fontWeight: 700,
@@ -114,7 +108,7 @@ export default function AreaPickerModal({
               padding: '0 16px',
               borderRadius: '8px',
               border: `1px solid ${COLORS.border}`,
-              backgroundColor: COLORS.bgCard,
+              backgroundColor: COLORS.card,
               color: COLORS.textMain,
               fontSize: '13px',
               fontWeight: 700,
