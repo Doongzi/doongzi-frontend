@@ -40,4 +40,16 @@ export interface ValidateNestAddressData {
   property_type_reason: string | null;
   property_type_candidates: PropertyType[];
   exclusive_area: number | null;
+  dong_candidates: string[];
+  matched_dong: string | null;
+}
+
+export interface NestResolveAreaRequest {
+  selectedDong?: string | null;
+}
+
+export interface NestResolveAreaData {
+  exclusive_area: number | null;
+  dong_candidates: string[];
+  matched_dong: string | null;
 }

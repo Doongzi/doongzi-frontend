@@ -76,6 +76,7 @@ export interface CreateNestRequest {
 export interface UpdateNestRequest {
   name?: string;
   memo?: string | null;
+  exclusive_area?: number | null;
 }
 
 export type DeleteNestData = null;
