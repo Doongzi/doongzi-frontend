@@ -69,19 +69,6 @@ export interface ChecklistToggleData {
   updated: Array<{ status_id: string; status: ChecklistStatusValue }>;
 }
 
-export interface ChecklistStageProgress {
-  stage: 'PRE' | 'CONTRACT' | 'POST';
-  total: number;
-  checked: number;
-  progress_percent: number;
-}
-
-export interface ChecklistProgressData {
-  total: number;
-  checked: number;
-  progress_percent: number;
-  by_stage: ChecklistStageProgress[];
-}
 
 export interface ChecklistItem {
   id: string;
