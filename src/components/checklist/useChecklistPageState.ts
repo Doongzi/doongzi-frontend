@@ -46,7 +46,6 @@ export default function useChecklistPageState({
 
   const serverChecklist = useServerChecklist(nestId ?? null);
   const checklist = serverChecklist.checklist;
-  const serverProgress = serverChecklist.serverProgress;
 
   // 체크리스트 데이터가 처음 로드될 때 그룹 항목을 기본 펼침 상태로 초기화
   useEffect(() => {
@@ -65,25 +64,11 @@ export default function useChecklistPageState({
     });
   }, [checklist]);
 
-  const stageMap: Record<ChecklistTabId, 'PRE' | 'CONTRACT' | 'POST'> = {
-    before: 'PRE',
-    during: 'CONTRACT',
-    after: 'POST',
-  };
-
   const currentTab = checklist.find((tab) => tab.id === activeTab);
-  const clientCounts = getCheckableCounts(currentTab);
-  const stageProgress = serverProgress?.by_stage.find(
-    (s) => s.stage === stageMap[activeTab],
-  );
-
-  const currentTabItems = stageProgress?.total ?? clientCounts.totalItems;
-  const currentTabCompleted = stageProgress?.checked ?? clientCounts.completedItems;
+  const { totalItems: currentTabItems, completedItems: currentTabCompleted } =
+    getCheckableCounts(currentTab);
   const currentTabProgress =
-    stageProgress?.progress_percent ??
-    (clientCounts.totalItems > 0
-      ? (clientCounts.completedItems / clientCounts.totalItems) * 100
-      : 0);
+    currentTabItems > 0 ? (currentTabCompleted / currentTabItems) * 100 : 0;
   const isAllCompleted = currentTabCompleted === currentTabItems && currentTabItems > 0;
 
   const toggleItem = (itemId: string) => {

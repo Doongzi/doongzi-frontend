@@ -176,7 +176,6 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
       // 낙관적 업데이트: 토글 대상 단일 항목만 즉시 반영
       applyUpdates([{ status_id: statusId, status: nextStatus }]);
 
-      setServerProgress(null);
       try {
         const result = await nestsAPI.toggleChecklistItem(nestId, statusId, nextStatus);
         // 서버 응답(cascade 포함 전체 변경 목록)으로 상태 동기화
