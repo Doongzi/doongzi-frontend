@@ -75,8 +75,6 @@ const parseExclusiveAreaInput = (value: string) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-const appendDongSuffix = (dong: string) => (dong.endsWith('동') ? dong : `${dong}동`);
-
 const formatValidationError = (error: unknown) => {
   if (axios.isAxiosError(error)) {
     const message = error.response?.data?.message;
@@ -238,10 +236,10 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const handleAreaPickerSelect = async (dong: string) => {
     if (!validatedAddress) return;
-    const ho = validatedAddress.ho ?? '';
-    const newDetail = ho
-      ? `${appendDongSuffix(dong)} ${ho}`
-      : appendDongSuffix(dong);
+    const parts: string[] = [dong];
+    if (validatedAddress.floor) parts.push(`${validatedAddress.floor}층`);
+    if (validatedAddress.ho) parts.push(`${validatedAddress.ho}호`);
+    const newDetail = parts.join(' ');
     setShowAreaPicker(false);
     setForm((current) => ({ ...current, addressDetail: newDetail, exclusiveArea: '' }));
     await requestValidation(newDetail);
