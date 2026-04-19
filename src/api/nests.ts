@@ -1,6 +1,7 @@
 import { apiClient } from './index';
 import type {
   ApiEnvelope,
+  ChecklistProgressData,
   ChecklistStatusItem,
   ChecklistStatusValue,
   ChecklistToggleData,
@@ -61,6 +62,18 @@ export const nestsAPI = {
     const response = await apiClient.patch<ApiEnvelope<ChecklistToggleData>>(
       `/nests/${nestId}/checklist/${statusId}`,
       { status },
+    );
+    return unwrapResponseData(response.data);
+  },
+
+  getChecklistProgress: async (
+    nestId: string,
+    stage?: 'PRE' | 'CONTRACT' | 'POST',
+  ): Promise<ChecklistProgressData> => {
+    const params = stage ? { stage } : {};
+    const response = await apiClient.get<ApiEnvelope<ChecklistProgressData>>(
+      `/nests/${nestId}/checklist/progress`,
+      { params },
     );
     return unwrapResponseData(response.data);
   },

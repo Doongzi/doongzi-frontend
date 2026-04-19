@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type ChecklistStatusItem, type ChecklistStatusValue } from '../../types';
+import { type ChecklistProgressData, type ChecklistStatusItem, type ChecklistStatusValue } from '../../types';
 import { nestsAPI } from '../../api/nests';
 import { CHECKLIST_MASTER } from '../../constants/checklist';
 import { STAGE_INFO } from './checklistAdapter';
@@ -108,6 +108,7 @@ type UseServerChecklistResult = {
   checklist: ChecklistTab[];
   isLoading: boolean;
   error: string | null;
+  serverProgress: ChecklistProgressData | null;
   toggleItem: (statusId: string) => Promise<void>;
   toggleSubItem: (itemId: string, subItemId: string) => Promise<void>;
   markItemSuccess: (statusId: string) => Promise<void>;
@@ -115,6 +116,7 @@ type UseServerChecklistResult = {
 
 export default function useServerChecklist(nestId: string | null): UseServerChecklistResult {
   const [serverItems, setServerItems] = useState<ChecklistStatusItem[]>([]);
+  const [serverProgress, setServerProgress] = useState<ChecklistProgressData | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const serverItemsRef = useRef(serverItems);
@@ -128,10 +130,13 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     setIsLoading(true);
     setError(null);
 
-    nestsAPI
-      .getChecklist(nestId)
-      .then((items) => {
+    Promise.all([
+      nestsAPI.getChecklist(nestId),
+      nestsAPI.getChecklistProgress(nestId),
+    ])
+      .then(([items, progress]) => {
         setServerItems(items);
+        setServerProgress(progress);
       })
       .catch(() => {
         setError('체크리스트를 불러오지 못했습니다.');
@@ -171,6 +176,7 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
       // 낙관적 업데이트: 토글 대상 단일 항목만 즉시 반영
       applyUpdates([{ status_id: statusId, status: nextStatus }]);
 
+      setServerProgress(null);
       try {
         const result = await nestsAPI.toggleChecklistItem(nestId, statusId, nextStatus);
         // 서버 응답(cascade 포함 전체 변경 목록)으로 상태 동기화
@@ -209,5 +215,5 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     [nestId, applyUpdates],
   );
 
-  return { checklist, isLoading, error, toggleItem, toggleSubItem, markItemSuccess };
+  return { checklist, isLoading, error, serverProgress, toggleItem, toggleSubItem, markItemSuccess };
 }
