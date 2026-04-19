@@ -198,7 +198,20 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     }
 
     if (validation.exclusive_area != null) {
-      setForm((current) => ({ ...current, exclusiveArea: String(validation.exclusive_area) }));
+      // 사용자가 dong 없이 호만 입력했는데 ledger가 단일 매칭으로 동을 식별한 경우,
+      // 후속 IROS 발급이 동일 동 정보를 사용하도록 address_detail 에 자동 반영한다.
+      let nextDetail: string | null = null;
+      if (validation.matched_dong && !validation.dong) {
+        const parts: string[] = [validation.matched_dong];
+        if (validation.floor) parts.push(`${validation.floor}층`);
+        if (validation.ho) parts.push(`${validation.ho}호`);
+        nextDetail = parts.join(' ');
+      }
+      setForm((current) => ({
+        ...current,
+        exclusiveArea: String(validation.exclusive_area),
+        ...(nextDetail != null ? { addressDetail: nextDetail } : {}),
+      }));
       setShowAreaPicker(false);
     } else {
       setForm((current) => ({ ...current, exclusiveArea: '' }));
