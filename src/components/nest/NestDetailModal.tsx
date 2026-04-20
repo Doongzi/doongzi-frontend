@@ -354,7 +354,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
           padding: '24px',
           overflow: 'auto',
         }}
-        onClick={() => { if (!isSubmitting) onClose(); }}
       >
         <div
           style={{

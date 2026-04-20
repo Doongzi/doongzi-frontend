@@ -362,7 +362,6 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
         padding: '24px',
         overflow: 'auto',
       }}
-      onClick={() => { if (!isSavingNest) onClose(); }}
     >
       <div
         style={{
