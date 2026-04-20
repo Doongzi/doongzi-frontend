@@ -539,6 +539,7 @@ export default function DocumentAnalysisModal({
           </button>
         </div>
 
+        {/* 발급·업로드·다운로드 버튼 아래에 피드백을 붙인다. 버튼이 없는 임대차계약서 분기는 상단에 유지. */}
         {(notice || (issuanceButtonState === 'failed' && latestErrorCode)) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
             {notice && (
@@ -565,6 +566,7 @@ export default function DocumentAnalysisModal({
   if (!backendIssuanceType) {
     return (
       <ModalShell title={title} onClose={handleClose}>
+        {/* 임대차계약서 등 버튼이 없는 안내 전용 화면은 피드백을 상단에 둔다. */}
         {notice && (
           <div style={{ marginBottom: '16px' }}>
             <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
