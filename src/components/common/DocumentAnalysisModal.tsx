@@ -7,7 +7,7 @@ import {
 } from '../../api/analysis';
 import type { LegacyDocumentType } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
-import DocumentReplaceConfirmModal from './DocumentReplaceConfirmModal';
+import ConfirmModal from './ConfirmModal';
 import InlineFeedback from './InlineFeedback';
 
 interface DocumentAnalysisModalProps {
@@ -592,7 +592,7 @@ export default function DocumentAnalysisModal({
         {renderBackendIssuanceCard()}
       </ModalShell>
 
-      <DocumentReplaceConfirmModal
+      <ConfirmModal
         isOpen={pendingConfirm !== null}
         title={`이미 ${title} 이 있어요`}
         message={
