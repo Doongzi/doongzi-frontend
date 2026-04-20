@@ -47,9 +47,9 @@ const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumen
   건축물대장: 'ledger',
 };
 
-const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; host: string; url: string }> = {
-  registry: { serviceName: '인터넷등기소', host: 'iros.go.kr', url: 'https://www.iros.go.kr/index.jsp' },
-  ledger: { serviceName: '세움터', host: 'eais.go.kr', url: 'https://www.eais.go.kr/' },
+const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; url: string }> = {
+  registry: { serviceName: '인터넷등기소', url: 'https://www.iros.go.kr/index.jsp' },
+  ledger: { serviceName: '세움터', url: 'https://www.eais.go.kr/' },
 };
 
 const COLORS = {
@@ -563,19 +563,24 @@ export default function DocumentAnalysisModal({
               </p>
             )}
             {issuanceButtonState === 'failed' && (
-              <a
-                href={EXTERNAL_ISSUANCE_INFO[backendIssuanceType].url}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: COLORS.primary,
-                  fontSize: '12px',
-                  lineHeight: 1.5,
-                  textDecoration: 'underline',
-                }}
-              >
-                직접 발급하러 가기 ({EXTERNAL_ISSUANCE_INFO[backendIssuanceType].host})
-              </a>
+              <InlineFeedback
+                kind="info"
+                size="md"
+                message={
+                  <>
+                    자동발급에 계속해서 실패할 경우{' '}
+                    <a
+                      href={EXTERNAL_ISSUANCE_INFO[backendIssuanceType].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
+                    >
+                      직접 발급
+                    </a>
+                    해서 업로드해주세요.
+                  </>
+                }
+              />
             )}
           </div>
         )}
