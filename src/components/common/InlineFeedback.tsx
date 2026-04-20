@@ -50,7 +50,7 @@ export default function InlineFeedback({
     <div
       id={id}
       role={isError ? 'alert' : 'status'}
-      aria-live={isError ? 'polite' : undefined}
+      aria-live={isError ? undefined : 'polite'}
       style={{
         display: 'flex',
         alignItems: 'flex-start',
