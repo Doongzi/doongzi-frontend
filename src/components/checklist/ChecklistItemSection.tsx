@@ -1,11 +1,13 @@
 import { ChevronDown, ChevronUp, ExternalLink, Lock } from 'lucide-react';
-import type { ChecklistActionButton, ChecklistColors, ChecklistItem, ChecklistSubItem } from './types';
+import InlineFeedback from '../common/InlineFeedback';
+import type { ActionNotice, ChecklistActionButton, ChecklistColors, ChecklistItem, ChecklistSubItem } from './types';
 
 type ChecklistItemSectionProps = {
   item: ChecklistItem;
   isExpanded: boolean;
   expandedItems: Set<string>;
   groupCompleted: boolean;
+  actionNotice: ActionNotice | null;
   onToggleExpand: (id: string) => void;
   onToggleItem: (id: string) => void;
   onToggleSubItem: (parentId: string, subItemId: string) => void;
@@ -22,6 +24,7 @@ export default function ChecklistItemSection({
   isExpanded,
   expandedItems,
   groupCompleted,
+  actionNotice,
   onToggleExpand,
   onToggleItem,
   onToggleSubItem,
@@ -94,6 +97,11 @@ export default function ChecklistItemSection({
                 {button.label}
               </button>
             ))}
+          </div>
+        ) : null}
+        {actionNotice?.sourceItemId === sourceStatusId ? (
+          <div style={{ marginTop: '10px' }}>
+            <InlineFeedback kind={actionNotice.kind} message={actionNotice.message} size="md" />
           </div>
         ) : null}
       </div>

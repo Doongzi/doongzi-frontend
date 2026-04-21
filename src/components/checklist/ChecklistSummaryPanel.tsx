@@ -1,5 +1,4 @@
 import type {
-  ActionNotice,
   ChecklistSummaryColors,
   ChecklistTabId,
 } from './types';
@@ -11,7 +10,6 @@ type ChecklistSummaryPanelProps = {
   currentTabItems: number;
   currentTabProgress: number;
   isAllCompleted: boolean;
-  actionNotice: ActionNotice | null;
   onTabChange: (tabId: ChecklistTabId) => void;
   colors: ChecklistSummaryColors;
 };
@@ -28,7 +26,6 @@ export default function ChecklistSummaryPanel({
   currentTabItems,
   currentTabProgress,
   isAllCompleted,
-  actionNotice,
   onTabChange,
   colors,
 }: ChecklistSummaryPanelProps) {
@@ -157,48 +154,21 @@ export default function ChecklistSummaryPanel({
         </div>
       </div>
 
-      {/* 비sticky: 알림 + 완료 배너 */}
-      {(actionNotice || isAllCompleted) && (
+      {/* 비sticky: 완료 배너 */}
+      {isAllCompleted && (
         <div style={{ padding: '16px 20px 0' }}>
-          {actionNotice && (
-            <div
-              style={{
-                marginBottom: '12px',
-                padding: '14px 16px',
-                borderRadius: '12px',
-                backgroundColor:
-                  actionNotice.kind === 'success'
-                    ? 'rgba(59, 122, 87, 0.08)'
-                    : actionNotice.kind === 'error'
-                      ? 'rgba(140, 7, 7, 0.08)'
-                      : 'rgba(120, 144, 156, 0.12)',
-                color:
-                  actionNotice.kind === 'success'
-                    ? '#3B7A57'
-                    : actionNotice.kind === 'error'
-                      ? '#8C0707'
-                      : '#5F6F7A',
-                fontSize: '13px',
-                lineHeight: '1.6',
-              }}
-            >
-              {actionNotice.message}
-            </div>
-          )}
-          {isAllCompleted && (
-            <div
-              style={{
-                textAlign: 'center',
-                padding: '8px',
-                backgroundColor: colors.whyBg,
-                borderRadius: '8px',
-              }}
-            >
-              <span style={{ fontSize: '14px', color: colors.textMain, fontWeight: '600' }}>
-                {COMPLETE_BANNER}
-              </span>
-            </div>
-          )}
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '8px',
+              backgroundColor: colors.whyBg,
+              borderRadius: '8px',
+            }}
+          >
+            <span style={{ fontSize: '14px', color: colors.textMain, fontWeight: '600' }}>
+              {COMPLETE_BANNER}
+            </span>
+          </div>
         </div>
       )}
     </div>

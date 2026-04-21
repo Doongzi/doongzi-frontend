@@ -7,7 +7,8 @@ import {
 } from '../../api/analysis';
 import type { LegacyDocumentType } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
-import DocumentReplaceConfirmModal from './DocumentReplaceConfirmModal';
+import ConfirmModal from './ConfirmModal';
+import InlineFeedback from './InlineFeedback';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
@@ -457,34 +458,6 @@ export default function DocumentAnalysisModal({
     }
   };
 
-  const renderNotice = () =>
-    notice ? (
-      <div
-        style={{
-          marginBottom: '16px',
-          padding: '14px 16px',
-          borderRadius: '10px',
-          backgroundColor:
-            notice.kind === 'success'
-              ? COLORS.successBg
-              : notice.kind === 'info'
-                ? COLORS.infoBg
-                : COLORS.errorBg,
-          color:
-            notice.kind === 'success'
-              ? COLORS.successText
-              : notice.kind === 'info'
-                ? COLORS.infoText
-                : COLORS.errorText,
-          fontSize: '13px',
-          lineHeight: '1.6',
-          whiteSpace: 'pre-line',
-        }}
-      >
-        {notice.message}
-      </div>
-    ) : null;
-
   const renderBackendIssuanceCard = () => {
     if (!backendIssuanceType) {
       return null;
@@ -566,18 +539,26 @@ export default function DocumentAnalysisModal({
           </button>
         </div>
 
-        {issuanceButtonState === 'failed' && latestErrorCode ? (
-          <p
-            style={{
-              margin: '10px 0 0',
-              color: COLORS.errorText,
-              fontSize: '12px',
-              lineHeight: 1.5,
-            }}
-          >
-            이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
-          </p>
-        ) : null}
+        {/* 발급·업로드·다운로드 버튼 아래에 피드백을 붙인다. 버튼이 없는 임대차계약서 분기는 상단에 유지. */}
+        {(notice || (issuanceButtonState === 'failed' && latestErrorCode)) && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+            {notice && (
+              <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
+            )}
+            {issuanceButtonState === 'failed' && latestErrorCode && (
+              <p
+                style={{
+                  margin: 0,
+                  color: COLORS.errorText,
+                  fontSize: '12px',
+                  lineHeight: 1.5,
+                }}
+              >
+                이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     );
   };
@@ -585,7 +566,12 @@ export default function DocumentAnalysisModal({
   if (!backendIssuanceType) {
     return (
       <ModalShell title={title} onClose={handleClose}>
-        {renderNotice()}
+        {/* 임대차계약서 등 버튼이 없는 안내 전용 화면은 피드백을 상단에 둔다. */}
+        {notice && (
+          <div style={{ marginBottom: '16px' }}>
+            <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
+          </div>
+        )}
         <div
           style={{
             padding: '18px 20px',
@@ -605,11 +591,10 @@ export default function DocumentAnalysisModal({
   return (
     <>
       <ModalShell title={title} onClose={handleClose}>
-        {renderNotice()}
         {renderBackendIssuanceCard()}
       </ModalShell>
 
-      <DocumentReplaceConfirmModal
+      <ConfirmModal
         isOpen={pendingConfirm !== null}
         title={`이미 ${title} 이 있어요`}
         message={

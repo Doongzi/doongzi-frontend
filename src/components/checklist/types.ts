@@ -4,6 +4,7 @@ export type DocumentActionMode = 'analysis' | 'issuance';
 export type ActionNotice = {
   kind: 'success' | 'error' | 'info';
   message: string;
+  sourceItemId: string;
 };
 
 export type ChecklistActionId =

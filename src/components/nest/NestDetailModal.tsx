@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 
 import { nestAddressAPI } from '../../api/nestAddress';
 import { nestsAPI } from '../../api/nests';
+import ConfirmModal from '../common/ConfirmModal';
 import { useNest } from '../../context/NestContext';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 
@@ -354,7 +355,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
           padding: '24px',
           overflow: 'auto',
         }}
-        onClick={() => { if (!isSubmitting) onClose(); }}
       >
         <div
           style={{
@@ -620,39 +620,16 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
         isSubmitting={isResolvingArea}
       />
 
-      {/* 삭제 확인 모달 */}
-      {showDeleteConfirm && (
-        <div
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.6)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
-          onClick={() => setShowDeleteConfirm(false)}
-        >
-          <div
-            style={{ backgroundColor: COLORS.card, borderRadius: '20px', maxWidth: '380px', width: '100%', padding: '28px 24px 20px', boxShadow: '0 20px 48px rgba(0,0,0,0.28)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: '0 0 8px', color: COLORS.textMain, fontSize: '18px', fontWeight: 800 }}>둥지를 삭제할까요?</h3>
-            <p style={{ margin: '0 0 18px', color: COLORS.textSub, fontSize: '13px', lineHeight: 1.6 }}>
-              체크리스트와 발급 기록이 함께 삭제되며 복구할 수 없어요.
-            </p>
-            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                disabled={isSubmitting}
-                style={{ minHeight: '40px', padding: '0 16px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
-              >
-                취소
-              </button>
-              <button
-                onClick={() => void handleDelete()}
-                disabled={isSubmitting}
-                style={{ minHeight: '40px', padding: '0 16px', borderRadius: RADII.md, border: 'none', backgroundColor: COLORS.error, color: COLORS.white, fontSize: '13px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.7 : 1 }}
-              >
-                {isSubmitting ? '삭제 중...' : '삭제하기'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmModal
+        isOpen={showDeleteConfirm}
+        title="둥지를 삭제할까요?"
+        message="둥지를 삭제하면 발급받은 문서는 다시 다운로드할 수 없어요. 저장해두셨는지 확인한 후 삭제해 주세요."
+        confirmLabel={isSubmitting ? '삭제 중...' : '삭제하기'}
+        confirmVariant="danger"
+        isConfirming={isSubmitting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
 
     </>
   );

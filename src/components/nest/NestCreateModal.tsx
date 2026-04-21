@@ -12,7 +12,10 @@ import type {
 import { PROPERTY_TYPE_LABELS } from '../../types/profile';
 import type { ContractType, NestSummary, PropertyType } from '../../types/profile';
 import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
+import InlineFeedback from '../common/InlineFeedback';
 import AreaPickerModal from './AreaPickerModal';
+
+type Feedback = { kind: 'success' | 'error' | 'info'; message: string } | null;
 
 const CONTRACT_TYPE_OPTIONS: Array<{ value: ContractType; label: string }> = [
   { value: 'JEONSE', label: '전세' },
@@ -110,8 +113,9 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
   const [validatedAddress, setValidatedAddress] = useState<ValidateNestAddressData | null>(null);
   const [_propertyTypeSelectionReason, setPropertyTypeSelectionReason] =
     useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
+  const [searchFeedback, setSearchFeedback] = useState<Feedback>(null);
+  const [validateFeedback, setValidateFeedback] = useState<Feedback>(null);
+  const [formFeedback, setFormFeedback] = useState<Feedback>(null);
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [isValidatingAddress, setIsValidatingAddress] = useState(false);
   const [isSavingNest, setIsSavingNest] = useState(false);
@@ -127,8 +131,9 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       setSelectedAddress(null);
       setValidatedAddress(null);
       setPropertyTypeSelectionReason(null);
-      setErrorMessage('');
-      setStatusMessage('');
+      setSearchFeedback(null);
+      setValidateFeedback(null);
+      setFormFeedback(null);
       setIsAddressVerified(false);
       setShowAddressConfirm(false);
       setShowAreaPicker(false);
@@ -140,7 +145,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     setValidatedAddress(null);
     setPropertyTypeSelectionReason(null);
     setIsAddressVerified(false);
-    setStatusMessage('');
+    setValidateFeedback(null);
     setShowAreaPicker(false);
     setForm((current) => ({ ...current, propertyType: '', exclusiveArea: '' }));
   };
@@ -152,8 +157,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
   };
 
   const handleAddressSearch = async () => {
-    setErrorMessage('');
-    setStatusMessage('');
+    setSearchFeedback(null);
     setIsSearchingAddress(true);
     try {
       const result = await openAddressSearch();
@@ -164,18 +168,18 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
         name: isNameManuallyEdited.current ? current.name : suggestNestName(result),
         addressRoad: result.roadAddress || result.address,
       }));
-      setStatusMessage(
-        result.zonecode
-          ? `주소를 선택했습니다. 우편번호 ${result.zonecode} 기준으로 저장됩니다.`
-          : '주소를 선택했습니다. 상세주소를 이어서 입력해 주세요.',
-      );
+      setSearchFeedback({
+        kind: 'success',
+        message: '주소를 선택했습니다. 상세주소를 이어서 입력해 주세요.',
+      });
     } catch (error) {
       if (error instanceof Error && error.message === '주소 검색이 취소되었습니다.') {
-        setStatusMessage('주소 검색이 취소되었습니다.');
+        setSearchFeedback({ kind: 'info', message: '주소 검색이 취소되었습니다.' });
       } else {
-        setErrorMessage(
-          error instanceof Error ? error.message : '주소 검색 중 오류가 발생했습니다.',
-        );
+        setSearchFeedback({
+          kind: 'error',
+          message: error instanceof Error ? error.message : '주소 검색 중 오류가 발생했습니다.',
+        });
       }
     } finally {
       setIsSearchingAddress(false);
@@ -189,12 +193,16 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     if (validation.property_type) {
       setPropertyTypeSelectionReason(null);
       setForm((current) => ({ ...current, propertyType: validation.property_type! }));
-      setStatusMessage(
-        `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`,
-      );
+      setValidateFeedback({
+        kind: 'success',
+        message: `주소 확인 완료. 주택 유형이 ${PROPERTY_TYPE_LABELS[validation.property_type]}로 자동 선택되었어요.`,
+      });
     } else {
       setPropertyTypeSelectionReason(validation.property_type_reason);
-      setStatusMessage(getManualSelectionMessage(validation.property_type_reason));
+      setValidateFeedback({
+        kind: 'info',
+        message: getManualSelectionMessage(validation.property_type_reason),
+      });
     }
 
     if (validation.exclusive_area != null) {
@@ -222,8 +230,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
   const requestValidation = async (addressDetail: string) => {
     if (!selectedAddress) return null;
     setIsValidatingAddress(true);
-    setErrorMessage('');
-    setStatusMessage('');
+    setValidateFeedback(null);
     try {
       const validation = await nestAddressAPI.validate({
         selectedAddress,
@@ -232,7 +239,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       applyValidation(validation);
       return validation;
     } catch (error) {
-      setErrorMessage(formatValidationError(error));
+      setValidateFeedback({ kind: 'error', message: formatValidationError(error) });
       return null;
     } finally {
       setIsValidatingAddress(false);
@@ -241,7 +248,10 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const handleValidateAddress = async () => {
     if (!selectedAddress) {
-      setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.');
+      setValidateFeedback({
+        kind: 'error',
+        message: '주소 검색으로 기본 주소를 먼저 선택해 주세요.',
+      });
       return;
     }
     await requestValidation(form.addressDetail.trim());
@@ -260,22 +270,25 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const handleAreaPickerCancel = () => {
     setShowAreaPicker(false);
-    setStatusMessage('동 선택을 취소했어요. 전용면적을 직접 입력하거나 주소 확인을 다시 해주세요.');
+    setValidateFeedback({
+      kind: 'info',
+      message: '동 선택을 취소했어요. 전용면적을 직접 입력하거나 주소 확인을 다시 해주세요.',
+    });
   };
 
   const submitNest = async () => {
     if (!validatedAddress || !form.propertyType) {
-      setErrorMessage('주소 확인과 주택 유형 선택을 먼저 해 주세요.');
+      setFormFeedback({ kind: 'error', message: '주소 확인과 주택 유형 선택을 먼저 해 주세요.' });
       return;
     }
     const depositManwon = parseCurrencyInput(form.deposit);
     const rentManwon = parseCurrencyInput(form.rent);
-    if (!form.contractType) { setErrorMessage('계약 형태를 선택해 주세요.'); return; }
-    if (depositManwon === null) { setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)'); return; }
-    if (rentManwon === null) { setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)'); return; }
+    if (!form.contractType) { setFormFeedback({ kind: 'error', message: '계약 형태를 선택해 주세요.' }); return; }
+    if (depositManwon === null) { setFormFeedback({ kind: 'error', message: '보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
+    if (rentManwon === null) { setFormFeedback({ kind: 'error', message: '월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
 
     setIsSavingNest(true);
-    setErrorMessage('');
+    setFormFeedback(null);
     try {
       const serverNest = await nestsAPI.create({
         name: form.name.trim(),
@@ -290,7 +303,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       });
       onCreated(serverNest);
     } catch (error) {
-      setErrorMessage(formatValidationError(error));
+      setFormFeedback({ kind: 'error', message: formatValidationError(error) });
     } finally {
       setIsSavingNest(false);
     }
@@ -298,20 +311,19 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage('');
-    setStatusMessage('');
-    if (!form.name.trim()) { setErrorMessage('둥지 이름을 입력해 주세요.'); return; }
-    if (!selectedAddress) { setErrorMessage('주소 검색으로 기본 주소를 먼저 선택해 주세요.'); return; }
-    if (!isAddressVerified) { setErrorMessage('상세주소 입력 후 주소 확인을 먼저 해 주세요.'); return; }
-    if (!form.propertyType) { setErrorMessage('주택 유형을 선택해 주세요.'); return; }
-    if (!form.contractType) { setErrorMessage('계약 형태를 선택해 주세요.'); return; }
+    setFormFeedback(null);
+    if (!form.name.trim()) { setFormFeedback({ kind: 'error', message: '둥지 이름을 입력해 주세요.' }); return; }
+    if (!selectedAddress) { setFormFeedback({ kind: 'error', message: '주소 검색으로 기본 주소를 먼저 선택해 주세요.' }); return; }
+    if (!isAddressVerified) { setFormFeedback({ kind: 'error', message: '상세주소 입력 후 주소 확인을 먼저 해 주세요.' }); return; }
+    if (!form.propertyType) { setFormFeedback({ kind: 'error', message: '주택 유형을 선택해 주세요.' }); return; }
+    if (!form.contractType) { setFormFeedback({ kind: 'error', message: '계약 형태를 선택해 주세요.' }); return; }
 
     const depositManwon = parseCurrencyInput(form.deposit);
     const rentManwon = parseCurrencyInput(form.rent);
-    if (depositManwon === null) { setErrorMessage('보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)'); return; }
-    if (depositManwon < 0) { setErrorMessage('보증금은 0 이상이어야 합니다.'); return; }
-    if (rentManwon === null) { setErrorMessage('월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)'); return; }
-    if (rentManwon < 0) { setErrorMessage('월세는 0 이상이어야 합니다.'); return; }
+    if (depositManwon === null) { setFormFeedback({ kind: 'error', message: '보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
+    if (depositManwon < 0) { setFormFeedback({ kind: 'error', message: '보증금은 0 이상이어야 합니다.' }); return; }
+    if (rentManwon === null) { setFormFeedback({ kind: 'error', message: '월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
+    if (rentManwon < 0) { setFormFeedback({ kind: 'error', message: '월세는 0 이상이어야 합니다.' }); return; }
 
     setShowAddressConfirm(true);
   };
@@ -350,7 +362,6 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
         padding: '24px',
         overflow: 'auto',
       }}
-      onClick={() => { if (!isSavingNest) onClose(); }}
     >
       <div
         style={{
@@ -445,6 +456,11 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
                   {isSearchingAddress ? '검색 중...' : selectedAddress ? '주소 다시 선택' : '주소 검색'}
                 </button>
               </div>
+              {searchFeedback && (
+                <div style={{ marginTop: '8px' }}>
+                  <InlineFeedback kind={searchFeedback.kind} message={searchFeedback.message} size="md" />
+                </div>
+              )}
             </div>
 
             <div>
@@ -477,6 +493,11 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
                   {isValidatingAddress ? '확인 중...' : isAddressVerified ? '확인 완료' : '주소 확인'}
                 </button>
               </div>
+              {validateFeedback && (
+                <div style={{ marginTop: '8px' }}>
+                  <InlineFeedback kind={validateFeedback.kind} message={validateFeedback.message} size="md" />
+                </div>
+              )}
             </div>
 
             <div>
@@ -614,34 +635,8 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
               />
             </div>
 
-            {errorMessage && (
-              <div
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: RADII.md,
-                  backgroundColor: COLORS.errorBg,
-                  color: COLORS.errorText,
-                  fontSize: '13px',
-                  lineHeight: 1.6,
-                }}
-              >
-                {errorMessage}
-              </div>
-            )}
-
-            {statusMessage && (
-              <div
-                style={{
-                  padding: '14px 16px',
-                  borderRadius: RADII.md,
-                  backgroundColor: COLORS.successBg,
-                  color: COLORS.successText,
-                  fontSize: '13px',
-                  lineHeight: 1.6,
-                }}
-              >
-                {statusMessage}
-              </div>
+            {formFeedback && (
+              <InlineFeedback kind={formFeedback.kind} message={formFeedback.message} size="md" />
             )}
 
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
