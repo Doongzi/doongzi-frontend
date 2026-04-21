@@ -201,13 +201,13 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     parentKey: 'ILLEGAL_BUILDING',
     whatIsIt:
       '건축물대장을 발급받아 건물 용도, 동·호수, 위반 여부 등을 살펴보는 거예요. ' +
-      '정부24 홈페이지나 주민센터에서 무료로 발급받을 수 있어요.',
+      '세움터 홈페이지나 주민센터에서 무료로 발급받을 수 있어요.',
     whyDoIt:
       '건축물대장은 \'건물 신분증\'같은 서류예요. 등기부등본에는 나오지 않는 건물의 법적 정보가 ' +
       '건축물대장에 담겨 있어요. 불법 건물인지, 주거용으로 허가된 건물인지 파악하려면 반드시 필요해요.',
     lockedMessage: null,
     buttons: [
-      { label: '정부24 건축물대장 발급', url: 'https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=15000000098&HighCtgCD=A02004002&tp_seq=01&Mcode=10205', type: 'secondary' },
+      { label: '세움터 건축물대장 발급', url: 'https://www.eais.go.kr/', type: 'secondary' },
       { label: '건축물대장 발급하기', actionId: 'building', type: 'primary' },
     ],
   },

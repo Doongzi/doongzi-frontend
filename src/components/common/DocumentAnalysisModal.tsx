@@ -47,6 +47,11 @@ const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumen
   건축물대장: 'ledger',
 };
 
+const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; url: string }> = {
+  registry: { serviceName: '인터넷등기소', url: 'https://www.iros.go.kr/index.jsp' },
+  ledger: { serviceName: '세움터', url: 'https://www.eais.go.kr/' },
+};
+
 const COLORS = {
   bgCard: '#FFFFFF',
   bgSub: '#F9F7F5',
@@ -495,7 +500,7 @@ export default function DocumentAnalysisModal({
           }}
         >
           {canUseBackendIssuance
-            ? '자동발급으로 정부24에서 바로 받거나, 이미 가지고 있는 PDF를 업로드할 수 있어요. 가장 최근 파일은 다운로드로 다시 받을 수 있어요.'
+            ? `자동발급으로 ${EXTERNAL_ISSUANCE_INFO[backendIssuanceType].serviceName}에서 바로 받거나, 이미 가지고 있는 PDF를 업로드할 수 있어요. 가장 최근 파일은 다운로드로 다시 받을 수 있어요.`
             : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
         </p>
 
@@ -540,7 +545,7 @@ export default function DocumentAnalysisModal({
         </div>
 
         {/* 발급·업로드·다운로드 버튼 아래에 피드백을 붙인다. 버튼이 없는 임대차계약서 분기는 상단에 유지. */}
-        {(notice || (issuanceButtonState === 'failed' && latestErrorCode)) && (
+        {(notice || issuanceButtonState === 'failed') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
             {notice && (
               <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
@@ -556,6 +561,26 @@ export default function DocumentAnalysisModal({
               >
                 이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
               </p>
+            )}
+            {issuanceButtonState === 'failed' && (
+              <InlineFeedback
+                kind="info"
+                size="md"
+                message={
+                  <>
+                    자동발급에 계속해서 실패할 경우{' '}
+                    <a
+                      href={EXTERNAL_ISSUANCE_INFO[backendIssuanceType].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
+                    >
+                      직접 발급
+                    </a>
+                    해서 업로드해주세요.
+                  </>
+                }
+              />
             )}
           </div>
         )}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AlertCircle, CheckCircle, Info } from 'lucide-react';
 import { WARM_THEME_COLORS } from '../../styles/theme';
 
@@ -6,7 +7,7 @@ export type FeedbackSize = 'sm' | 'md' | 'lg';
 
 interface InlineFeedbackProps {
   kind: FeedbackKind;
-  message: string;
+  message: ReactNode;
   size?: FeedbackSize;
   icon?: boolean;
   id?: string;
