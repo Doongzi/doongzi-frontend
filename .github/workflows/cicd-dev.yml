@@ -29,7 +29,7 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
           ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} "mkdir -p ~/doongzi-frontend/build"
-          rsync -az docker-compose.yml nginx.conf nginx-main.conf ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/doongzi-frontend/
+          rsync -az docker-compose.yml docker-compose.dev.yml nginx-ssl.conf nginx-main.conf ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/doongzi-frontend/
           rsync -az --delete build/ ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }}:~/doongzi-frontend/build/
 
       - name: Start/reload nginx
@@ -40,4 +40,4 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd ~/doongzi-frontend
-            docker compose up -d --build --force-recreate webserver
+            docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --force-recreate webserver

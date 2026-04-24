@@ -1,0 +1,19 @@
+networks:
+  appnet:
+    external: true
+
+services:
+  frontend:
+    image: srogsrogi/doongzi-frontend:${IMAGE_TAG}
+    container_name: doongzi-app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx-ssl.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt/live/doongzi.site:/etc/nginx/certs:ro
+      - /etc/letsencrypt/archive/doongzi.site:/etc/letsencrypt/archive/doongzi.site:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    networks:
+      - appnet
+    restart: always
