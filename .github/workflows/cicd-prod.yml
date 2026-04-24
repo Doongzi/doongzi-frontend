@@ -42,9 +42,10 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ap-northeast-2
 
-      - name: Upload Compose file to S3
+      - name: Upload deploy files to S3
         run: |
           aws s3 cp docker-compose.prod.yml s3://${{ secrets.PROD_S3_BUCKET_NAME }}/_deploy/frontend/docker-compose.prod.yml
+          aws s3 cp nginx-ssl.conf s3://${{ secrets.PROD_S3_BUCKET_NAME }}/_deploy/frontend/nginx-ssl.conf
 
       - name: Deploy to Prod EC2 via SSM
         run: |
@@ -52,7 +53,7 @@ jobs:
             --instance-ids "${{ secrets.PROD_EC2_INSTANCE_ID }}" \
             --document-name "AWS-RunShellScript" \
             --timeout-seconds 300 \
-            --parameters 'commands=["set -eu && mkdir -p /home/ubuntu/doongzi-frontend && cd /home/ubuntu/doongzi-frontend && aws s3 cp s3://${{ secrets.PROD_S3_BUCKET_NAME }}/_deploy/frontend/docker-compose.prod.yml . && export IMAGE_TAG=${{ env.SHORT_SHA }} && sudo -E docker compose -f docker-compose.prod.yml pull && sudo -E docker compose -f docker-compose.prod.yml up -d"]' \
+            --parameters 'commands=["set -eu && mkdir -p /home/ubuntu/doongzi-frontend && cd /home/ubuntu/doongzi-frontend && aws s3 cp s3://${{ secrets.PROD_S3_BUCKET_NAME }}/_deploy/frontend/docker-compose.prod.yml . && aws s3 cp s3://${{ secrets.PROD_S3_BUCKET_NAME }}/_deploy/frontend/nginx-ssl.conf . && export IMAGE_TAG=${{ env.SHORT_SHA }} && sudo -E docker compose -f docker-compose.prod.yml pull && sudo -E docker compose -f docker-compose.prod.yml up -d"]' \
             --comment "GitHub Actions Prod Deployment" \
             --query "Command.CommandId" \
             --output text)
