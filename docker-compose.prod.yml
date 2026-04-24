@@ -1,0 +1,13 @@
+networks:
+  appnet:
+    external: true
+
+services:
+  frontend:
+    image: srogsrogi/doongzi-frontend:${IMAGE_TAG}
+    container_name: doongzi-app
+    ports:
+      - "80:80"
+    networks:
+      - appnet
+    restart: always
