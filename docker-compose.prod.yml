@@ -8,6 +8,10 @@ services:
     container_name: doongzi-app
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt/live/doongzi.site:/etc/nginx/certs:ro
+      - /etc/letsencrypt/archive/doongzi.site:/etc/letsencrypt/archive/doongzi.site:ro
     networks:
       - appnet
     restart: always
