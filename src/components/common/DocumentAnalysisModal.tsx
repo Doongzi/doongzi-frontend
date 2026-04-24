@@ -1,231 +1,658 @@
-import { useState, useRef } from 'react';
-import { X, Upload, FileText, Download, Mail, AlertTriangle, Shield, CheckCircle } from 'lucide-react';
-import { checklistAPI } from '../../api/checklist';
-import type { ScanResponse } from '../../types';
+import { type ChangeEvent, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import {
+  analysisAPI,
+  pollIssuanceUntilSettled,
+  uploadPdfToPresignedUrl,
+} from '../../api/analysis';
+import type { LegacyDocumentType } from '../../api/checklist';
+import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
+import ConfirmModal from './ConfirmModal';
+import InlineFeedback from './InlineFeedback';
 
 interface DocumentAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
-  docType: '임대차계약서' | '등기부등본' | '건축물대장';
+  docType: LegacyDocumentType;
+  nestId?: string | null;
+  // 과거 호환용 prop. 현재는 동작에 영향 없음.
+  preferredAction?: 'analysis' | 'issuance';
+  currentIssuanceStatus?: IssuanceTaskStatus | null;
+  currentTaskId?: string | null;
+  // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
+  hasFile?: boolean;
+  // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
+  existingFileUrl?: string | null;
+  // 최신 FAILED task의 error_code (있으면 버튼 서브텍스트로 노출)
+  latestErrorCode?: string | null;
+  onIssuanceTaskCreated?: (taskId: string) => void;
+  onIssuanceComplete?: () => void;
 }
 
-export default function DocumentAnalysisModal({ isOpen, onClose, docType }: DocumentAnalysisModalProps) {
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState<ScanResponse | null>(null);
-  const [reportHtml, setReportHtml] = useState<string | null>(null);
-  const [fileKey, setFileKey] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+type Notice = {
+  kind: 'success' | 'error' | 'info';
+  message: string;
+};
 
-  // [수정] 컬러 팔레트 정의
-  const COLORS = {
-    bgMain: '#F2E5D5',
-    bgCard: '#FFFFFF',
-    bgSub: '#F9F7F5',       // 연한 배경
-    primary: '#A68263',     // 브랜드 메인 (갈색)
-    primaryDark: '#8C6F5D', // 버튼 호버
-    textMain: '#402211',    // 메인 텍스트
-    textSub: '#857162',     // 보조 텍스트
-    textLight: '#999999',
-    border: '#E6D8CC',      // 테두리
-    accent: '#8C0707',      // 강조/경고 (필요 시)
-    riskHigh: '#F44336',
-    riskMedium: '#FFC107',
-    riskLow: '#4CAF50'
+const MANUAL_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+const DOCUMENT_LABELS: Record<LegacyDocumentType, string> = {
+  임대차계약서: '임대차계약서',
+  등기부등본: '등기부등본',
+  건축물대장: '건축물대장',
+};
+
+const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumentType>> = {
+  등기부등본: 'registry',
+  건축물대장: 'ledger',
+};
+
+const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; url: string }> = {
+  registry: { serviceName: '인터넷등기소', url: 'https://www.iros.go.kr/index.jsp' },
+  ledger: { serviceName: '세움터', url: 'https://www.eais.go.kr/' },
+};
+
+const COLORS = {
+  bgCard: '#FFFFFF',
+  bgSub: '#F9F7F5',
+  primary: '#A68263',
+  textMain: '#402211',
+  textSub: '#857162',
+  border: '#E6D8CC',
+  success: '#3B7A57',
+  successBg: 'rgba(59, 122, 87, 0.08)',
+  successText: '#3B7A57',
+  infoBg: 'rgba(120, 144, 156, 0.12)',
+  infoText: '#50636F',
+  errorBg: 'rgba(140, 7, 7, 0.08)',
+  errorText: '#8C0707',
+} as const;
+
+const openUrlInNewTab = (url: string) => {
+  window.open(url, '_blank', 'noopener,noreferrer');
+};
+
+const unifiedButtonStyle = (disabled: boolean): CSSProperties => ({
+  padding: '12px 14px',
+  borderRadius: '8px',
+  border: 'none',
+  backgroundColor: disabled ? '#CCCCCC' : COLORS.primary,
+  color: '#FFFFFF',
+  fontSize: '13px',
+  fontWeight: 600,
+  cursor: disabled ? 'not-allowed' : 'pointer',
+});
+
+type PendingAction =
+  | { kind: 'issue' }
+  | { kind: 'upload' };
+
+export default function DocumentAnalysisModal({
+  isOpen,
+  onClose,
+  docType,
+  nestId = null,
+  currentIssuanceStatus = null,
+  currentTaskId = null,
+  hasFile = false,
+  existingFileUrl = null,
+  latestErrorCode = null,
+  onIssuanceTaskCreated,
+  onIssuanceComplete,
+}: DocumentAnalysisModalProps) {
+  const [isIssuingDocument, setIsIssuingDocument] = useState(false);
+  const [isManualUploading, setIsManualUploading] = useState(false);
+  const [issuanceTimedOut, setIssuanceTimedOut] = useState(false);
+  const [sessionSuccessUrl, setSessionSuccessUrl] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingAction | null>(null);
+  const manualUploadInputRef = useRef<HTMLInputElement>(null);
+  const issuanceRunRef = useRef(0);
+  const completionFiredRef = useRef(false);
+
+  const fireCompletionOnce = () => {
+    if (completionFiredRef.current) return;
+    completionFiredRef.current = true;
+    onIssuanceComplete?.();
   };
 
-  if (!isOpen) return null;
+  const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
+  const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
+  const title = DOCUMENT_LABELS[docType];
+  const showAsIssuing = !issuanceTimedOut && isIssuingDocument;
+  const isDbPendingIdle =
+    !issuanceTimedOut &&
+    !isIssuingDocument &&
+    !!currentTaskId &&
+    (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
+  // 세션 내 성공이 아직 없을 때만 "최신 task가 FAILED" 를 노출. (세션 내 재시도 성공하면 숨김)
+  const showFailedLabel =
+    !showAsIssuing &&
+    !issuanceTimedOut &&
+    !isDbPendingIdle &&
+    !sessionSuccessUrl &&
+    currentIssuanceStatus === 'FAILED';
+
+  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending' | 'failed';
+  const issuanceButtonState: IssuanceButtonState = showAsIssuing
+    ? 'issuing'
+    : issuanceTimedOut
+      ? 'timedOut'
+      : isDbPendingIdle
+        ? 'dbPending'
+        : showFailedLabel
+          ? 'failed'
+          : 'idle';
+  const ISSUANCE_BUTTON_LABEL: Record<IssuanceButtonState, string> = {
+    idle: '자동발급하기',
+    issuing: '발급 중...',
+    timedOut: '발급 지연 · 재시도',
+    dbPending: '발급 상태 확인',
+    failed: '자동발급 실패 · 재시도',
+  };
+
+  // 모달 재오픈 시 세션 상태 리셋 (SUCCESS는 리셋, FAILED는 props 기반으로 버튼 라벨에 유지)
+  useEffect(() => {
+    if (!isOpen) return;
+    issuanceRunRef.current += 1;
+    completionFiredRef.current = false;
+    setIsIssuingDocument(false);
+    setIsManualUploading(false);
+    setIssuanceTimedOut(false);
+    setSessionSuccessUrl(null);
+    setNotice(null);
+    setPendingConfirm(null);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!currentTaskId || !backendIssuanceType || !nestId) return;
+    if (isIssuingDocument || issuanceTimedOut) return;
+    if (currentIssuanceStatus !== 'PENDING' && currentIssuanceStatus !== 'PROCESSING') return;
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+
+    pollIssuanceUntilSettled(nestId, backendIssuanceType, currentTaskId, {
+      intervalMs: 5_000,
+      maxAttempts: 36,
+      shouldContinue: () => issuanceRunRef.current === runId,
+    }).then((status) => {
+      if (issuanceRunRef.current !== runId) return;
+      const preservedSuffix = hasFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
+      if (!status) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급이 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.${preservedSuffix}`,
+        });
+        return;
+      }
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setSessionSuccessUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
+        });
+        fireCompletionOnce();
+        return;
+      }
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
+          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
+      });
+    }).catch((error) => {
+      console.error('Auto-resume polling failed:', error);
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        const preservedSuffix = hasFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.${preservedSuffix}`,
+        });
+      }
+    }).finally(() => {
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
+    });
+  }, [isOpen, currentTaskId, currentIssuanceStatus, backendIssuanceType, nestId]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const isBusy = isIssuingDocument || isManualUploading;
+  const downloadUrl = sessionSuccessUrl ?? existingFileUrl ?? null;
+  const canDownload = Boolean(downloadUrl) && (hasFile || Boolean(sessionSuccessUrl));
 
   const handleClose = () => {
-    setFile(null);
-    setPreviewUrl(null);
-    setAnalysisResult(null);
-    setReportHtml(null);
-    setFileKey(null);
     onClose();
   };
 
-  const handleFileSelect = (selectedFile: File) => {
-    const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-    if (!validTypes.includes(selectedFile.type)) {
-      alert('PDF, JPG, PNG 파일만 업로드 가능합니다.');
+  const performIssuance = async (force: boolean) => {
+    if (!backendIssuanceType || !nestId) {
+      setNotice({
+        kind: 'error',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
+      });
       return;
     }
 
-    if (selectedFile.size > 10 * 1024 * 1024) {
-      alert('파일 크기는 10MB를 초과할 수 없습니다.');
-      return;
-    }
+    const hadPriorFile = hasFile || sessionSuccessUrl !== null;
+    const preservedSuffix = hadPriorFile ? ` 기존 ${title} 파일은 그대로 저장돼 있어요.` : '';
 
-    setFile(selectedFile);
-    setAnalysisResult(null);
-    setReportHtml(null);
-    setFileKey(null);
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsIssuingDocument(true);
+    setIssuanceTimedOut(false);
+    setSessionSuccessUrl(null);
 
-    if (selectedFile.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setPreviewUrl(e.target?.result as string);
-      };
-      reader.readAsDataURL(selectedFile);
-    } else if (selectedFile.type === 'application/pdf') {
-      setPreviewUrl('pdf');
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile) {
-      handleFileSelect(droppedFile);
-    }
-  };
-
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) {
-      handleFileSelect(selectedFile);
-    }
-  };
-
-  const handleAnalyze = async () => {
-    if (!file) {
-      alert('파일을 선택해주세요.');
-      return;
-    }
-
-    setIsAnalyzing(true);
-    setReportHtml(null);
-    setFileKey(null);
+    setNotice({
+      kind: 'info',
+      message: `${title} 자동발급 요청을 접수했습니다. 상태를 확인하는 중이에요.`,
+    });
 
     try {
-      const result = await checklistAPI.analyzeDocuments([file], docType);
-      setAnalysisResult(result);
+      const request = await analysisAPI.requestIssuance(nestId, backendIssuanceType, { force });
 
-      if (result.success) {
-        if (result.result) {
-          setReportHtml(result.result);
+      if (issuanceRunRef.current !== runId) return;
+
+      onIssuanceTaskCreated?.(request.task_id);
+
+      // force=false + LEDGER 캐시 히트 등으로 이미 SUCCESS 상태로 반환될 수 있음
+      if (request.status === 'SUCCESS') {
+        const existingStatus = await analysisAPI.getIssuanceStatus(
+          nestId, backendIssuanceType, request.task_id,
+        );
+        if (issuanceRunRef.current !== runId) return;
+        if (existingStatus.file_url) {
+          setSessionSuccessUrl(existingStatus.file_url);
+          setNotice({
+            kind: 'success',
+            message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
+          });
+          fireCompletionOnce();
+        } else {
+          setNotice({
+            kind: 'error',
+            message: `${title} 발급 완료 상태이나 파일을 찾을 수 없습니다.`,
+          });
         }
-        if (result.fileKey) {
-          setFileKey(result.fileKey);
-        }
-      } else {
-        alert(result.message || '분석에 실패했습니다.');
+        return;
       }
-    } catch (error: any) {
-      console.error('Analysis error:', error);
-      if (error.code === 'ECONNABORTED') {
-        alert('분석 시간이 길어지고 있습니다. 잠시 후 이메일로 결과가 전송됩니다.');
-      } else {
-        alert('분석 중 오류가 발생했습니다.');
+
+      const status = await pollIssuanceUntilSettled(
+        nestId,
+        backendIssuanceType,
+        request.task_id,
+        {
+          intervalMs: 5_000,
+          maxAttempts: 36,
+          shouldContinue: () => issuanceRunRef.current === runId,
+        },
+      );
+
+      if (issuanceRunRef.current !== runId) return;
+
+      if (!status) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급이 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.${preservedSuffix}`,
+        });
+        return;
+      }
+
+      if (status.status === 'SUCCESS' && status.file_url) {
+        setSessionSuccessUrl(status.file_url);
+        setNotice({
+          kind: 'success',
+          message: `${title} 발급이 완료됐습니다. 다운로드 버튼으로 파일을 확인할 수 있어요.`,
+        });
+        fireCompletionOnce();
+        return;
+      }
+
+      setNotice({
+        kind: 'error',
+        message: status.error_code
+          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
+          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
+      });
+    } catch (error) {
+      console.error('Backend issuance request failed:', error);
+      if (issuanceRunRef.current === runId) {
+        setIssuanceTimedOut(true);
+        setNotice({
+          kind: 'error',
+          message: `${title} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.${preservedSuffix}`,
+        });
       }
     } finally {
-      setIsAnalyzing(false);
+      if (issuanceRunRef.current === runId) {
+        setIsIssuingDocument(false);
+      }
     }
   };
 
-  const handleDownloadPDF = async () => {
-    if (!analysisResult) {
-      alert('분석 결과가 없습니다.');
+  const handleIssuanceButtonClick = () => {
+    if (!canUseBackendIssuance) {
+      setNotice({
+        kind: 'error',
+        message: `${title} 발급을 요청하려면 먼저 프로필에서 둥지를 선택해 주세요.`,
+      });
+      return;
+    }
+    if (hasFile || sessionSuccessUrl) {
+      setPendingConfirm({ kind: 'issue' });
+      return;
+    }
+    void performIssuance(false);
+  };
+
+  const handleManualUploadButtonClick = () => {
+    if (!backendIssuanceType || !nestId) {
+      setNotice({
+        kind: 'error',
+        message: '직접 업로드를 하려면 먼저 프로필에서 둥지를 선택해 주세요.',
+      });
+      return;
+    }
+    if (hasFile || sessionSuccessUrl) {
+      setPendingConfirm({ kind: 'upload' });
+      return;
+    }
+    manualUploadInputRef.current?.click();
+  };
+
+  const handleConfirmReplace = () => {
+    const pending = pendingConfirm;
+    setPendingConfirm(null);
+    if (!pending) return;
+    if (pending.kind === 'issue') {
+      void performIssuance(true);
+    } else {
+      manualUploadInputRef.current?.click();
+    }
+  };
+
+  const handleCancelReplace = () => {
+    setPendingConfirm(null);
+  };
+
+  const handleManualUploadInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = event.target.files?.[0];
+    event.target.value = '';
+
+    if (!selectedFile) return;
+
+    if (selectedFile.type !== 'application/pdf') {
+      setNotice({ kind: 'error', message: 'PDF 파일만 업로드할 수 있어요.' });
       return;
     }
 
-    try {
-      const result = await checklistAPI.exportAnalysisPDF(
-        analysisResult.analysis || analysisResult,
-        fileKey || undefined
-      );
-
-      if (result.success && result.downloadUrl) {
-        window.open(result.downloadUrl, '_blank');
-        alert('PDF가 생성되었습니다!');
-      } else {
-        alert(result.message || 'PDF 생성에 실패했습니다.');
-      }
-    } catch (error) {
-      console.error('PDF 다운로드 실패:', error);
-      alert('PDF 다운로드 중 오류가 발생했습니다.');
-    }
-  };
-
-  const handleSendEmail = async () => {
-    if (!analysisResult) {
-      alert('분석 결과가 없습니다.');
+    if (selectedFile.size > MANUAL_UPLOAD_MAX_BYTES) {
+      setNotice({ kind: 'error', message: '파일 크기는 10MB 이하여야 해요.' });
       return;
     }
 
+    void runManualUpload(selectedFile);
+  };
+
+  const runManualUpload = async (uploadFile: File) => {
+    if (!backendIssuanceType || !nestId) return;
+
+    const runId = issuanceRunRef.current + 1;
+    issuanceRunRef.current = runId;
+    setIsManualUploading(true);
+    setIssuanceTimedOut(false);
+    setSessionSuccessUrl(null);
+    setNotice({
+      kind: 'info',
+      message: `${title} PDF를 업로드하는 중이에요.`,
+    });
+
     try {
-      const result = await checklistAPI.sendAnalysisEmail(
-        analysisResult.analysis || analysisResult,
-        fileKey || undefined
+      const presign = await analysisAPI.createManualUploadUrl(nestId, backendIssuanceType);
+      if (issuanceRunRef.current !== runId) return;
+
+      await uploadPdfToPresignedUrl(presign.upload_url, uploadFile);
+      if (issuanceRunRef.current !== runId) return;
+
+      const complete = await analysisAPI.completeManualUpload(
+        nestId,
+        backendIssuanceType,
+        presign.s3_key,
       );
-      
-      if (result.success) {
-        alert(result.message || '이메일이 전송되었습니다!');
-      } else {
-        alert(result.message || '이메일 전송에 실패했습니다.');
+      if (issuanceRunRef.current !== runId) return;
+
+      onIssuanceTaskCreated?.(complete.issuance_task_id);
+
+      if (complete.status === 'SUCCESS') {
+        const statusData = await analysisAPI.getIssuanceStatus(
+          nestId,
+          backendIssuanceType,
+          complete.issuance_task_id,
+        );
+        if (issuanceRunRef.current !== runId) return;
+        if (statusData.file_url) {
+          setSessionSuccessUrl(statusData.file_url);
+        }
+        fireCompletionOnce();
       }
-    } catch (error) {
-      console.error('이메일 전송 실패:', error);
-      alert('이메일 전송 중 오류가 발생했습니다.');
+
+      setNotice({
+        kind: 'success',
+        message: `${title} PDF 등록이 완료됐어요.`,
+      });
+    } catch (error: any) {
+      console.error('Manual upload failed:', error);
+      const serverMessage = error?.response?.data?.message as string | undefined;
+      setNotice({
+        kind: 'error',
+        message: serverMessage ?? `${title} 업로드 중 오류가 발생했어요.`,
+      });
+    } finally {
+      if (issuanceRunRef.current === runId) {
+        setIsManualUploading(false);
+      }
     }
   };
 
-  const getRiskColor = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return COLORS.riskLow;
-      case 'medium': return COLORS.riskMedium;
-      case 'high': return COLORS.riskHigh;
-      default: return COLORS.textLight;
+  const renderBackendIssuanceCard = () => {
+    if (!backendIssuanceType) {
+      return null;
     }
+
+    const issuanceDisabled = !canUseBackendIssuance || isBusy;
+    const uploadDisabled = !canUseBackendIssuance || isBusy;
+    const downloadDisabled = !canDownload || isBusy;
+
+    return (
+      <div
+        style={{
+          backgroundColor: COLORS.bgSub,
+          borderRadius: '10px',
+          padding: '16px',
+          border: `1px solid ${COLORS.border}`,
+        }}
+      >
+        <h4
+          style={{
+            fontSize: '15px',
+            fontWeight: 700,
+            color: COLORS.textMain,
+            margin: '0 0 6px',
+          }}
+        >
+          {title} 발급 / 업로드
+        </h4>
+        <p
+          style={{
+            fontSize: '13px',
+            lineHeight: '1.6',
+            color: COLORS.textSub,
+            margin: '0 0 16px',
+          }}
+        >
+          {canUseBackendIssuance
+            ? `자동발급으로 ${EXTERNAL_ISSUANCE_INFO[backendIssuanceType].serviceName}에서 바로 받거나, 이미 가지고 있는 PDF를 업로드할 수 있어요. 가장 최근 파일은 다운로드로 다시 받을 수 있어요.`
+            : '발급을 요청하려면 먼저 둥지를 선택해 주세요.'}
+        </p>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+            gap: '8px',
+          }}
+        >
+          <button
+            onClick={handleIssuanceButtonClick}
+            disabled={issuanceDisabled}
+            style={unifiedButtonStyle(issuanceDisabled)}
+          >
+            {ISSUANCE_BUTTON_LABEL[issuanceButtonState]}
+          </button>
+
+          <button
+            onClick={handleManualUploadButtonClick}
+            disabled={uploadDisabled}
+            style={unifiedButtonStyle(uploadDisabled)}
+          >
+            {isManualUploading ? '업로드 중...' : 'PDF 업로드'}
+          </button>
+
+          <input
+            ref={manualUploadInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            onChange={handleManualUploadInputChange}
+            style={{ display: 'none' }}
+          />
+
+          <button
+            onClick={() => downloadUrl && openUrlInNewTab(downloadUrl)}
+            disabled={downloadDisabled}
+            style={unifiedButtonStyle(downloadDisabled)}
+          >
+            다운로드
+          </button>
+        </div>
+
+        {/* 발급·업로드·다운로드 버튼 아래에 피드백을 붙인다. 버튼이 없는 임대차계약서 분기는 상단에 유지. */}
+        {(notice || issuanceButtonState === 'failed') && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+            {notice && (
+              <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
+            )}
+            {issuanceButtonState === 'failed' && latestErrorCode && (
+              <p
+                style={{
+                  margin: 0,
+                  color: COLORS.errorText,
+                  fontSize: '12px',
+                  lineHeight: 1.5,
+                }}
+              >
+                이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
+              </p>
+            )}
+            {issuanceButtonState === 'failed' && (
+              <InlineFeedback
+                kind="info"
+                size="md"
+                message={
+                  <>
+                    자동발급에 계속해서 실패할 경우{' '}
+                    <a
+                      href={EXTERNAL_ISSUANCE_INFO[backendIssuanceType].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
+                    >
+                      직접 발급
+                    </a>
+                    해서 업로드해주세요.
+                  </>
+                }
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
-  const getRiskLabel = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return '안전';
-      case 'medium': return '주의';
-      case 'high': return '위험';
-      default: return '알 수 없음';
-    }
-  };
+  if (!backendIssuanceType) {
+    return (
+      <ModalShell title={title} onClose={handleClose}>
+        {/* 임대차계약서 등 버튼이 없는 안내 전용 화면은 피드백을 상단에 둔다. */}
+        {notice && (
+          <div style={{ marginBottom: '16px' }}>
+            <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
+          </div>
+        )}
+        <div
+          style={{
+            padding: '18px 20px',
+            borderRadius: '10px',
+            backgroundColor: COLORS.infoBg,
+            color: COLORS.infoText,
+            fontSize: '13px',
+            lineHeight: '1.6',
+          }}
+        >
+          {title} 기능은 아직 준비 중이에요.
+        </div>
+      </ModalShell>
+    );
+  }
 
-  const getRiskIcon = (grade: 'low' | 'medium' | 'high') => {
-    switch (grade) {
-      case 'low': return <Shield size={24} />;
-      case 'medium': return <AlertTriangle size={24} />;
-      case 'high': return <AlertTriangle size={24} />;
-    }
-  };
+  return (
+    <>
+      <ModalShell title={title} onClose={handleClose}>
+        {renderBackendIssuanceCard()}
+      </ModalShell>
 
-  const getDocumentTitle = () => {
-    switch (docType) {
-      case '임대차계약서': return '계약서';
-      case '등기부등본': return '등기부등본';
-      case '건축물대장': return '건축물대장';
-    }
-  };
+      <ConfirmModal
+        isOpen={pendingConfirm !== null}
+        title={`이미 ${title} 이 있어요`}
+        message={
+          <>
+            이미 발급된 {title} 파일이 있어요.
+            <br />
+            {pendingConfirm?.kind === 'issue'
+              ? '새로 자동발급을 받으면 다운로드 파일이 새 문서로 바뀌어요. 계속할까요?'
+              : '새 PDF를 업로드하면 다운로드 파일이 업로드한 문서로 바뀌어요. 계속할까요?'}
+          </>
+        }
+        confirmLabel={pendingConfirm?.kind === 'issue' ? '자동발급 진행' : '업로드 진행'}
+        onConfirm={handleConfirmReplace}
+        onCancel={handleCancelReplace}
+      />
+    </>
+  );
+}
 
+function ModalShell({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   return (
     <div
       style={{
         position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        inset: 0,
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
         display: 'flex',
         alignItems: 'center',
@@ -233,503 +660,59 @@ export default function DocumentAnalysisModal({ isOpen, onClose, docType }: Docu
         zIndex: 1000,
         padding: '20px',
       }}
-      onClick={handleClose}
+      onClick={onClose}
     >
-      {reportHtml ? (
+      <div
+        style={{
+          backgroundColor: COLORS.bgCard,
+          borderRadius: '16px',
+          width: '100%',
+          maxWidth: '560px',
+          maxHeight: '90vh',
+          overflow: 'auto',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+        }}
+        onClick={(event) => event.stopPropagation()}
+      >
         <div
           style={{
-            backgroundColor: COLORS.bgCard, // [수정]
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '900px',
-            height: '90vh',
+            padding: '20px 24px',
+            borderBottom: `1px solid ${COLORS.border}`,
             display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-            position: 'relative'
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* 리포트 헤더 */}
-          <div style={{
-            padding: '16px 24px',
-            borderBottom: `1px solid ${COLORS.border}`, // [수정]
-            display: 'flex',
-            justifyContent: 'space-between',
             alignItems: 'center',
-            backgroundColor: COLORS.bgCard, // [수정]
-            flexShrink: 0
-          }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '700', margin: 0, color: COLORS.textMain }}>
-              📄 {getDocumentTitle()} 정밀 분석 리포트
-            </h2>
-            <button
-              onClick={() => {
-                setReportHtml(null);
-                handleClose();
-              }}
-              style={{ border: 'none', background: 'none', cursor: 'pointer' }}
-            >
-              <X size={24} color={COLORS.textSub} />
-            </button>
-          </div>
-
-          {/* HTML 내용 (Iframe) */}
-          <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
-            <iframe
-              srcDoc={reportHtml}
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                backgroundColor: '#f9f9f9'
-              }}
-              title="Analysis Report"
-            />
-          </div>
-
-          {/* 리포트 하단 액션 버튼 영역 */}
-          <div style={{
-            padding: '16px 24px',
-            borderTop: `1px solid ${COLORS.border}`,
-            backgroundColor: COLORS.bgCard,
-            display: 'flex',
-            gap: '12px',
-            flexShrink: 0
-          }}>
-            <button
-              onClick={handleDownloadPDF}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '8px',
-                border: `1px solid ${COLORS.primary}`, // [수정] 테두리
-                backgroundColor: COLORS.bgCard,
-                color: COLORS.primary, // [수정] 텍스트
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = COLORS.bgSub}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = COLORS.bgCard}
-            >
-              <Download size={18} />
-              PDF로 저장
-            </button>
-            <button
-              onClick={handleSendEmail}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: COLORS.primary, // [수정] 메인 버튼
-                color: 'white',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.backgroundColor = COLORS.primaryDark}
-              onMouseLeave={(e) => e.currentTarget.style.backgroundColor = COLORS.primary}
-            >
-              <Mail size={18} />
-              메일로 보내기
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* 파일 업로드 뷰 */
-        <div
-          style={{
-            backgroundColor: COLORS.bgCard, // [수정]
-            borderRadius: '16px',
-            width: '100%',
-            maxWidth: '700px',
-            maxHeight: '90vh',
-            overflow: 'auto',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+            justifyContent: 'space-between',
           }}
-          onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
-          <div
+          <h2
             style={{
-              padding: '24px',
-              borderBottom: `1px solid ${COLORS.border}`, // [수정]
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
+              fontSize: '18px',
+              fontWeight: 700,
+              color: COLORS.textMain,
+              margin: 0,
             }}
           >
-            <h2
-              style={{
-                fontSize: '20px',
-                fontWeight: '700',
-                color: COLORS.textMain, // [수정]
-                margin: 0,
-              }}
-            >
-              {getDocumentTitle()} 정밀 분석
-            </h2>
-            <button
-              onClick={handleClose}
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                border: 'none',
-                backgroundColor: COLORS.bgSub, // [수정]
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: COLORS.textSub, // [수정]
-              }}
-            >
-              <X size={20} />
-            </button>
-          </div>
-
-          {/* Content */}
-          <div style={{ padding: '24px' }}>
-            {/* File Upload Area */}
-            <div
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                border: `2px dashed ${isDragging ? COLORS.primary : COLORS.border}`, // [수정]
-                borderRadius: '12px',
-                padding: '40px 20px',
-                textAlign: 'center',
-                cursor: 'pointer',
-                backgroundColor: isDragging ? COLORS.bgSub : '#FAFAFA', // [수정]
-                transition: 'all 0.2s',
-                marginBottom: '20px',
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                onChange={handleFileInputChange}
-                style={{ display: 'none' }}
-              />
-
-              <Upload
-                size={48}
-                color={isDragging ? COLORS.primary : '#CCCCCC'} // [수정]
-                style={{ margin: '0 auto 16px' }}
-              />
-
-              <p
-                style={{
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  color: COLORS.textMain, // [수정]
-                  margin: '0 0 8px 0',
-                }}
-              >
-                {file ? file.name : '파일을 여기에 드롭하거나 클릭하여 선택하세요'}
-              </p>
-
-              <p
-                style={{
-                  fontSize: '13px',
-                  color: COLORS.textSub, // [수정]
-                  margin: 0,
-                }}
-              >
-                PDF, JPG, PNG (최대 10MB)
-              </p>
-            </div>
-
-            {/* File Preview */}
-            {previewUrl && (
-              <div
-                style={{
-                  marginBottom: '20px',
-                  padding: '16px',
-                  backgroundColor: COLORS.bgSub, // [수정]
-                  borderRadius: '8px',
-                }}
-              >
-                <h4
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: COLORS.textMain, // [수정]
-                    marginBottom: '12px',
-                  }}
-                >
-                  파일 미리보기
-                </h4>
-
-                {previewUrl === 'pdf' ? (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '16px',
-                      backgroundColor: COLORS.bgCard, // [수정]
-                      borderRadius: '8px',
-                    }}
-                  >
-                    <FileText size={40} color={COLORS.riskHigh} />
-                    <div>
-                      <p
-                        style={{
-                          fontSize: '14px',
-                          fontWeight: '600',
-                          color: COLORS.textMain, // [수정]
-                          margin: '0 0 4px 0',
-                        }}
-                      >
-                        {file?.name}
-                      </p>
-                      <p
-                        style={{
-                          fontSize: '12px',
-                          color: COLORS.textSub, // [수정]
-                          margin: 0,
-                        }}
-                      >
-                        {file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <img
-                    src={previewUrl}
-                    alt="미리보기"
-                    style={{
-                      width: '100%',
-                      maxHeight: '300px',
-                      objectFit: 'contain',
-                      borderRadius: '8px',
-                      backgroundColor: COLORS.bgCard, // [수정]
-                    }}
-                  />
-                )}
-              </div>
-            )}
-
-            {/* Analyze Button */}
-            {file && !analysisResult && (
-              <button
-                onClick={handleAnalyze}
-                disabled={isAnalyzing}
-                style={{
-                  width: '100%',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: isAnalyzing ? '#CCCCCC' : COLORS.primary, // [수정]
-                  color: '#FFFFFF',
-                  fontSize: '15px',
-                  fontWeight: '600',
-                  cursor: isAnalyzing ? 'not-allowed' : 'pointer',
-                  marginBottom: '20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-              >
-                {isAnalyzing ? (
-                  <>
-                    <div style={{
-                      width: '16px',
-                      height: '16px',
-                      border: '2px solid #FFFFFF',
-                      borderTopColor: 'transparent',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite'
-                    }} />
-                    <span>정밀 분석 중... (최대 3분 소요)</span>
-                  </>
-                ) : '분석 시작하기'}
-              </button>
-            )}
-
-            {/* Analysis Result (기존 JSON 기반 결과 뷰 - Fallback용) */}
-            {analysisResult && !reportHtml && (
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: '12px',
-                  backgroundColor: COLORS.bgSub, // [수정]
-                  border: `2px solid ${getRiskColor(analysisResult.analysis.riskGrade)}`,
-                  marginBottom: '20px',
-                }}
-              >
-                {/* Risk Badge */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    marginBottom: '16px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '50%',
-                      backgroundColor: getRiskColor(analysisResult.analysis.riskGrade),
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {getRiskIcon(analysisResult.analysis.riskGrade)}
-                  </div>
-                  <div>
-                    <h3
-                      style={{
-                        fontSize: '18px',
-                        fontWeight: '700',
-                        color: getRiskColor(analysisResult.analysis.riskGrade),
-                        margin: '0 0 4px 0',
-                      }}
-                    >
-                      {getRiskLabel(analysisResult.analysis.riskGrade)}
-                    </h3>
-                    <p
-                      style={{
-                        fontSize: '14px',
-                        color: COLORS.textSub, // [수정]
-                        margin: 0,
-                      }}
-                    >
-                      {getDocumentTitle()} 분석 완료
-                    </p>
-                  </div>
-                </div>
-
-                {/* Summary */}
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: '8px',
-                    backgroundColor: COLORS.bgCard, // [수정]
-                    marginBottom: '16px',
-                  }}
-                >
-                  <h4
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: COLORS.textMain, // [수정]
-                      marginBottom: '8px',
-                    }}
-                  >
-                    요약
-                  </h4>
-                  <p
-                    style={{
-                      fontSize: '14px',
-                      color: '#424242',
-                      lineHeight: '1.6',
-                      margin: 0,
-                    }}
-                  >
-                    {analysisResult.analysis.summary}
-                  </p>
-                </div>
-
-                {/* Issues */}
-                {analysisResult.analysis.issues.length > 0 && (
-                  <div>
-                    <h4
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: COLORS.textMain, // [수정]
-                        marginBottom: '12px',
-                      }}
-                    >
-                      주요 발견사항
-                    </h4>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {analysisResult.analysis.issues.map((issue, index) => (
-                        <div
-                          key={index}
-                          style={{
-                            padding: '12px',
-                            borderRadius: '8px',
-                            backgroundColor: COLORS.bgCard, // [수정]
-                            borderLeft: `3px solid ${
-                              issue.severity === 'danger' ? COLORS.riskHigh : COLORS.riskMedium
-                            }`,
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: '8px',
-                            }}
-                          >
-                            {issue.severity === 'danger' ? (
-                              <AlertTriangle size={16} color={COLORS.riskHigh} style={{ marginTop: '2px', flexShrink: 0 }} />
-                            ) : (
-                              <CheckCircle size={16} color={COLORS.riskMedium} style={{ marginTop: '2px', flexShrink: 0 }} />
-                            )}
-                            <div style={{ flex: 1 }}>
-                              <p
-                                style={{
-                                  fontSize: '13px',
-                                  fontWeight: '600',
-                                  color: COLORS.textMain, // [수정]
-                                  margin: '0 0 4px 0',
-                                }}
-                              >
-                                {issue.title}
-                              </p>
-                              <p
-                                style={{
-                                  fontSize: '12px',
-                                  color: COLORS.textSub, // [수정]
-                                  lineHeight: '1.5',
-                                  margin: 0,
-                                }}
-                              >
-                                {issue.description}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <style>{`
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '50%',
+              border: 'none',
+              backgroundColor: COLORS.bgSub,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              color: COLORS.textSub,
+            }}
+          >
+            <X size={20} />
+          </button>
         </div>
-      )}
+        <div style={{ padding: '24px' }}>{children}</div>
+      </div>
     </div>
   );
 }

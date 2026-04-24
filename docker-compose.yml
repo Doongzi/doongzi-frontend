@@ -1,25 +1,19 @@
-version: '3.8'
-
 services:
   webserver:
-    build:
-      context: .
-      args:
-        # 🔥 Vite 빌드 시점에 환경변수 주입
-        VITE_N8N_CHATBOT_WEBHOOK_URL: /api/chatbot
-        VITE_N8N_SCAN_WEBHOOK_URL: /api/scan
-        VITE_N8N_CHECKLIST_WEBHOOK_URL: /api/checklist
-        VITE_N8N_LEGAL_WEBHOOK_URL: ""
+    image: nginx:stable-alpine
     container_name: doongzi-app
     ports:
       - "80:80"
-      - "443:443"
+      - "5432:5432"
+      - "6379:6379"
     volumes:
-      # Nginx 설정 파일을 마운트합니다.
+      - ./build:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      # 사용자가 직접 발급받은 SSL 인증서 파일을 마운트합니다 (프로덕션용).
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /var/lib/letsencrypt:/var/lib/letsencrypt:ro
+      - ./nginx-main.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - appnet
     restart: unless-stopped
-    environment:
-      - NODE_ENV=production
+
+networks:
+  appnet:
+    external: true

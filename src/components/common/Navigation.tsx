@@ -1,155 +1,406 @@
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Home } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useNotification } from '../../context/NotificationContext';
+import { nestDetailPath, routes } from '../../routes/paths';
+import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
+import type { NotificationData } from '../../types';
+import ProfileDropdown from './ProfileDropdown';
+import ProfileEditModal from './ProfileEditModal';
 
-export default function Navigation() {
+const COLORS = WARM_THEME_COLORS;
+
+function formatTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return '방금 전';
+  if (minutes < 60) return `${minutes}분 전`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}시간 전`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}일 전`;
+  return new Date(dateStr).toLocaleDateString('ko-KR');
+}
+
+type NavigationProps = {
+  nestName?: string;
+  onNestNameClick?: () => void;
+};
+
+export default function Navigation({ nestName, onNestNameClick }: NavigationProps = {}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isLoggedIn, logout } = useAuth();
+  const { isLoggedIn } = useAuth();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
+  const [profileRefetchKey, setProfileRefetchKey] = useState(0);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // 컬러 팔레트 정의 (메인 테마 Earth Tone 적용)
-  const COLORS = {
-    bgTranslucent: 'rgba(242, 229, 213, 0.3)', // [수정] 메인 배경색(#F2E5D5) 기반 투명 배경
-    primary: '#A68263',     // 브랜드 메인 (갈색)
-    primaryDark: '#8C6F5D', // 진한 갈색
-    textMain: '#402211',    // 메인 텍스트 (짙은 고동색)
-    textSub: '#857162',     // 보조 텍스트
-    border: 'rgba(166, 130, 99, 0.2)', // 테두리 (브랜드 컬러 기반 은은하게)
-    activeBg: 'rgba(166, 130, 99, 0.1)', // 활성 탭 배경
-    white: '#FFFFFF'
+  const { unreadCount, notifications, fetchNotifications, markAsRead, deleteNotification } =
+    useNotification();
+
+  const handleBellClick = () => {
+    if (!isDropdownOpen) {
+      fetchNotifications();
+    }
+    setIsDropdownOpen((prev) => !prev);
   };
 
-  // 활성화된 탭 스타일링 헬퍼
-  const getLinkStyle = (path: string) => ({
-    background: 'none',
-    border: 'none',
-    color: location.pathname === path ? COLORS.textMain : COLORS.textSub, // 활성: 짙은색, 비활성: 연한색
-    fontSize: '15px',
-    cursor: 'pointer',
-    padding: '8px 12px',
-    fontWeight: location.pathname === path ? '700' : '500',
-    borderRadius: '12px',
-    transition: 'all 0.2s ease',
-    backgroundColor: location.pathname === path ? COLORS.activeBg : 'transparent',
-  });
+  const handleNotificationClick = (n: NotificationData) => {
+    if (!n.is_read) {
+      markAsRead(n.id);
+    }
+    setIsDropdownOpen(false);
+    if (n.reference_type === 'ISSUANCE' && n.nest_id) {
+      navigate(nestDetailPath(n.nest_id));
+    }
+  };
+
+  // 드롭다운 외부 클릭 감지
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    if (isDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isDropdownOpen]);
 
   return (
-    <nav style={{
-      position: 'sticky',
-      top: 0,
-      zIndex: 100,
-      backgroundColor: COLORS.bgTranslucent, // [수정] 배경색 변경
-      backdropFilter: 'blur(10px)',
-      borderBottom: `1px solid ${COLORS.border}`, // [수정] 테두리 색상 변경
-      padding: '16px 40px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      boxShadow: '0 4px 20px rgba(64, 34, 17, 0.05)' // 그림자 톤 조정
-    }}>
-      {/* Left Menu */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <button onClick={() => navigate('/checklist')} style={getLinkStyle('/checklist')}>
-          체크리스트
-        </button>
-        <button onClick={() => navigate('/chatbot')} style={getLinkStyle('/chatbot')}>
-          AI 챗봇
-        </button>
-        <button onClick={() => navigate('/mypage')} style={getLinkStyle('/mypage')}>
-          마이페이지
-        </button>
-      </div>
-
-      {/* Center Logo */}
-      <div 
-        onClick={() => navigate('/')}
+    <>
+      <nav
         style={{
-          position: 'absolute',
-          left: '50%',
-          transform: 'translateX(-50%)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 100,
+          backgroundColor: COLORS.bgTranslucent,
+          backdropFilter: 'blur(10px)',
+          borderBottom: `1px solid ${COLORS.borderTranslucent}`,
+          padding: '16px 40px',
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
-          cursor: 'pointer'
+          justifyContent: 'space-between',
+          boxShadow: WARM_THEME_SHADOWS.subtle,
         }}
       >
-        <img
-          src="/logo.png"
-          alt="둥지 로고"
-          style={{ width: '50px', height: '50px', objectFit: 'contain' }}
-        />
-        {/* 텍스트 베이스라인 정렬을 위한 컨테이너 추가 */}
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-          <span style={{ fontSize: '24px', fontWeight: '800', color: COLORS.textMain, letterSpacing: '-0.5px' }}>
-            둥지
-          </span>
-          <span style={{ fontSize: '20px', fontWeight: '500', color: COLORS.textSub}}>
-            집 찾는 아기새
-          </span>
-        </div>
-      </div>
-
-      {/* Right Buttons */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        {!isLoggedIn ? (
-          <>
+        {/* 좌측: 체크리스트 페이지일 때 둥지 이름 표시 */}
+        <div style={{ minWidth: '120px' }}>
+          {isLoggedIn && nestName && onNestNameClick && (
             <button
-              onClick={() => navigate('/login')}
+              onClick={onNestNameClick}
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
                 background: 'none',
                 border: 'none',
-                color: COLORS.textSub,
-                fontSize: '14px',
-                fontWeight: '600',
+                padding: '4px 10px',
+                borderRadius: '8px',
                 cursor: 'pointer',
-                padding: '8px 16px'
+                color: COLORS.primary,
+                fontSize: '15px',
+                fontWeight: 700,
+                transition: 'background-color 0.15s',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = COLORS.activeBg; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
             >
-              로그인
+              <Home size={16} color={COLORS.primary} />
+              <span
+                style={{
+                  maxWidth: '160px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {nestName}
+              </span>
             </button>
-            <button
-              onClick={() => navigate('/signup')}
+          )}
+        </div>
+
+        {/* 중앙: 로고 */}
+        <div
+          onClick={() => {
+            const target = isLoggedIn ? routes.nests : routes.home;
+            if (location.pathname === target) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              navigate(target);
+            }
+          }}
+          style={{
+            position: 'absolute',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            cursor: 'pointer',
+          }}
+        >
+          <img
+            src="/logo.png"
+            alt="둥지 로고"
+            style={{ width: '50px', height: '50px', objectFit: 'contain' }}
+          />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+            <span
               style={{
-                backgroundColor: COLORS.primary,
-                border: 'none',
-                color: COLORS.white,
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                padding: '10px 24px',
-                borderRadius: '20px',
-                boxShadow: '0 4px 12px rgba(166, 130, 99, 0.2)',
-                transition: 'transform 0.2s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.backgroundColor = COLORS.primaryDark;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.backgroundColor = COLORS.primary;
+                fontSize: '24px',
+                fontWeight: '800',
+                color: COLORS.textMain,
+                letterSpacing: '-0.5px',
               }}
             >
-              회원가입
-            </button>
-          </>
-        ) : (
-          <button
-            onClick={logout}
-            style={{
-              backgroundColor: COLORS.activeBg,
-              border: `1px solid ${COLORS.border}`,
-              color: COLORS.primary, // 텍스트는 브랜드 컬러 유지
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              padding: '8px 20px',
-              borderRadius: '20px'
-            }}
-          >
-            로그아웃
-          </button>
-        )}
-      </div>
-    </nav>
+              둥지
+            </span>
+            <span style={{ fontSize: '20px', fontWeight: '500', color: COLORS.textSub }}>
+              전세 사기 예방
+            </span>
+          </div>
+        </div>
+
+        {/* 우측 */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {!isLoggedIn ? (
+            <>
+              <button
+                onClick={() => navigate(routes.login)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: COLORS.textSub,
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  padding: '8px 16px',
+                }}
+              >
+                로그인
+              </button>
+              <button
+                onClick={() => navigate(routes.signup)}
+                style={{
+                  backgroundColor: COLORS.primary,
+                  border: 'none',
+                  color: COLORS.white,
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  padding: '10px 24px',
+                  borderRadius: '20px',
+                  boxShadow: WARM_THEME_SHADOWS.subtle,
+                  transition: 'transform 0.2s',
+                }}
+                onMouseEnter={(event) => {
+                  event.currentTarget.style.transform = 'translateY(-1px)';
+                  event.currentTarget.style.backgroundColor = COLORS.primaryDark;
+                }}
+                onMouseLeave={(event) => {
+                  event.currentTarget.style.transform = 'translateY(0)';
+                  event.currentTarget.style.backgroundColor = COLORS.primary;
+                }}
+              >
+                회원가입
+              </button>
+            </>
+          ) : (
+            <>
+              {/* 알림 벨 */}
+              <div ref={dropdownRef} style={{ position: 'relative' }}>
+                <button
+                  onClick={handleBellClick}
+                  style={{
+                    position: 'relative',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '6px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'background-color 0.2s',
+                    backgroundColor: isDropdownOpen ? COLORS.activeBg : 'transparent',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isDropdownOpen) e.currentTarget.style.backgroundColor = COLORS.activeBg;
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isDropdownOpen) e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <Bell size={20} color={COLORS.textSub} />
+                  {unreadCount > 0 && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '2px',
+                        right: '2px',
+                        minWidth: '16px',
+                        height: '16px',
+                        borderRadius: '8px',
+                        backgroundColor: COLORS.error,
+                        color: COLORS.white,
+                        fontSize: '10px',
+                        fontWeight: '700',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 4px',
+                      }}
+                    >
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* 알림 드롭다운 */}
+                {isDropdownOpen && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      marginTop: '8px',
+                      width: '360px',
+                      maxHeight: '420px',
+                      overflowY: 'auto',
+                      backgroundColor: COLORS.white,
+                      border: `1px solid ${COLORS.borderTranslucent}`,
+                      borderRadius: '12px',
+                      boxShadow: WARM_THEME_SHADOWS.subtle,
+                      zIndex: 200,
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '14px 16px',
+                        borderBottom: `1px solid ${COLORS.borderTranslucent}`,
+                        fontWeight: '700',
+                        fontSize: '15px',
+                        color: COLORS.textMain,
+                      }}
+                    >
+                      알림
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <div
+                        style={{
+                          padding: '32px 16px',
+                          textAlign: 'center',
+                          color: COLORS.textSub,
+                          fontSize: '14px',
+                        }}
+                      >
+                        알림이 없습니다.
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                        <div
+                          key={n.id}
+                          onClick={() => handleNotificationClick(n)}
+                          style={{
+                            padding: '12px 16px',
+                            borderBottom: `1px solid ${COLORS.borderTranslucent}`,
+                            cursor: 'pointer',
+                            backgroundColor: n.is_read ? 'transparent' : COLORS.activeBg,
+                            transition: 'background-color 0.15s',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = COLORS.activeBg;
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = n.is_read
+                              ? 'transparent'
+                              : COLORS.activeBg;
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'flex-start',
+                            }}
+                          >
+                            <div style={{ flex: 1 }}>
+                              <div
+                                style={{
+                                  fontSize: '13px',
+                                  fontWeight: n.is_read ? '500' : '700',
+                                  color: COLORS.textMain,
+                                  marginBottom: '4px',
+                                }}
+                              >
+                                {n.title}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '12px',
+                                  color: COLORS.textSub,
+                                  lineHeight: '1.4',
+                                }}
+                              >
+                                {n.message}
+                              </div>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  color: COLORS.textSub,
+                                  marginTop: '4px',
+                                  opacity: 0.7,
+                                }}
+                              >
+                                {formatTimeAgo(n.created_at)}
+                              </div>
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteNotification(n.id);
+                              }}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                color: COLORS.textSub,
+                                cursor: 'pointer',
+                                fontSize: '16px',
+                                padding: '0 0 0 8px',
+                                opacity: 0.5,
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* ProfileDropdown */}
+              <ProfileDropdown
+                onOpenProfileEdit={() => setIsProfileEditOpen(true)}
+                refetchKey={profileRefetchKey}
+              />
+            </>
+          )}
+        </div>
+      </nav>
+
+      <ProfileEditModal
+        isOpen={isProfileEditOpen}
+        onClose={() => setIsProfileEditOpen(false)}
+        onProfileUpdated={() => setProfileRefetchKey((k) => k + 1)}
+      />
+    </>
   );
 }

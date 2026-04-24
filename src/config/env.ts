@@ -1,26 +1,41 @@
-// 환경 변수 관리
-export const env = {
-  // n8n Webhook URLs (Docker 빌드 시 환경변수 누락 대비 fallback 설정)
-  chatbotWebhookUrl: import.meta.env.VITE_N8N_CHATBOT_WEBHOOK_URL || '/api/chatbot',
-  scanWebhookUrl: import.meta.env.VITE_N8N_SCAN_WEBHOOK_URL || '/api/scan',
-  checklistWebhookUrl: import.meta.env.VITE_N8N_CHECKLIST_WEBHOOK_URL || '/api/checklist',
-  legalWebhookUrl: import.meta.env.VITE_N8N_LEGAL_WEBHOOK_URL || '',
+const normalizeBaseUrl = (value: string) => value.replace(/\/+$/, '');
+
+const parseTimeout = (value: string | undefined, fallback: number) => {
+  const parsed = Number(value);
+
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
-// 환경 변수 유효성 검사
+const apiBaseUrl = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL || '/api/v1');
+
+export const env = {
+  apiBaseUrl,
+  apiTimeout: parseTimeout(import.meta.env.VITE_API_TIMEOUT, 180000),
+  debug: import.meta.env.VITE_DEBUG === 'true',
+};
+
 export const validateEnv = () => {
-  const missingVars: string[] = [];
+  const issues: string[] = [];
 
-  if (!env.chatbotWebhookUrl) missingVars.push('VITE_N8N_CHATBOT_WEBHOOK_URL');
-  if (!env.scanWebhookUrl) missingVars.push('VITE_N8N_SCAN_WEBHOOK_URL');
-  if (!env.checklistWebhookUrl) missingVars.push('VITE_N8N_CHECKLIST_WEBHOOK_URL');
-  if (!env.legalWebhookUrl) missingVars.push('VITE_N8N_LEGAL_WEBHOOK_URL');
-
-  if (missingVars.length > 0) {
-    console.warn('⚠️ Missing environment variables:', missingVars.join(', '));
-    console.warn('📝 Copy .env.example to .env and add your n8n webhook URLs');
-    console.warn('Some features may not work properly.');
+  if (!env.apiBaseUrl) {
+    issues.push('VITE_API_BASE_URL');
   }
 
-  return missingVars.length === 0;
+  if (!Number.isFinite(env.apiTimeout) || env.apiTimeout <= 0) {
+    issues.push('VITE_API_TIMEOUT');
+  }
+
+  if (issues.length > 0) {
+    console.warn('Invalid environment configuration:', issues.join(', '));
+    return false;
+  }
+
+  if (import.meta.env.DEV && env.debug) {
+    console.info('Frontend config:', {
+      apiBaseUrl: env.apiBaseUrl,
+      apiTimeout: env.apiTimeout,
+    });
+  }
+
+  return true;
 };

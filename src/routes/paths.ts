@@ -1,0 +1,23 @@
+export const routes = {
+  home: '/',
+  login: '/login',
+  signup: '/signup',
+  nests: '/nests',
+  nestDetail: '/nests/:nestId',
+  nestChecklist: '/nests/:nestId/checklist',
+
+  // legacy (리다이렉트 전용)
+  checklist: '/checklist',
+  profile: '/profile',
+  profileNestNew: '/profile/nests/new',
+  profileNestDetail: '/profile/nests/:nestId',
+  legacyMyPage: '/mypage',
+} as const;
+
+export const nestDetailPath = (nestId: string) => `/nests/${nestId}`;
+export const nestChecklistPath = (nestId: string) => `/nests/${nestId}/checklist`;
+
+export const isProfileRoute = (pathname: string) =>
+  pathname === routes.profile ||
+  pathname === routes.legacyMyPage ||
+  pathname.startsWith(`${routes.profile}/`);

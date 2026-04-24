@@ -1,25 +1,35 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import HomePage from './pages/HomePage';
-import ChatbotPage from './pages/ChatbotPage';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import LandingPage from './pages/LandingPage';
 import ChecklistPage from './pages/ChecklistPage';
-import ScanPage from './pages/ScanPage';
-import MyPage from './pages/MyPage';
-import SearchPage from './pages/SearchPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
+import NestSelectPage from './pages/NestSelectPage';
+import NestDetailRedirect from './routes/NestDetailRedirect';
 import { AuthProvider } from './context/AuthContext';
+import { NestProvider } from './context/NestContext';
+import { NotificationProvider } from './context/NotificationContext';
+import ProtectedRoute from './routes/ProtectedRoute';
+import { routes } from './routes/paths';
 
 function AppContent() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      <Route path="/chatbot" element={<ChatbotPage />} />
-      <Route path="/checklist" element={<ChecklistPage />} />
-      <Route path="/scan" element={<ScanPage />} />
-      <Route path="/mypage" element={<MyPage />} />
-      <Route path="/search" element={<SearchPage />} />
+      <Route path={routes.home} element={<LandingPage />} />
+      <Route path={routes.login} element={<LoginPage />} />
+      <Route path={routes.signup} element={<SignupPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path={routes.nests} element={<NestSelectPage />} />
+        <Route path={routes.nestDetail} element={<NestDetailRedirect />} />
+        <Route path={routes.nestChecklist} element={<ChecklistPage />} />
+      </Route>
+
+      {/* 레거시 리다이렉트 */}
+      <Route path={routes.profile} element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.profileNestNew} element={<Navigate to={routes.nests} replace />} />
+      <Route path="/profile/nests/:nestId" element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.legacyMyPage} element={<Navigate to={routes.nests} replace />} />
+      <Route path={routes.checklist} element={<Navigate to={routes.nests} replace />} />
+      <Route path="*" element={<Navigate to={routes.home} replace />} />
     </Routes>
   );
 }
@@ -28,7 +38,11 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <AppContent />
+        <NotificationProvider>
+          <NestProvider>
+            <AppContent />
+          </NestProvider>
+        </NotificationProvider>
       </AuthProvider>
     </Router>
   );

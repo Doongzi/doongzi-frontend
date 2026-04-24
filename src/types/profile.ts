@@ -1,0 +1,82 @@
+export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'DAGAGU';
+export type ContractType = 'JEONSE' | 'WOLSE';
+
+export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
+  APARTMENT: '아파트',
+  OFFICETEL: '오피스텔',
+  VILLA: '빌라',
+  DETACHED: '단독주택',
+  DAGAGU: '다가구',
+};
+
+export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
+  JEONSE: '전세',
+  WOLSE: '월세',
+};
+export type UserProvider = 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER';
+
+export interface UserProfile {
+  user_id: string;
+  email: string | null;
+  nickname: string;
+  provider?: UserProvider | null;
+  profile_url: string | null;
+  created_at: string;
+}
+
+export interface UpdateMeRequest {
+  nickname?: string;
+  profile_url?: string | null;
+}
+
+export type IssuanceStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+
+export interface NestSummary {
+  id: string;
+  user_id: string;
+  type_id: number | null;
+  property_type?: PropertyType | null;
+  contract_type: ContractType;
+  address_road: string;
+  address_detail: string | null;
+  name: string;
+  deposit: number;
+  rent: number;
+  exclusive_area: number | null;
+  memo: string | null;
+  is_violation_building: boolean | null;
+  created_at: string;
+  updated_at: string | null;
+
+  // 최신 발급 상태 — 가장 최근 IssuanceTask의 status
+  latest_registry_status?: IssuanceStatus | null;
+  latest_ledger_status?: IssuanceStatus | null;
+
+  // 성공 파일 보유 여부 — 최신 task가 FAILED/PROCESSING이어도 과거 성공 파일이 있으면 true
+  has_registry_file?: boolean;
+  has_ledger_file?: boolean;
+
+  // 파일 URL (상세 전용) — 가장 최근 SUCCESS 파일의 presigned URL
+  latest_registry_file_url?: string | null;
+  latest_ledger_file_url?: string | null;
+}
+
+export interface CreateNestRequest {
+  name: string;
+  address_road: string;
+  address_detail?: string | null;
+  property_type: PropertyType;
+  contract_type: ContractType;
+  deposit: number;
+  rent: number;
+  exclusive_area?: number | null;
+  memo?: string | null;
+}
+
+export interface UpdateNestRequest {
+  name?: string;
+  memo?: string | null;
+  exclusive_area?: number | null;
+}
+
+export type DeleteNestData = null;
