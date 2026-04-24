@@ -9,3 +9,4 @@ services:
       - ./nginx-ssl.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/letsencrypt/live/dev.doongzi.site:/etc/nginx/certs:ro
       - /etc/letsencrypt/archive/dev.doongzi.site:/etc/letsencrypt/archive/dev.doongzi.site:ro
+      - /var/www/certbot:/var/www/certbot:ro

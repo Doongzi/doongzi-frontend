@@ -12,6 +12,7 @@ services:
     volumes:
       - /etc/letsencrypt/live/doongzi.site:/etc/nginx/certs:ro
       - /etc/letsencrypt/archive/doongzi.site:/etc/letsencrypt/archive/doongzi.site:ro
+      - /var/www/certbot:/var/www/certbot:ro
     networks:
       - appnet
     restart: always
