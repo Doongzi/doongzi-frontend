@@ -100,11 +100,11 @@ export default function ProfileDropdown({ onOpenProfileEdit, refetchKey = 0 }: P
             overflow: 'hidden',
           }}
         >
-          {user?.profile_url ? (
-            <img src={user.profile_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          ) : (
-            <User size={14} color={COLORS.primary} />
-          )}
+          <img
+            src={user?.profile_url || '/baby.png'}
+            alt=""
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
         </div>
         <span style={{ fontSize: '14px', fontWeight: 600, color: COLORS.textMain, maxWidth: '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {user?.nickname || '사용자'}

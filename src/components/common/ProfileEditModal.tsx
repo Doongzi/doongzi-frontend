@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Camera, X } from 'lucide-react';
+import { Camera, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { usersAPI } from '../../api/users';
 import { useAuth } from '../../context/AuthContext';
@@ -114,6 +114,21 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     }
   };
 
+  const handleImageDelete = async () => {
+    setIsSubmitting(true);
+    setErrorMessage('');
+    try {
+      await usersAPI.deleteProfileImage();
+      setUser((prev) => prev ? { ...prev, profile_url: null } : prev);
+      setSuccessMessage('기본 프로필 사진으로 변경했어요.');
+      onProfileUpdated?.();
+    } catch (err) {
+      setErrorMessage(formatError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleImageUpload = async (file: File) => {
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       setErrorMessage('JPG, PNG, WebP 형식의 이미지만 업로드할 수 있습니다.');
@@ -134,7 +149,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
         body: file,
       });
       if (!uploadResponse.ok) {
-        throw new Error('프로필 이미지 업로드에 실패했습니다.');
+        throw new Error(`프로필 이미지 업로드에 실패했습니다. (HTTP ${uploadResponse.status})`);
       }
       await usersAPI.updateProfileImage(presigned.profile_url, presigned.s3_key);
       setUser((prev) => prev ? { ...prev, profile_url: presigned.profile_url } : prev);
@@ -184,43 +199,65 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
         {/* 프로필 이미지 */}
         <div style={{ ...sectionStyle, display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ position: 'relative', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: COLORS.mutedBg, overflow: 'hidden', flexShrink: 0 }}>
-            {user?.profile_url ? (
-              <img src={user.profile_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLORS.primary }}>
-                <Camera size={24} />
-              </div>
+            <img
+              src={user?.profile_url || '/baby.png'}
+              alt=""
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: RADII.md,
+                border: `1px solid ${COLORS.border}`,
+                backgroundColor: COLORS.card,
+                color: COLORS.textMain,
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              }}
+            >
+              <Camera size={14} />
+              사진 변경
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                disabled={isSubmitting}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleImageUpload(file);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {user?.profile_url && (
+              <button
+                onClick={() => void handleImageDelete()}
+                disabled={isSubmitting}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 14px',
+                  borderRadius: RADII.md,
+                  border: `1px solid ${COLORS.border}`,
+                  backgroundColor: COLORS.card,
+                  color: COLORS.error,
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <Trash2 size={14} />
+                사진 삭제
+              </button>
             )}
           </div>
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: RADII.md,
-              border: `1px solid ${COLORS.border}`,
-              backgroundColor: COLORS.card,
-              color: COLORS.textMain,
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-            }}
-          >
-            <Camera size={14} />
-            사진 변경
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              disabled={isSubmitting}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleImageUpload(file);
-                e.target.value = '';
-              }}
-            />
-          </label>
         </div>
 
         {/* 닉네임 */}
