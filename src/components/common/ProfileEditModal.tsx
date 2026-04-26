@@ -19,7 +19,14 @@ type ProfileEditModalProps = {
 
 const formatError = (error: unknown) => {
   if (axios.isAxiosError(error)) {
-    const msg = error.response?.data?.message;
+    const responseData = error.response?.data;
+    if (error.response?.status === 422) {
+      const reason = responseData?.data?.[0]?.reason;
+      if (typeof reason === 'string' && reason.trim()) {
+        return reason.replace(/^Value error,\s*/i, '');
+      }
+    }
+    const msg = responseData?.message;
     if (typeof msg === 'string' && msg.trim()) return msg;
   }
   if (error instanceof Error && error.message.trim()) return error.message;
@@ -57,17 +64,27 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const [nickname, setNickname] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [passwordAttempted, setPasswordAttempted] = useState(false);
+
+  type SectionMsg = { type: 'error' | 'success'; text: string } | null;
+  const [imageMsg, setImageMsg] = useState<SectionMsg>(null);
+  const [nicknameMsg, setNicknameMsg] = useState<SectionMsg>(null);
+  const [passwordMsg, setPasswordMsg] = useState<SectionMsg>(null);
+  const [withdrawMsg, setWithdrawMsg] = useState<SectionMsg>(null);
 
   useEffect(() => {
     if (!isOpen || !isLoggedIn) return;
     let cancelled = false;
-    setErrorMessage('');
-    setSuccessMessage('');
+    setImageMsg(null);
+    setNicknameMsg(null);
+    setPasswordMsg(null);
+    setWithdrawMsg(null);
+    setPasswordAttempted(false);
     setCurrentPassword('');
     setNewPassword('');
+    setConfirmPassword('');
     usersAPI.getMe().then((data) => {
       if (cancelled) return;
       setUser(data);
@@ -81,49 +98,72 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const isLocal = user?.provider === 'LOCAL';
 
   const handleNicknameUpdate = async () => {
-    if (!nickname.trim()) { setErrorMessage('닉네임을 입력해 주세요.'); return; }
+    const trimmed = nickname.trim();
+    if (!trimmed) { setNicknameMsg({ type: 'error', text: '닉네임을 입력해 주세요.' }); return; }
+    if (trimmed.length < 2) { setNicknameMsg({ type: 'error', text: '닉네임은 2자 이상 입력해 주세요.' }); return; }
+    if (trimmed.length > 20) { setNicknameMsg({ type: 'error', text: '닉네임은 20자 이하로 입력해 주세요.' }); return; }
     setIsSubmitting(true);
-    setErrorMessage('');
+    setNicknameMsg(null);
     try {
       await usersAPI.updateNickname(nickname.trim());
-      setSuccessMessage('닉네임을 변경했어요.');
+      setNicknameMsg({ type: 'success', text: '닉네임을 변경했어요.' });
       onProfileUpdated?.();
     } catch (err) {
-      setErrorMessage(formatError(err));
+      setNicknameMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handlePasswordUpdate = async () => {
-    if (!currentPassword.trim() || !newPassword.trim()) {
-      setErrorMessage('현재 비밀번호와 새 비밀번호를 모두 입력해 주세요.');
+    setPasswordAttempted(true);
+    if (!currentPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
+      setPasswordMsg({ type: 'error', text: '모든 비밀번호 항목을 입력해 주세요.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: '새 비밀번호가 일치하지 않습니다.' });
+      return;
+    }
+    if (newPassword.length < 10) {
+      setPasswordMsg({ type: 'error', text: '새 비밀번호는 10자 이상이어야 합니다.' });
       return;
     }
     setIsSubmitting(true);
-    setErrorMessage('');
+    setPasswordMsg(null);
     try {
       await usersAPI.updatePassword(currentPassword, newPassword);
       setCurrentPassword('');
       setNewPassword('');
-      setSuccessMessage('비밀번호를 변경했어요.');
+      setConfirmPassword('');
+      setPasswordAttempted(false);
+      setPasswordMsg({ type: 'success', text: '비밀번호를 변경했어요.' });
     } catch (err) {
-      setErrorMessage(formatError(err));
+      setPasswordMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const getPasswordBorderColor = (field: 'current' | 'new' | 'confirm') => {
+    if (!passwordAttempted) return COLORS.border;
+    if (field === 'current' && !currentPassword.trim()) return COLORS.error;
+    if (field === 'new' && !newPassword.trim()) return COLORS.error;
+    if (field === 'confirm' && !confirmPassword.trim()) return COLORS.error;
+    if ((field === 'new' || field === 'confirm') && newPassword !== confirmPassword) return COLORS.error;
+    return COLORS.border;
+  };
+
   const handleImageDelete = async () => {
     setIsSubmitting(true);
-    setErrorMessage('');
+    setImageMsg(null);
     try {
       await usersAPI.deleteProfileImage();
       setUser((prev) => prev ? { ...prev, profile_url: null } : prev);
-      setSuccessMessage('기본 프로필 사진으로 변경했어요.');
+      setImageMsg({ type: 'success', text: '기본 프로필 사진으로 변경했어요.' });
       onProfileUpdated?.();
     } catch (err) {
-      setErrorMessage(formatError(err));
+      setImageMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -131,16 +171,15 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
 
   const handleImageUpload = async (file: File) => {
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setErrorMessage('JPG, PNG, WebP 형식의 이미지만 업로드할 수 있습니다.');
+      setImageMsg({ type: 'error', text: 'JPG, PNG, WebP 형식의 이미지만 업로드할 수 있습니다.' });
       return;
     }
     if (file.size > MAX_IMAGE_SIZE) {
-      setErrorMessage('이미지 크기는 5MB를 초과할 수 없습니다.');
+      setImageMsg({ type: 'error', text: '이미지 크기는 5MB를 초과할 수 없습니다.' });
       return;
     }
-
     setIsSubmitting(true);
-    setErrorMessage('');
+    setImageMsg(null);
     try {
       const presigned = await usersAPI.getProfileImagePresignedUrl(file.type);
       const uploadResponse = await fetch(presigned.upload_url, {
@@ -153,10 +192,10 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
       }
       await usersAPI.updateProfileImage(presigned.profile_url, presigned.s3_key);
       setUser((prev) => prev ? { ...prev, profile_url: presigned.profile_url } : prev);
-      setSuccessMessage('프로필 사진을 변경했어요.');
+      setImageMsg({ type: 'success', text: '프로필 사진을 변경했어요.' });
       onProfileUpdated?.();
     } catch (err) {
-      setErrorMessage(formatError(err));
+      setImageMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -165,17 +204,30 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const handleWithdraw = async () => {
     if (!window.confirm('정말 탈퇴하시겠어요? 모든 데이터가 삭제되며 복구할 수 없습니다.')) return;
     setIsSubmitting(true);
-    setErrorMessage('');
+    setWithdrawMsg(null);
     try {
       await usersAPI.withdraw();
       logout();
       onClose();
     } catch (err) {
-      setErrorMessage(formatError(err));
+      setWithdrawMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const renderMsg = (msg: SectionMsg) => msg && (
+    <div style={{
+      marginTop: '10px',
+      padding: '10px 14px',
+      borderRadius: RADII.md,
+      backgroundColor: msg.type === 'error' ? COLORS.errorBg : COLORS.successBg,
+      color: msg.type === 'error' ? COLORS.errorText : COLORS.successText,
+      fontSize: '13px',
+    }}>
+      {msg.text}
+    </div>
+  );
 
   return (
     <div
@@ -258,6 +310,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
               </button>
             )}
           </div>
+          {renderMsg(imageMsg)}
         </div>
 
         {/* 닉네임 */}
@@ -288,6 +341,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
               변경
             </button>
           </div>
+          {renderMsg(nicknameMsg)}
         </div>
 
         {/* 비밀번호 (LOCAL만) */}
@@ -300,43 +354,45 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="현재 비밀번호"
-                style={inputStyle}
+                style={{ ...inputStyle, borderColor: getPasswordBorderColor('current') }}
               />
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="새 비밀번호 (영문/숫자/특수문자 혼합 10자 이상)"
-                style={inputStyle}
+                style={{ ...inputStyle, borderColor: getPasswordBorderColor('new') }}
               />
-              <button
-                onClick={() => void handlePasswordUpdate()}
-                disabled={isSubmitting}
-                style={{
-                  minHeight: '48px',
-                  padding: '0 18px',
-                  borderRadius: RADII.md,
-                  border: 'none',
-                  backgroundColor: COLORS.primary,
-                  color: COLORS.white,
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                  justifySelf: 'start',
-                }}
-              >
-                비밀번호 변경
-              </button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="새 비밀번호 확인"
+                  style={{ ...inputStyle, flex: 1, borderColor: getPasswordBorderColor('confirm') }}
+                />
+                <button
+                  onClick={() => void handlePasswordUpdate()}
+                  disabled={isSubmitting}
+                  style={{
+                    minHeight: '48px',
+                    padding: '0 18px',
+                    borderRadius: RADII.md,
+                    border: 'none',
+                    backgroundColor: COLORS.primary,
+                    color: COLORS.white,
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    cursor: isSubmitting ? 'not-allowed' : 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  변경
+                </button>
+              </div>
             </div>
+            {renderMsg(passwordMsg)}
           </div>
-        )}
-
-        {/* 피드백 */}
-        {errorMessage && (
-          <div style={{ marginTop: '16px', padding: '12px 16px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '13px' }}>{errorMessage}</div>
-        )}
-        {successMessage && (
-          <div style={{ marginTop: '16px', padding: '12px 16px', borderRadius: RADII.md, backgroundColor: COLORS.successBg, color: COLORS.successText, fontSize: '13px' }}>{successMessage}</div>
         )}
 
         {/* 회원탈퇴 (LOCAL만) */}
@@ -358,6 +414,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
             >
               회원 탈퇴
             </button>
+            {renderMsg(withdrawMsg)}
           </div>
         )}
       </div>
