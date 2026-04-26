@@ -67,6 +67,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [passwordAttempted, setPasswordAttempted] = useState(false);
+  const [wrongCurrentPassword, setWrongCurrentPassword] = useState(false);
 
   type SectionMsg = { type: 'error' | 'success'; text: string } | null;
   const [imageMsg, setImageMsg] = useState<SectionMsg>(null);
@@ -82,6 +83,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     setPasswordMsg(null);
     setWithdrawMsg(null);
     setPasswordAttempted(false);
+    setWrongCurrentPassword(false);
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
@@ -137,8 +139,11 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
       setNewPassword('');
       setConfirmPassword('');
       setPasswordAttempted(false);
+      setWrongCurrentPassword(false);
       setPasswordMsg({ type: 'success', text: '비밀번호를 변경했어요.' });
     } catch (err) {
+      const isWrongCurrent = axios.isAxiosError(err) && err.response?.status === 401;
+      setWrongCurrentPassword(isWrongCurrent);
       setPasswordMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
@@ -146,6 +151,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   };
 
   const getPasswordBorderColor = (field: 'current' | 'new' | 'confirm') => {
+    if (field === 'current' && wrongCurrentPassword) return COLORS.error;
     if (!passwordAttempted) return COLORS.border;
     if (field === 'current' && !currentPassword.trim()) return COLORS.error;
     if (field === 'new' && !newPassword.trim()) return COLORS.error;
@@ -352,7 +358,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
               <input
                 type="password"
                 value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
+                onChange={(e) => { setCurrentPassword(e.target.value); setWrongCurrentPassword(false); }}
                 placeholder="현재 비밀번호"
                 style={{ ...inputStyle, borderColor: getPasswordBorderColor('current') }}
               />
