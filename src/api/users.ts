@@ -47,6 +47,10 @@ export const usersAPI = {
     });
   },
 
+  deleteProfileImage: async (): Promise<void> => {
+    await apiClient.delete('/users/me/profile-image');
+  },
+
   withdraw: async (socialAccessToken?: string | null): Promise<void> => {
     await apiClient.delete('/users/me', {
       data: socialAccessToken ? { social_access_token: socialAccessToken } : {},
