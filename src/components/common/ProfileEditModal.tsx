@@ -5,6 +5,7 @@ import { usersAPI } from '../../api/users';
 import { useAuth } from '../../context/AuthContext';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import type { UserProfile } from '../../types/profile';
+import ConfirmModal from './ConfirmModal';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
@@ -66,6 +67,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [passwordAttempted, setPasswordAttempted] = useState(false);
   const [wrongCurrentPassword, setWrongCurrentPassword] = useState(false);
 
@@ -236,6 +238,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   );
 
   return (
+    <>
     <div
       style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
       onClick={() => { if (!isSubmitting) onClose(); }}
@@ -255,7 +258,8 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
         <h2 style={{ margin: '0 0 24px', color: COLORS.textMain, fontSize: '22px', fontWeight: 800 }}>프로필 수정</h2>
 
         {/* 프로필 이미지 */}
-        <div style={{ ...sectionStyle, display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={sectionStyle}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ position: 'relative', width: '64px', height: '64px', borderRadius: '50%', backgroundColor: COLORS.mutedBg, overflow: 'hidden', flexShrink: 0 }}>
             <img
               src={user?.profile_url || '/baby.png'}
@@ -295,7 +299,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
             </label>
             {user?.profile_url && (
               <button
-                onClick={() => void handleImageDelete()}
+                onClick={() => setIsDeleteConfirmOpen(true)}
                 disabled={isSubmitting}
                 style={{
                   display: 'inline-flex',
@@ -315,6 +319,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
                 사진 삭제
               </button>
             )}
+          </div>
           </div>
           {renderMsg(imageMsg)}
         </div>
@@ -425,5 +430,17 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
         )}
       </div>
     </div>
+
+    <ConfirmModal
+      isOpen={isDeleteConfirmOpen}
+      title="프로필 사진 삭제"
+      message="프로필 사진을 삭제할까요? 기본 이미지로 변경됩니다."
+      confirmLabel="삭제"
+      confirmVariant="danger"
+      isConfirming={isSubmitting}
+      onConfirm={() => { setIsDeleteConfirmOpen(false); void handleImageDelete(); }}
+      onCancel={() => setIsDeleteConfirmOpen(false)}
+    />
+    </>
   );
 }
