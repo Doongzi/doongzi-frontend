@@ -22,6 +22,7 @@ export interface UserProfile {
   provider?: UserProvider | null;
   profile_url: string | null;
   created_at: string;
+  marketing_agreed: boolean;
 }
 
 export interface UpdateMeRequest {

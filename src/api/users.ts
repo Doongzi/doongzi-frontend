@@ -51,6 +51,10 @@ export const usersAPI = {
     await apiClient.delete('/users/me/profile-image');
   },
 
+  updateMarketingConsent: async (marketingAgreed: boolean): Promise<void> => {
+    await apiClient.patch('/users/me/marketing-consent', { marketing_agreed: marketingAgreed });
+  },
+
   withdraw: async (socialAccessToken?: string | null): Promise<void> => {
     await apiClient.delete('/users/me', {
       data: socialAccessToken ? { social_access_token: socialAccessToken } : {},
