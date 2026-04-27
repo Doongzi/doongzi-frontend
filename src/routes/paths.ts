@@ -1,6 +1,7 @@
 export const routes = {
   home: '/',
   login: '/login',
+  signupTerms: '/signup/terms',
   signup: '/signup',
   nests: '/nests',
   nestDetail: '/nests/:nestId',

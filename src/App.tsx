@@ -3,6 +3,7 @@ import LandingPage from './pages/LandingPage';
 import ChecklistPage from './pages/ChecklistPage';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
+import TermsPage from './pages/TermsPage';
 import NestSelectPage from './pages/NestSelectPage';
 import NestDetailRedirect from './routes/NestDetailRedirect';
 import { AuthProvider } from './context/AuthContext';
@@ -16,6 +17,7 @@ function AppContent() {
     <Routes>
       <Route path={routes.home} element={<LandingPage />} />
       <Route path={routes.login} element={<LoginPage />} />
+      <Route path={routes.signupTerms} element={<TermsPage />} />
       <Route path={routes.signup} element={<SignupPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path={routes.nests} element={<NestSelectPage />} />
