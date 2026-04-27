@@ -75,6 +75,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const [imageMsg, setImageMsg] = useState<SectionMsg>(null);
   const [nicknameMsg, setNicknameMsg] = useState<SectionMsg>(null);
   const [passwordMsg, setPasswordMsg] = useState<SectionMsg>(null);
+  const [marketingMsg, setMarketingMsg] = useState<SectionMsg>(null);
   const [withdrawMsg, setWithdrawMsg] = useState<SectionMsg>(null);
 
   useEffect(() => {
@@ -83,6 +84,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     setImageMsg(null);
     setNicknameMsg(null);
     setPasswordMsg(null);
+    setMarketingMsg(null);
     setWithdrawMsg(null);
     setPasswordAttempted(false);
     setWrongCurrentPassword(false);
@@ -204,6 +206,23 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
       onProfileUpdated?.();
     } catch (err) {
       setImageMsg({ type: 'error', text: formatError(err) });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleMarketingConsentUpdate = async (agreed: boolean) => {
+    setIsSubmitting(true);
+    setMarketingMsg(null);
+    try {
+      await usersAPI.updateMarketingConsent(agreed);
+      setUser((prev) => prev ? { ...prev, marketing_agreed: agreed } : prev);
+      setMarketingMsg({
+        type: 'success',
+        text: agreed ? '마케팅 정보 수신에 동의했어요.' : '마케팅 정보 수신 동의를 철회했어요.',
+      });
+    } catch (err) {
+      setMarketingMsg({ type: 'error', text: formatError(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -405,6 +424,36 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
             {renderMsg(passwordMsg)}
           </div>
         )}
+
+        {/* 마케팅 동의 */}
+        <div style={sectionStyle}>
+          <label style={labelStyle}>마케팅 정보 수신 동의 <span style={{ fontWeight: 400, color: COLORS.textSub }}>(선택)</span></label>
+          <p style={{ margin: '0 0 12px', fontSize: '13px', color: COLORS.textSub, lineHeight: '1.5' }}>
+            신규 기능 안내, 맞춤형 이벤트 정보를 이메일로 받아보실 수 있어요.
+          </p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '13px', color: COLORS.textMain }}>
+              현재: <strong>{user?.marketing_agreed ? '동의함' : '동의 안 함'}</strong>
+            </span>
+            <button
+              onClick={() => void handleMarketingConsentUpdate(!user?.marketing_agreed)}
+              disabled={isSubmitting}
+              style={{
+                padding: '8px 16px',
+                borderRadius: RADII.md,
+                border: `1px solid ${user?.marketing_agreed ? COLORS.border : COLORS.primary}`,
+                backgroundColor: user?.marketing_agreed ? 'transparent' : COLORS.primary,
+                color: user?.marketing_agreed ? COLORS.textSub : COLORS.white,
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: isSubmitting ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {user?.marketing_agreed ? '동의 철회' : '동의하기'}
+            </button>
+          </div>
+          {renderMsg(marketingMsg)}
+        </div>
 
         {/* 회원탈퇴 (LOCAL만) */}
         {isLocal && (
