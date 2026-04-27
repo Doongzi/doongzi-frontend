@@ -25,6 +25,8 @@ export interface SignUpRequest {
   password: string;
   nickname: string;
   birth: string;
+  terms_agreed: boolean;
+  marketing_agreed: boolean;
 }
 
 export type SignUpData = LoginData;
