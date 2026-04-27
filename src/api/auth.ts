@@ -14,6 +14,7 @@ import type {
   RandomNicknameData,
   SignUpData,
   SignUpRequest,
+  SocialLoginConsent,
   TokenRefreshData,
   TokenRefreshRequest,
 } from '../types/auth';
@@ -72,10 +73,12 @@ export const authAPI = {
 
   loginWithProvider: async (
     provider: SocialLoginProvider,
-    idToken: string
+    idToken: string,
+    consent: SocialLoginConsent,
   ): Promise<LoginData> => {
     const response = await apiClient.post<ApiEnvelope<LoginData>>(`/auth/login/${provider}`, {
       id_token: idToken,
+      ...consent,
     });
     return unwrapRequiredResponseData(response.data);
   },

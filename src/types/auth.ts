@@ -26,6 +26,13 @@ export interface SignUpRequest {
   nickname: string;
   birth: string;
   terms_agreed: boolean;
+  privacy_agreed: boolean;
+  marketing_agreed: boolean;
+}
+
+export interface SocialLoginConsent {
+  terms_agreed: boolean;
+  privacy_agreed: boolean;
   marketing_agreed: boolean;
 }
 
