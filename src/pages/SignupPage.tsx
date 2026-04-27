@@ -104,6 +104,25 @@ const helperTextStyle: CSSProperties = {
 };
 
 type TermsModalContent = 'terms' | 'privacy' | 'marketing' | null;
+type FieldMsg = { type: 'error' | 'success'; text: string } | null;
+
+const fieldMsgStyle = (type: 'error' | 'success'): CSSProperties => ({
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: '6px',
+  marginTop: '8px',
+  padding: '10px 14px',
+  border: '1px solid',
+  borderColor: type === 'error' ? 'rgba(180,40,40,0.18)' : 'rgba(59,122,87,0.18)',
+  borderRadius: '12px',
+  backgroundColor: type === 'error' ? COLORS.errorBg : COLORS.successBg,
+  color: type === 'error' ? COLORS.error : COLORS.success,
+  fontSize: '13px',
+  lineHeight: '1.6',
+});
+
+const FieldMessage = ({ msg }: { msg: FieldMsg }) =>
+  msg ? <div style={fieldMsgStyle(msg.type)}>{msg.text}</div> : null;
 
 export default function SignupPage() {
   const navigate = useNavigate();
@@ -114,8 +133,6 @@ export default function SignupPage() {
   const [birth, setBirth] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
-  const [statusMessage, setStatusMessage] = useState('');
   const [isEmailCodeSent, setIsEmailCodeSent] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isSendingCode, setIsSendingCode] = useState(false);
@@ -126,6 +143,15 @@ export default function SignupPage() {
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const [marketingAgreed, setMarketingAgreed] = useState(false);
   const [termsModal, setTermsModal] = useState<TermsModalContent>(null);
+
+  const [emailMsg, setEmailMsg] = useState<FieldMsg>(null);
+  const [verifyMsg, setVerifyMsg] = useState<FieldMsg>(null);
+  const [nicknameMsg, setNicknameMsg] = useState<FieldMsg>(null);
+  const [birthMsg, setBirthMsg] = useState<FieldMsg>(null);
+  const [passwordMsg, setPasswordMsg] = useState<FieldMsg>(null);
+  const [termsMsg, setTermsMsg] = useState<FieldMsg>(null);
+  const [submitMsg, setSubmitMsg] = useState<FieldMsg>(null);
+
   const maxBirthDate = getMaxBirthDate();
 
   const allRequiredAgreed = termsAgreed && privacyAgreed;
@@ -136,6 +162,7 @@ export default function SignupPage() {
     setTermsAgreed(next);
     setPrivacyAgreed(next);
     setMarketingAgreed(next);
+    if (next) setTermsMsg(null);
   };
 
   useEffect(() => {
@@ -149,19 +176,18 @@ export default function SignupPage() {
     setIsEmailCodeSent(false);
     setIsEmailVerified(false);
     setVerificationCode('');
-    setErrorMessage('');
-    setStatusMessage('');
+    setEmailMsg(null);
+    setVerifyMsg(null);
   };
 
   const handleSendVerificationCode = async () => {
     if (!email.trim()) {
-      setErrorMessage('이메일을 먼저 입력해 주세요.');
-      setStatusMessage('');
+      setEmailMsg({ type: 'error', text: '이메일을 먼저 입력해 주세요.' });
       return;
     }
 
-    setErrorMessage('');
-    setStatusMessage('');
+    setEmailMsg(null);
+    setVerifyMsg(null);
     setIsSendingCode(true);
 
     try {
@@ -172,9 +198,9 @@ export default function SignupPage() {
 
       setIsEmailCodeSent(true);
       setIsEmailVerified(false);
-      setStatusMessage(`인증코드를 보냈습니다. ${response.expires_in_sec}초 안에 입력해 주세요.`);
+      setEmailMsg({ type: 'success', text: `인증코드를 보냈습니다. ${response.expires_in_sec}초 안에 입력해 주세요.` });
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, '인증코드 전송에 실패했습니다.'));
+      setEmailMsg({ type: 'error', text: getErrorMessage(error, '인증코드 전송에 실패했습니다.') });
     } finally {
       setIsSendingCode(false);
     }
@@ -182,13 +208,11 @@ export default function SignupPage() {
 
   const handleVerifyCode = async () => {
     if (!verificationCode.trim()) {
-      setErrorMessage('인증코드를 입력해 주세요.');
-      setStatusMessage('');
+      setVerifyMsg({ type: 'error', text: '인증코드를 입력해 주세요.' });
       return;
     }
 
-    setErrorMessage('');
-    setStatusMessage('');
+    setVerifyMsg(null);
     setIsVerifyingCode(true);
 
     try {
@@ -198,86 +222,91 @@ export default function SignupPage() {
       });
 
       setIsEmailVerified(true);
-      setStatusMessage('이메일 인증이 완료됐습니다.');
+      setEmailMsg(null);
+      setVerifyMsg({ type: 'success', text: '이메일 인증이 완료됐습니다.' });
     } catch (error) {
       setIsEmailVerified(false);
-      setErrorMessage(getErrorMessage(error, '인증코드 확인에 실패했습니다.'));
+      setVerifyMsg({ type: 'error', text: getErrorMessage(error, '인증코드 확인에 실패했습니다.') });
     } finally {
       setIsVerifyingCode(false);
     }
   };
 
   const handleGenerateNickname = async () => {
-    setErrorMessage('');
-    setStatusMessage('');
+    setNicknameMsg(null);
     setIsGeneratingNickname(true);
 
     try {
       const response = await authAPI.getRandomNickname();
       setNickname(response.nickname);
-      setStatusMessage('추천 닉네임을 불러왔습니다.');
+      setNicknameMsg({ type: 'success', text: '추천 닉네임을 불러왔습니다.' });
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, '닉네임 추천에 실패했습니다.'));
+      setNicknameMsg({ type: 'error', text: getErrorMessage(error, '닉네임 추천에 실패했습니다.') });
     } finally {
       setIsGeneratingNickname(false);
     }
   };
 
-  const validateBeforeSubmit = () => {
+  const validateBeforeSubmit = (): boolean => {
     const trimmedNickname = nickname.trim();
 
+    setEmailMsg(null);
+    setVerifyMsg(null);
+    setNicknameMsg(null);
+    setBirthMsg(null);
+    setPasswordMsg(null);
+    setTermsMsg(null);
+    setSubmitMsg(null);
+
     if (!isEmailVerified) {
-      return '이메일 인증을 먼저 완료해 주세요.';
+      setEmailMsg({ type: 'error', text: '이메일 인증을 먼저 완료해 주세요.' });
+      return false;
     }
 
     if (!trimmedNickname) {
-      return '닉네임을 입력해 주세요.';
+      setNicknameMsg({ type: 'error', text: '닉네임을 입력해 주세요.' });
+      return false;
     }
-
     if (trimmedNickname.length < 2 || trimmedNickname.length > 20) {
-      return '닉네임은 2자 이상 20자 이하로 입력해 주세요.';
+      setNicknameMsg({ type: 'error', text: '닉네임은 2자 이상 20자 이하로 입력해 주세요.' });
+      return false;
     }
 
     if (!birth) {
-      return '생년월일을 입력해 주세요.';
+      setBirthMsg({ type: 'error', text: '생년월일을 입력해 주세요.' });
+      return false;
     }
-
     if (!isOldEnoughToSignup(birth)) {
-      return '만 14세 이상만 가입할 수 있습니다.';
+      setBirthMsg({ type: 'error', text: '만 14세 이상만 가입할 수 있습니다.' });
+      return false;
     }
 
     if (password.length < 10) {
-      return '비밀번호는 10자 이상이어야 합니다.';
+      setPasswordMsg({ type: 'error', text: '비밀번호는 10자 이상이어야 합니다.' });
+      return false;
     }
-
     if (!hasValidPasswordFormat(password)) {
-      return '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.';
+      setPasswordMsg({ type: 'error', text: '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.' });
+      return false;
     }
-
     if (password !== passwordConfirm) {
-      return '비밀번호와 비밀번호 확인이 일치하지 않습니다.';
+      setPasswordMsg({ type: 'error', text: '비밀번호와 비밀번호 확인이 일치하지 않습니다.' });
+      return false;
     }
 
     if (!termsAgreed || !privacyAgreed) {
-      return '필수 약관에 동의해 주세요.';
+      setTermsMsg({ type: 'error', text: '필수 약관에 동의해 주세요.' });
+      return false;
     }
 
-    return '';
+    return true;
   };
 
   const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validationMessage = validateBeforeSubmit();
+    if (!validateBeforeSubmit()) return;
 
-    if (validationMessage) {
-      setErrorMessage(validationMessage);
-      setStatusMessage('');
-      return;
-    }
-
-    setErrorMessage('');
-    setStatusMessage('');
     setIsSubmitting(true);
 
     try {
@@ -296,7 +325,7 @@ export default function SignupPage() {
         state: { openCreateModal: true },
       });
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, '회원가입에 실패했습니다.'));
+      setSubmitMsg({ type: 'error', text: getErrorMessage(error, '회원가입에 실패했습니다.') });
     } finally {
       setIsSubmitting(false);
     }
@@ -423,6 +452,7 @@ export default function SignupPage() {
                 {isSendingCode ? '전송 중...' : isEmailCodeSent ? '재전송' : '인증 요청'}
               </button>
             </div>
+            <FieldMessage msg={emailMsg} />
           </div>
 
           <div style={{ marginBottom: '20px' }}>
@@ -457,6 +487,7 @@ export default function SignupPage() {
                 {isEmailVerified ? '인증 완료' : isVerifyingCode ? '확인 중...' : '인증 확인'}
               </button>
             </div>
+            <FieldMessage msg={verifyMsg} />
           </div>
 
           <div style={{ marginBottom: '20px' }}>
@@ -513,6 +544,7 @@ export default function SignupPage() {
                 {isGeneratingNickname ? '생성 중...' : '추천'}
               </button>
             </div>
+            <FieldMessage msg={nicknameMsg} />
           </div>
 
           <div style={{ marginBottom: '20px' }}>
@@ -551,7 +583,7 @@ export default function SignupPage() {
                 }}
               />
             </div>
-            <p style={helperTextStyle}>만 14세 이상만 가입할 수 있습니다.</p>
+            {birthMsg ? <FieldMessage msg={birthMsg} /> : <p style={helperTextStyle}>만 14세 이상만 가입할 수 있습니다.</p>}
           </div>
 
           <div style={{ marginBottom: '20px' }}>
@@ -591,9 +623,11 @@ export default function SignupPage() {
                 }}
               />
             </div>
-            <p style={helperTextStyle}>
-              영문, 숫자, 특수문자를 모두 포함하고 공백 없이 10자 이상 입력해 주세요.
-            </p>
+            {passwordMsg ? null : (
+              <p style={helperTextStyle}>
+                영문, 숫자, 특수문자를 모두 포함하고 공백 없이 10자 이상 입력해 주세요.
+              </p>
+            )}
           </div>
 
           <div style={{ marginBottom: '20px' }}>
@@ -633,12 +667,17 @@ export default function SignupPage() {
                 }}
               />
             </div>
+            <FieldMessage msg={passwordMsg} />
           </div>
 
           {/* 약관 동의 */}
           <div
             style={{
               marginBottom: '20px',
+            }}
+          >
+          <div
+            style={{
               border: `1px solid ${COLORS.border}`,
               borderRadius: '8px',
               overflow: 'hidden',
@@ -753,6 +792,8 @@ export default function SignupPage() {
                 </div>
               ))}
             </div>
+          </div>
+            <FieldMessage msg={termsMsg} />
           </div>
 
           {/* 약관 모달 */}
@@ -907,38 +948,6 @@ export default function SignupPage() {
             </div>
           )}
 
-          {errorMessage ? (
-            <div
-              style={{
-                marginBottom: '16px',
-                padding: '12px 14px',
-                borderRadius: '8px',
-                backgroundColor: COLORS.errorBg,
-                color: COLORS.error,
-                fontSize: '13px',
-                lineHeight: '1.5',
-              }}
-            >
-              {errorMessage}
-            </div>
-          ) : null}
-
-          {statusMessage ? (
-            <div
-              style={{
-                marginBottom: '16px',
-                padding: '12px 14px',
-                borderRadius: '8px',
-                backgroundColor: COLORS.successBg,
-                color: COLORS.success,
-                fontSize: '13px',
-                lineHeight: '1.5',
-              }}
-            >
-              {statusMessage}
-            </div>
-          ) : null}
-
           <button
             type="submit"
             disabled={isSubmitting}
@@ -966,6 +975,7 @@ export default function SignupPage() {
           >
             {isSubmitting ? '가입 중...' : '회원가입'}
           </button>
+          <FieldMessage msg={submitMsg} />
         </form>
 
         <div
