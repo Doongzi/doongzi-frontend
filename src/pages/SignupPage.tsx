@@ -315,7 +315,7 @@ export default function SignupPage() {
         password,
         nickname: nickname.trim(),
         birth,
-        terms_agreed: termsAgreed,
+        terms_agreed: termsAgreed && privacyAgreed,
         marketing_agreed: marketingAgreed,
       });
 
