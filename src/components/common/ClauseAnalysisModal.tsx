@@ -317,7 +317,7 @@ export default function ClauseAnalysisModal({
         if (cancelled || clauseRunRef.current !== runId) return;
 
         const initialRows = buildInitialRows(
-          data.special_clauses,
+          data.clauses,
           data.latest_clause_results,
         );
         setRows(initialRows);
@@ -516,7 +516,7 @@ export default function ClauseAnalysisModal({
 
     try {
       await nestsAPI.update(nestId, {
-        special_clauses: preparedRows.map((row) => row.input),
+        clauses: preparedRows.map((row) => row.input),
       });
 
       if (clauseRunRef.current !== runId) return;
@@ -825,7 +825,6 @@ function ModalShell({
         padding: '20px',
         zIndex: 1000,
       }}
-      onClick={onClose}
     >
       <div
         style={{

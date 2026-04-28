@@ -59,7 +59,7 @@ export interface NestSummary {
   rent: number;
   exclusive_area: number | null;
   memo: string | null;
-  special_clauses?: string[] | null;
+  clauses?: string[] | null;
   latest_clause_results?: ClauseLatestResult[];
   is_violation_building: boolean | null;
   created_at: string;
@@ -94,7 +94,7 @@ export interface UpdateNestRequest {
   name?: string;
   memo?: string | null;
   exclusive_area?: number | null;
-  special_clauses?: string[] | null;
+  clauses?: string[] | null;
 }
 
 export type DeleteNestData = null;
