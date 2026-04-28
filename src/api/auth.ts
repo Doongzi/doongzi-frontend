@@ -14,11 +14,21 @@ import type {
   RandomNicknameData,
   SignUpData,
   SignUpRequest,
+  SocialLoginConsent,
   TokenRefreshData,
   TokenRefreshRequest,
 } from '../types/auth';
 
 type SocialLoginProvider = 'GOOGLE' | 'KAKAO' | 'NAVER';
+
+type NaverLoginPayload = {
+  code: string;
+  state: string;
+  redirect_uri: string;
+  terms_agreed: boolean;
+  privacy_agreed: boolean;
+  marketing_agreed: boolean;
+};
 
 const unwrapRequiredResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
@@ -72,11 +82,20 @@ export const authAPI = {
 
   loginWithProvider: async (
     provider: SocialLoginProvider,
-    idToken: string
+    idToken: string,
+    consent: SocialLoginConsent,
   ): Promise<LoginData> => {
     const response = await apiClient.post<ApiEnvelope<LoginData>>(`/auth/login/${provider}`, {
       id_token: idToken,
+      ...consent,
     });
+    return unwrapRequiredResponseData(response.data);
+  },
+
+  loginWithNaverCode: async (
+    payload: NaverLoginPayload,
+  ): Promise<LoginData> => {
+    const response = await apiClient.post<ApiEnvelope<LoginData>>('/auth/login/NAVER', payload);
     return unwrapRequiredResponseData(response.data);
   },
 
@@ -96,4 +115,4 @@ export const authAPI = {
   },
 };
 
-export type { SocialLoginProvider };
+export type { SocialLoginProvider, NaverLoginPayload };
