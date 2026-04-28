@@ -8,6 +8,7 @@ import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 import { env } from '../config/env';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
+import { authorizeWithGoogle } from '../utils/googleAuth';
 
 type RedirectTarget = {
   pathname?: string;
@@ -353,7 +354,7 @@ export default function LoginPage() {
           {/* Google */}
           <button
             type="button"
-            onClick={() => {}}
+            onClick={() => { const id = env.googleClientId; if (id) authorizeWithGoogle(id); }}
             style={{
               width: '100%',
               padding: '13px',

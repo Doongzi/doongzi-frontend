@@ -4,6 +4,7 @@ export const routes = {
   signupTerms: '/signup/terms',
   signup: '/signup',
   kakaoCallback: '/oauth/kakao/callback',
+  googleCallback: '/oauth/google/callback',
   nests: '/nests',
   nestDetail: '/nests/:nestId',
   nestChecklist: '/nests/:nestId/checklist',

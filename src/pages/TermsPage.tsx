@@ -5,6 +5,7 @@ import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 import { writeTermsConsent } from '../utils/termsConsent';
 import { env } from '../config/env';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
+import { authorizeWithGoogle } from '../utils/googleAuth';
 
 const COLORS = WARM_THEME_COLORS;
 
@@ -141,6 +142,13 @@ export default function TermsPage() {
         return;
       }
       authorizeWithKakao(jsKey);
+    } else if (method === 'google') {
+      const clientId = env.googleClientId;
+      if (!clientId) {
+        setErrorMsg('Google 로그인 설정이 누락되었습니다.');
+        return;
+      }
+      authorizeWithGoogle(clientId);
     } else {
       navigate(routes.signup);
     }

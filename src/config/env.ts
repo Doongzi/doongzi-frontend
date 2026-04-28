@@ -13,6 +13,7 @@ export const env = {
   apiTimeout: parseTimeout(import.meta.env.VITE_API_TIMEOUT, 180000),
   debug: import.meta.env.VITE_DEBUG === 'true',
   kakaoJsAppKey: import.meta.env.VITE_KAKAO_JS_APP_KEY as string | undefined,
+  googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined,
 };
 
 export const validateEnv = () => {
