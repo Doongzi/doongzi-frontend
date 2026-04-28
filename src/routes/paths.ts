@@ -1,7 +1,11 @@
 export const routes = {
   home: '/',
   login: '/login',
+  signupTerms: '/signup/terms',
   signup: '/signup',
+  kakaoCallback: '/oauth/kakao/callback',
+  googleCallback: '/oauth/google/callback',
+  naverCallback: '/oauth/naver/callback',
   nests: '/nests',
   nestDetail: '/nests/:nestId',
   nestChecklist: '/nests/:nestId/checklist',

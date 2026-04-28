@@ -6,6 +6,10 @@ import { authAPI, createAuthSession } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
+import { env } from '../config/env';
+import { authorizeWithKakao } from '../utils/kakaoAuth';
+import { authorizeWithGoogle } from '../utils/googleAuth';
+import { authorizeWithNaver } from '../utils/naverAuth';
 
 type RedirectTarget = {
   pathname?: string;
@@ -321,12 +325,95 @@ export default function LoginPage() {
           <div style={{ flex: 1, height: '1px', backgroundColor: COLORS.border }} />
         </div>
 
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
+          {/* 카카오 */}
+          <button
+            type="button"
+            onClick={() => { const key = env.kakaoJsAppKey; if (key) authorizeWithKakao(key); }}
+            style={{
+              width: '100%',
+              padding: '13px',
+              border: 'none',
+              borderRadius: '8px',
+              backgroundColor: '#FEE500',
+              color: 'rgba(0,0,0,0.85)',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="rgba(0,0,0,0.85)" aria-hidden="true">
+              <path d="M12 3C6.477 3 2 6.617 2 11.08c0 2.85 1.818 5.357 4.566 6.82l-.947 3.538a.3.3 0 0 0 .461.316L10.29 19.2A12.1 12.1 0 0 0 12 19.16c5.523 0 10-3.617 10-8.08S17.523 3 12 3z"/>
+            </svg>
+            카카오로 로그인
+          </button>
+
+          {/* Google */}
+          <button
+            type="button"
+            onClick={() => { const id = env.googleClientId; if (id) authorizeWithGoogle(id); }}
+            style={{
+              width: '100%',
+              padding: '13px',
+              border: `1px solid ${COLORS.border}`,
+              borderRadius: '8px',
+              backgroundColor: COLORS.card,
+              color: COLORS.textMain,
+              fontSize: '14px',
+              fontWeight: '500',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            Google로 로그인
+          </button>
+
+          {/* 네이버 */}
+          <button
+            type="button"
+            onClick={() => { const id = env.naverClientId; if (id) authorizeWithNaver(id); }}
+            style={{
+              width: '100%',
+              padding: '13px',
+              border: 'none',
+              borderRadius: '8px',
+              backgroundColor: '#03C75A',
+              color: '#fff',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
+              <path d="M16.273 12.845L7.376 0H0v24h7.727V11.155L16.624 24H24V0h-7.727z"/>
+            </svg>
+            네이버로 로그인
+          </button>
+        </div>
+
         <div style={{ textAlign: 'center' }}>
           <span style={{ fontSize: '14px', color: COLORS.textSub }}>
             아직 계정이 없으신가요?{' '}
           </span>
           <button
-            onClick={() => navigate(routes.signup)}
+            onClick={() => navigate(routes.signupTerms)}
             style={{
               background: 'none',
               border: 'none',
