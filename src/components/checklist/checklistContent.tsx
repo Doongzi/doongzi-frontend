@@ -55,7 +55,7 @@ export const ACTION_LABELS = {
   risk: '깡통전세 위험도 분석',
   registryIssue: '등기부등본 발급하러가기',
   registry: '등기부등본 분석하러가기',
-  contract: '계약서 분석하러가기',
+  contract: '계약서 분석하기',
   building: '건축물대장 분석하러가기',
   pendingSuffix: '기능은 아직 연결 전입니다.',
 } as const;
@@ -252,7 +252,7 @@ export const initialChecklist: ChecklistTab[] = [
           }
         ],
         buttons: [
-          { label: '계약서 분석하러가기', type: 'primary', actionId: 'contractAnalyze' }
+          { label: '계약서 분석하기', type: 'primary', actionId: 'contractAnalyze' }
         ]
       }
     ]
