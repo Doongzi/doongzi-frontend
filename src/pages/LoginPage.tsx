@@ -388,12 +388,12 @@ export default function LoginPage() {
             style={{
               width: '100%',
               padding: '13px',
-              border: `1px solid ${COLORS.border}`,
+              border: 'none',
               borderRadius: '8px',
-              backgroundColor: COLORS.card,
-              color: COLORS.textMain,
+              backgroundColor: '#03C75A',
+              color: '#fff',
               fontSize: '14px',
-              fontWeight: '500',
+              fontWeight: '600',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -401,7 +401,7 @@ export default function LoginPage() {
               gap: '8px',
             }}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="#03C75A" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">
               <path d="M16.273 12.845L7.376 0H0v24h7.727V11.155L16.624 24H24V0h-7.727z"/>
             </svg>
             네이버로 로그인
