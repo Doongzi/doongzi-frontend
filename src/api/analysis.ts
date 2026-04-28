@@ -2,6 +2,8 @@ import { apiClient } from './index';
 import type { ApiEnvelope } from '../types/common';
 import type {
   AnalysisDocumentType,
+  ClauseTaskData,
+  ClauseTaskStatusData,
   IssuanceData,
   IssuanceStatusData,
   ManualUploadCompleteData,
@@ -23,6 +25,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const createIssuancePath = (nestId: string, documentType: AnalysisDocumentType) =>
   `/nests/${nestId}/analysis/${documentType}/issue`;
+const createClauseAnalysisPath = (nestId: string) => `/nests/${nestId}/analysis/clauses`;
 
 export type AnalysisIssuancePollOptions = {
   intervalMs?: number;
@@ -33,6 +36,13 @@ export type AnalysisIssuancePollOptions = {
 
 export type RequestIssuanceOptions = {
   force?: boolean;
+};
+
+export type ClausePollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: ClauseTaskStatusData) => void;
 };
 
 export const analysisAPI = {
@@ -98,6 +108,29 @@ export const analysisAPI = {
 
     return unwrapResponseData(response.data);
   },
+
+  requestClauseAnalysis: async (
+    nestId: string,
+    clauses: string[],
+  ): Promise<ClauseTaskData[]> => {
+    const response = await apiClient.post<ApiEnvelope<ClauseTaskData[]>>(
+      `${createClauseAnalysisPath(nestId)}/analyze`,
+      { clauses },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getClauseStatus: async (
+    nestId: string,
+    taskId: string,
+  ): Promise<ClauseTaskStatusData> => {
+    const response = await apiClient.get<ApiEnvelope<ClauseTaskStatusData>>(
+      `${createClauseAnalysisPath(nestId)}/${taskId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
 };
 
 // S3 presigned PUT은 Authorization 헤더가 섞이면 서명이 깨지므로
@@ -132,6 +165,32 @@ export const pollIssuanceUntilSettled = async (
     }
 
     const status = await analysisAPI.getIssuanceStatus(nestId, documentType, taskId);
+    options.onStatus?.(status);
+
+    if (status.status === 'SUCCESS' || status.status === 'FAILED') {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollClauseUntilSettled = async (
+  nestId: string,
+  taskId: string,
+  options: ClausePollOptions = {},
+): Promise<ClauseTaskStatusData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getClauseStatus(nestId, taskId);
     options.onStatus?.(status);
 
     if (status.status === 'SUCCESS' || status.status === 'FAILED') {
