@@ -22,6 +22,8 @@ export default function useChecklistActionFlow({
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [documentModalMode, setDocumentModalMode] = useState<DocumentActionMode>('analysis');
   const [documentModalSourceStatusId, setDocumentModalSourceStatusId] = useState<string | null>(null);
+  const [isClauseModalOpen, setIsClauseModalOpen] = useState(false);
+  const [clauseModalSourceStatusId, setClauseModalSourceStatusId] = useState<string | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
 
   const openInsuranceModal = () => {
@@ -44,6 +46,12 @@ export default function useChecklistActionFlow({
     setDocumentModalMode(mode);
     setDocumentModalSourceStatusId(sourceStatusId);
     setIsDocumentModalOpen(true);
+  };
+
+  const openClauseModal = (sourceStatusId: string | null = null) => {
+    setActionNotice(null);
+    setClauseModalSourceStatusId(sourceStatusId);
+    setIsClauseModalOpen(true);
   };
 
   const showPendingActionNotice = (label: string, sourceItemId: string) => {
@@ -80,6 +88,11 @@ export default function useChecklistActionFlow({
       return;
     }
 
+    if (action.kind === 'clauseAnalyze') {
+      openClauseModal(sourceStatusId);
+      return;
+    }
+
     showPendingActionNotice(action.label, sourceStatusId);
   };
 
@@ -89,7 +102,10 @@ export default function useChecklistActionFlow({
 
   const closeDocumentModal = () => {
     setIsDocumentModalOpen(false);
-    // type/mode/sourceStatusId는 유지: 언마운트하면 폴링 중인 비동기 작업의 state 업데이트가 버려짐
+  };
+
+  const closeClauseModal = () => {
+    setIsClauseModalOpen(false);
   };
 
   const closeInsuranceModal = () => {
@@ -102,11 +118,15 @@ export default function useChecklistActionFlow({
     documentModalType,
     documentModalMode,
     documentModalSourceStatusId,
+    isClauseModalOpen,
+    clauseModalSourceStatusId,
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
+    openClauseModal,
     closeRiskModal,
     closeDocumentModal,
+    closeClauseModal,
     closeInsuranceModal,
   };
 }

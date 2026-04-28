@@ -5,6 +5,7 @@ export type ResolvedChecklistAction =
   | { kind: 'external'; url: string }
   | { kind: 'insurance' }
   | { kind: 'risk' }
+  | { kind: 'clauseAnalyze' }
   | { kind: 'document'; docType: DocumentModalType; mode: DocumentActionMode }
   | { kind: 'pending'; label: string };
 
@@ -26,9 +27,8 @@ export const resolveChecklistAction = (
       return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry, mode: 'analysis' };
     case 'building':
       return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.building, mode: 'analysis' };
-    case 'contractUpload':
     case 'contractAnalyze':
-      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.contract, mode: 'analysis' };
+      return { kind: 'clauseAnalyze' };
     default:
       if (button.url) {
         return { kind: 'external', url: button.url };
