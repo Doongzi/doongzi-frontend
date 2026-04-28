@@ -34,16 +34,12 @@ export default function KakaoCallbackPage() {
       return;
     }
 
-    const consent = readTermsConsent();
+    const consent = readTermsConsent() ?? { terms_agreed: false, privacy_agreed: false, marketing_agreed: false };
 
     (async () => {
       try {
         const idToken = await exchangeKakaoCodeForIdToken(code, jsKey);
-        const loginData = await authAPI.loginWithProvider('KAKAO', idToken, consent ?? {
-          terms_agreed: true,
-          privacy_agreed: true,
-          marketing_agreed: false,
-        });
+        const loginData = await authAPI.loginWithProvider('KAKAO', idToken, consent);
         const session = createAuthSession(loginData);
         login(session);
         clearTermsConsent();

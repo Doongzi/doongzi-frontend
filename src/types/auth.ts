@@ -49,6 +49,7 @@ export interface LoginData {
   token_type: string;
   expires_in: number;
   has_nest: boolean;
+  is_new_user: boolean;
 }
 
 export interface TokenRefreshRequest {

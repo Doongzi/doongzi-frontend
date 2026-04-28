@@ -31,15 +31,11 @@ export default function GoogleCallbackPage() {
 
     consumeGoogleNonce();
 
-    const consent = readTermsConsent();
+    const consent = readTermsConsent() ?? { terms_agreed: false, privacy_agreed: false, marketing_agreed: false };
 
     (async () => {
       try {
-        const loginData = await authAPI.loginWithProvider('GOOGLE', idToken, consent ?? {
-          terms_agreed: true,
-          privacy_agreed: true,
-          marketing_agreed: false,
-        });
+        const loginData = await authAPI.loginWithProvider('GOOGLE', idToken, consent);
         const session = createAuthSession(loginData);
         login(session);
         clearTermsConsent();

@@ -30,12 +30,13 @@ export default function NaverCallbackPage() {
       return;
     }
 
-    const consent = readTermsConsent();
+    const consent = readTermsConsent() ?? { terms_agreed: false, privacy_agreed: false, marketing_agreed: false };
+
     const naverPayload: NaverLoginPayload = {
       code,
       state,
       redirect_uri: `${window.location.origin}/oauth/naver/callback`,
-      ...(consent ?? { terms_agreed: true, privacy_agreed: true, marketing_agreed: false }),
+      ...consent,
     };
 
     (async () => {
