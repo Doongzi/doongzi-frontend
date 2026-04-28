@@ -5,6 +5,20 @@ export type RiskGrade = 'low' | 'medium' | 'high';
 export type IssueSeverity = 'warning' | 'danger';
 export type AnalysisDocumentType = 'registry' | 'ledger';
 export type IssuanceTaskStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+export type ClauseTaskStatus = IssuanceTaskStatus;
+export type ClauseAnalysisStatus =
+  | 'TOXIC_MANDATORY'
+  | 'TOXIC_CONDITIONAL'
+  | 'CAUTION'
+  | 'NORMAL';
+export type ClauseErrorCode =
+  | 'DISPATCH_FAILED'
+  | 'ANALYSIS_FAILED'
+  | 'LLM_FAILED'
+  | 'STALE_PENDING'
+  | 'STALE_PROCESSING'
+  | 'WORKER_DEAD'
+  | 'UNKNOWN';
 
 export interface ScanIssue {
   title: string;
@@ -74,4 +88,34 @@ export interface ManualUploadPresignData {
 export interface ManualUploadCompleteData {
   issuance_task_id: string;
   status: IssuanceTaskStatus;
+}
+
+export interface ClauseTaskData {
+  task_id: string;
+  status: ClauseTaskStatus;
+}
+
+export type ClauseDocType = 'precedent' | 'law' | 'unknown';
+
+export interface ClauseRagSource {
+  title: string;
+  content: string;
+  doc_type?: ClauseDocType | null;
+}
+
+export interface ClauseAnalysisData {
+  status: ClauseAnalysisStatus;
+  category: string | null;
+  legal_basis: string | null;
+  explanation: string;
+  tenant_advice: string | null;
+  rag_sources: ClauseRagSource[];
+  model_used: string;
+  created_at: string;
+}
+
+export interface ClauseTaskStatusData extends ClauseTaskData {
+  input_clause: string;
+  error_code: ClauseErrorCode | null;
+  analysis: ClauseAnalysisData | null;
 }

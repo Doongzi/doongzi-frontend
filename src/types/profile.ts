@@ -1,3 +1,9 @@
+import type {
+  ClauseAnalysisData,
+  ClauseErrorCode,
+  ClauseTaskStatus,
+} from './analysis';
+
 export type PropertyType = 'APARTMENT' | 'OFFICETEL' | 'VILLA' | 'DETACHED' | 'DAGAGU';
 export type ContractType = 'JEONSE' | 'WOLSE';
 
@@ -32,6 +38,14 @@ export interface UpdateMeRequest {
 
 export type IssuanceStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
 
+export interface ClauseLatestResult {
+  input_clause: string;
+  task_id: string | null;
+  status: ClauseTaskStatus | null;
+  error_code: ClauseErrorCode | null;
+  analysis: ClauseAnalysisData | null;
+}
+
 export interface NestSummary {
   id: string;
   user_id: string;
@@ -45,6 +59,8 @@ export interface NestSummary {
   rent: number;
   exclusive_area: number | null;
   memo: string | null;
+  special_clauses?: string[] | null;
+  latest_clause_results?: ClauseLatestResult[];
   is_violation_building: boolean | null;
   created_at: string;
   updated_at: string | null;
@@ -78,6 +94,7 @@ export interface UpdateNestRequest {
   name?: string;
   memo?: string | null;
   exclusive_area?: number | null;
+  special_clauses?: string[] | null;
 }
 
 export type DeleteNestData = null;
