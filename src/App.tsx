@@ -6,6 +6,7 @@ import SignupPage from './pages/SignupPage';
 import TermsPage from './pages/TermsPage';
 import KakaoCallbackPage from './pages/KakaoCallbackPage';
 import GoogleCallbackPage from './pages/GoogleCallbackPage';
+import NaverCallbackPage from './pages/NaverCallbackPage';
 import NestSelectPage from './pages/NestSelectPage';
 import NestDetailRedirect from './routes/NestDetailRedirect';
 import { AuthProvider } from './context/AuthContext';
@@ -23,6 +24,7 @@ function AppContent() {
       <Route path={routes.signup} element={<SignupPage />} />
       <Route path={routes.kakaoCallback} element={<KakaoCallbackPage />} />
       <Route path={routes.googleCallback} element={<GoogleCallbackPage />} />
+      <Route path={routes.naverCallback} element={<NaverCallbackPage />} />
       <Route element={<ProtectedRoute />}>
         <Route path={routes.nests} element={<NestSelectPage />} />
         <Route path={routes.nestDetail} element={<NestDetailRedirect />} />

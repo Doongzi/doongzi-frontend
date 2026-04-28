@@ -9,6 +9,7 @@ import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 import { env } from '../config/env';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
 import { authorizeWithGoogle } from '../utils/googleAuth';
+import { authorizeWithNaver } from '../utils/naverAuth';
 
 type RedirectTarget = {
   pathname?: string;
@@ -383,7 +384,7 @@ export default function LoginPage() {
           {/* 네이버 */}
           <button
             type="button"
-            onClick={() => {}}
+            onClick={() => { const id = env.naverClientId; if (id) authorizeWithNaver(id); }}
             style={{
               width: '100%',
               padding: '13px',

@@ -21,6 +21,15 @@ import type {
 
 type SocialLoginProvider = 'GOOGLE' | 'KAKAO' | 'NAVER';
 
+type NaverLoginPayload = {
+  code: string;
+  state: string;
+  redirect_uri: string;
+  terms_agreed: boolean;
+  privacy_agreed: boolean;
+  marketing_agreed: boolean;
+};
+
 const unwrapRequiredResponseData = <T>(response: ApiEnvelope<T>) => {
   if (response.data === null) {
     throw new Error('API response data is missing.');
@@ -83,6 +92,13 @@ export const authAPI = {
     return unwrapRequiredResponseData(response.data);
   },
 
+  loginWithNaverCode: async (
+    payload: NaverLoginPayload,
+  ): Promise<LoginData> => {
+    const response = await apiClient.post<ApiEnvelope<LoginData>>('/auth/login/NAVER', payload);
+    return unwrapRequiredResponseData(response.data);
+  },
+
   refreshToken: async (payload: TokenRefreshRequest): Promise<TokenRefreshData> => {
     const response = await apiClient.post<ApiEnvelope<TokenRefreshData>>('/auth/token/refresh', payload);
     return unwrapRequiredResponseData(response.data);
@@ -99,4 +115,4 @@ export const authAPI = {
   },
 };
 
-export type { SocialLoginProvider };
+export type { SocialLoginProvider, NaverLoginPayload };

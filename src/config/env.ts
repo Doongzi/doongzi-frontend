@@ -14,6 +14,7 @@ export const env = {
   debug: import.meta.env.VITE_DEBUG === 'true',
   kakaoJsAppKey: import.meta.env.VITE_KAKAO_JS_APP_KEY as string | undefined,
   googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined,
+  naverClientId: import.meta.env.VITE_NAVER_CLIENT_ID as string | undefined,
 };
 
 export const validateEnv = () => {

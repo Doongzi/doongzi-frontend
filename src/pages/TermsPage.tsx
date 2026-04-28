@@ -6,6 +6,7 @@ import { writeTermsConsent } from '../utils/termsConsent';
 import { env } from '../config/env';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
 import { authorizeWithGoogle } from '../utils/googleAuth';
+import { authorizeWithNaver } from '../utils/naverAuth';
 
 const COLORS = WARM_THEME_COLORS;
 
@@ -149,8 +150,13 @@ export default function TermsPage() {
         return;
       }
       authorizeWithGoogle(clientId);
-    } else {
-      navigate(routes.signup);
+    } else if (method === 'naver') {
+      const clientId = env.naverClientId;
+      if (!clientId) {
+        setErrorMsg('네이버 로그인 설정이 누락되었습니다.');
+        return;
+      }
+      authorizeWithNaver(clientId);
     }
   };
 
