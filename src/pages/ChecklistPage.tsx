@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
+import { DOCUMENT_MODAL_TYPES } from '../components/checklist/checklistContent';
 import {
   CHECKLIST_CARD_SHELL_STYLE,
   CHECKLIST_CONTENT_WRAPPER_STYLE,
@@ -14,9 +15,10 @@ import {
 import useChecklistActionFlow from '../components/checklist/useChecklistActionFlow';
 import useChecklistPageState from '../components/checklist/useChecklistPageState';
 import Navigation from '../components/common/Navigation';
-import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
+import ClauseAnalysisModal from '../components/common/ClauseAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
+import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
 import type { IssuanceStatus } from '../types/profile';
@@ -26,12 +28,12 @@ export default function ChecklistPage() {
   const { selectNest } = useNest();
   const navigate = useNavigate();
 
-  // NestContext 동기화
   useEffect(() => {
-    if (nestId) selectNest(nestId);
+    if (nestId) {
+      selectNest(nestId);
+    }
   }, [nestId, selectNest]);
 
-  // 둥지 이름/주소 fetch
   const [isNestDetailModalOpen, setIsNestDetailModalOpen] = useState(false);
   const [nestName, setNestName] = useState('');
   const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
@@ -40,20 +42,29 @@ export default function ChecklistPage() {
   const [nestLedgerHasFile, setNestLedgerHasFile] = useState(false);
   const [nestRegistryFileUrl, setNestRegistryFileUrl] = useState<string | null>(null);
   const [nestLedgerFileUrl, setNestLedgerFileUrl] = useState<string | null>(null);
+
   useEffect(() => {
     if (!nestId) return;
+
     let cancelled = false;
-    nestsAPI.get(nestId).then((data) => {
-      if (cancelled) return;
-      setNestName(data.name);
-      setNestRegistryStatus(data.latest_registry_status ?? null);
-      setNestLedgerStatus(data.latest_ledger_status ?? null);
-      setNestRegistryHasFile(data.has_registry_file ?? false);
-      setNestLedgerHasFile(data.has_ledger_file ?? false);
-      setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
-      setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+
+    nestsAPI.get(nestId)
+      .then((data) => {
+        if (cancelled) return;
+
+        setNestName(data.name);
+        setNestRegistryStatus(data.latest_registry_status ?? null);
+        setNestLedgerStatus(data.latest_ledger_status ?? null);
+        setNestRegistryHasFile(data.has_registry_file ?? false);
+        setNestLedgerHasFile(data.has_ledger_file ?? false);
+        setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
+        setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [nestId]);
 
   const {
@@ -76,15 +87,19 @@ export default function ChecklistPage() {
   } = useChecklistPageState({
     nestId: nestId ?? null,
   });
+
   const {
     isRiskModalOpen,
     isDocumentModalOpen,
     documentModalType,
     documentModalMode,
     documentModalSourceStatusId,
+    isClauseModalOpen,
+    clauseModalSourceStatusId,
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
+    closeClauseModal,
     closeRiskModal,
     closeDocumentModal,
     closeInsuranceModal,
@@ -94,37 +109,53 @@ export default function ChecklistPage() {
 
   const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
   const prevDocumentModalTypeRef = useRef(documentModalType);
+
   if (prevDocumentModalTypeRef.current !== documentModalType) {
     prevDocumentModalTypeRef.current = documentModalType;
-    if (documentModalTaskId !== null) setDocumentModalTaskId(null);
+    if (documentModalTaskId !== null) {
+      setDocumentModalTaskId(null);
+    }
   }
 
-  // 문서 발급 모달이 닫힐 때 둥지 발급 상태 갱신 (모달 재오픈 시 최신 상태 반영)
   useEffect(() => {
     if (isDocumentModalOpen || !nestId) return;
+
     let cancelled = false;
-    nestsAPI.get(nestId).then((data) => {
-      if (cancelled) return;
-      setNestRegistryStatus(data.latest_registry_status ?? null);
-      setNestLedgerStatus(data.latest_ledger_status ?? null);
-      setNestRegistryHasFile(data.has_registry_file ?? false);
-      setNestLedgerHasFile(data.has_ledger_file ?? false);
-      setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
-      setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+
+    nestsAPI.get(nestId)
+      .then((data) => {
+        if (cancelled) return;
+
+        setNestRegistryStatus(data.latest_registry_status ?? null);
+        setNestLedgerStatus(data.latest_ledger_status ?? null);
+        setNestRegistryHasFile(data.has_registry_file ?? false);
+        setNestLedgerHasFile(data.has_ledger_file ?? false);
+        setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
+        setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [isDocumentModalOpen, nestId]);
 
-  // 모달에서 "발급하러 가기" 링크로 진입 시 해당 발급 모달 자동 오픈
   const [searchParams, setSearchParams] = useSearchParams();
   const autoActionHandled = useRef(false);
+
   useEffect(() => {
     if (autoActionHandled.current) return;
+
     const action = searchParams.get('action');
     if (action !== 'registryIssue' && action !== 'buildingIssue') return;
 
     autoActionHandled.current = true;
-    openDocumentModal(action === 'registryIssue' ? '등기부등본' : '건축물대장', 'issuance');
+    openDocumentModal(
+      action === 'registryIssue'
+        ? DOCUMENT_MODAL_TYPES.registry
+        : DOCUMENT_MODAL_TYPES.building,
+      'issuance',
+    );
 
     const next = new URLSearchParams(searchParams);
     next.delete('action');
@@ -171,37 +202,51 @@ export default function ChecklistPage() {
         </div>
       </div>
 
-      <RiskAnalysisModal
-        isOpen={isRiskModalOpen}
-        onClose={closeRiskModal}
-      />
+      <RiskAnalysisModal isOpen={isRiskModalOpen} onClose={closeRiskModal} />
 
       <DocumentAnalysisModal
         isOpen={isDocumentModalOpen}
         onClose={closeDocumentModal}
-        docType={documentModalType ?? '등기부등본'}
+        docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
         preferredAction={documentModalMode}
         currentIssuanceStatus={
-          documentModalType === '등기부등본' ? nestRegistryStatus :
-          documentModalType === '건축물대장' ? nestLedgerStatus :
-          null
+          documentModalType === DOCUMENT_MODAL_TYPES.registry
+            ? nestRegistryStatus
+            : documentModalType === DOCUMENT_MODAL_TYPES.building
+              ? nestLedgerStatus
+              : null
         }
         hasFile={
-          documentModalType === '등기부등본' ? nestRegistryHasFile :
-          documentModalType === '건축물대장' ? nestLedgerHasFile :
-          false
+          documentModalType === DOCUMENT_MODAL_TYPES.registry
+            ? nestRegistryHasFile
+            : documentModalType === DOCUMENT_MODAL_TYPES.building
+              ? nestLedgerHasFile
+              : false
         }
         existingFileUrl={
-          documentModalType === '등기부등본' ? nestRegistryFileUrl :
-          documentModalType === '건축물대장' ? nestLedgerFileUrl :
-          null
+          documentModalType === DOCUMENT_MODAL_TYPES.registry
+            ? nestRegistryFileUrl
+            : documentModalType === DOCUMENT_MODAL_TYPES.building
+              ? nestLedgerFileUrl
+              : null
         }
         currentTaskId={documentModalTaskId}
         onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
         onIssuanceComplete={
           documentModalSourceStatusId
             ? () => markItemSuccess(documentModalSourceStatusId)
+            : undefined
+        }
+      />
+
+      <ClauseAnalysisModal
+        isOpen={isClauseModalOpen}
+        onClose={closeClauseModal}
+        nestId={nestId ?? null}
+        onAnalysisComplete={
+          clauseModalSourceStatusId
+            ? () => markItemSuccess(clauseModalSourceStatusId)
             : undefined
         }
       />
@@ -229,10 +274,14 @@ export default function ChecklistPage() {
           navigate('/nests');
         }}
         onIssuanceRequest={(docType) => {
-          openDocumentModal(docType === 'registry' ? '등기부등본' : '건축물대장', 'issuance');
+          openDocumentModal(
+            docType === 'registry'
+              ? DOCUMENT_MODAL_TYPES.registry
+              : DOCUMENT_MODAL_TYPES.building,
+            'issuance',
+          );
         }}
       />
-
     </div>
   );
 }

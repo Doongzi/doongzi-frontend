@@ -370,44 +370,16 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
   },
 
-  CONTRACT_CHECK: {
+  CONTRACT_ANALYZE: {
     title: '계약서 독소조항 확인하기',
     stage: 'CONTRACT',
-    isGroup: true,
     whatIsIt:
-      '',
+      '계약서 특약 안에 임차인에게 일방적으로 불리한 조항이 숨어 있지 않은지 살펴보는 거예요. ' +
+      '보증금 반환을 미루거나, 수리·관리비 책임을 임차인에게 떠넘기거나, 임대인이 일방적으로 해지할 수 있게 하는 문구가 대표적인 독소조항이에요.',
     whyDoIt:
-      '',
-    lockedMessage: '계약서 업로드가 완료되어야 검토할 수 있어요.',
-  },
-
-  CONTRACT_UPLOAD: {
-    title: '계약서 업로드하기',
-    stage: 'CONTRACT',
-    parentKey: 'CONTRACT_CHECK',
-    whatIsIt:
-      '계약서에 서명하기 전에 초안을 미리 요청해서, 불리한 조항이나 이상한 내용이 있는지 ' +
-      '검토할 시간을 갖는 거예요.',
-    whyDoIt:
-      '계약서에 서명하면 그 내용에 법적으로 구속돼요. 서명 전에 꼼꼼히 검토하지 않으면 ' +
-      '나중에 불리한 조항 때문에 피해를 볼 수 있어요.',
+      '한번 서명하면 그 조항에 법적으로 묶이기 때문에 서명 전에 반드시 짚어야 해요. ' +
+      '평범해 보이는 한 줄이 나중에 보증금 반환이나 수리비 분쟁에서 임차인에게 결정적인 약점이 될 수 있어요.',
     lockedMessage: null,
-    buttons: [
-      { label: '계약서 업로드하기', actionId: 'contractUpload', type: 'primary' },
-    ],
-  },
-
-  CONTRACT_ANALYZE: {
-    title: '계약서 분석하기',
-    stage: 'CONTRACT',
-    parentKey: 'CONTRACT_CHECK',
-    whatIsIt:
-      '임차인에게 일방적으로 불리한 독소조항을 찾아내고, 나를 보호해 줄 필수 특약을 추가하는 단계예요. ' +
-      '특히 \'잔금 지급일 다음 날까지는 집을 담보로 새로운 대출을 받지 않으며, 위반 시 계약을 즉시 해지하고 위약금을 지급한다\'는 문구를 반드시 넣어야 해요.',
-    whyDoIt:
-      '전입신고로 생기는 방어막(대항력)은 신고 다음날 0시(자정)부터 생기지만, 집주인의 담보대출은 당일 바로 효력이 생겨요. ' +
-      '이 하루의 시간차를 노린 악의적 대출 사기를 막으려면 특약 설정이 생존의 마지노선입니다.',
-    lockedMessage: '계약서 업로드가 완료되어야 검토할 수 있어요.',
     buttons: [
       { label: '계약서 분석하기', actionId: 'contractAnalyze', type: 'primary' },
     ],

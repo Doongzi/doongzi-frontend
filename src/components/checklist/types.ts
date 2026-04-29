@@ -14,7 +14,6 @@ export type ChecklistActionId =
   | 'registryAnalysis'
   | 'registry'
   | 'building'
-  | 'contractUpload'
   | 'contractAnalyze';
 
 export type ChecklistActionButton = {
