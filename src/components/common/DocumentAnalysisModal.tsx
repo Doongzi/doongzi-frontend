@@ -15,8 +15,6 @@ interface DocumentAnalysisModalProps {
   onClose: () => void;
   docType: LegacyDocumentType;
   nestId?: string | null;
-  // 과거 호환용 prop. 현재는 동작에 영향 없음.
-  preferredAction?: 'analysis' | 'issuance';
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
   // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)

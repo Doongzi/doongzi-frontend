@@ -1,12 +1,13 @@
 import { DOCUMENT_MODAL_TYPES, type DocumentModalType } from './checklistContent';
-import type { ChecklistActionButton, DocumentActionMode } from './types';
+import type { ChecklistActionButton } from './types';
 
 export type ResolvedChecklistAction =
   | { kind: 'external'; url: string }
   | { kind: 'insurance' }
   | { kind: 'risk' }
   | { kind: 'clauseAnalyze' }
-  | { kind: 'document'; docType: DocumentModalType; mode: DocumentActionMode }
+  | { kind: 'registryLlm' }
+  | { kind: 'document'; docType: DocumentModalType }
   | { kind: 'pending'; label: string };
 
 export const createPendingActionMessage = (label: string) =>
@@ -21,12 +22,13 @@ export const resolveChecklistAction = (
     case 'risk':
       return { kind: 'risk' };
     case 'registryIssue':
-      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry, mode: 'issuance' };
-    case 'registryAnalysis':
+      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry };
+    case 'registryLlm':
+      return { kind: 'registryLlm' };
     case 'registry':
-      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry, mode: 'analysis' };
+      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry };
     case 'building':
-      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.building, mode: 'analysis' };
+      return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.building };
     case 'contractAnalyze':
       return { kind: 'clauseAnalyze' };
     default:

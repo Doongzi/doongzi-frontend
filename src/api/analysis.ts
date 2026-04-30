@@ -6,8 +6,11 @@ import type {
   ClauseTaskStatusData,
   IssuanceData,
   IssuanceStatusData,
+  LlmReportData,
   ManualUploadCompleteData,
   ManualUploadPresignData,
+  OcrStatusData,
+  RegistryLlmReadinessData,
 } from '../types/analysis';
 
 const DEFAULT_ISSUANCE_POLL_INTERVAL_MS = 2000;
@@ -20,6 +23,8 @@ const unwrapResponseData = <T>(response: ApiEnvelope<T>) => {
 
   return response.data;
 };
+
+const unwrapNullableResponseData = <T>(response: ApiEnvelope<T>) => response.data;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -43,6 +48,13 @@ export type ClausePollOptions = {
   maxAttempts?: number;
   shouldContinue?: () => boolean;
   onStatus?: (status: ClauseTaskStatusData) => void;
+};
+
+export type OcrPollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: OcrStatusData) => void;
 };
 
 export const analysisAPI = {
@@ -131,6 +143,54 @@ export const analysisAPI = {
 
     return unwrapResponseData(response.data);
   },
+
+  getRegistryOcrStatus: async (
+    nestId: string,
+    taskId: string,
+  ): Promise<OcrStatusData> => {
+    const response = await apiClient.get<ApiEnvelope<OcrStatusData>>(
+      `/nests/${nestId}/analysis/registry/ocr/${taskId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getRegistryLlmReadiness: async (
+    nestId: string,
+  ): Promise<RegistryLlmReadinessData> => {
+    const response = await apiClient.get<ApiEnvelope<RegistryLlmReadinessData>>(
+      `/nests/${nestId}/analysis/registry/llm/readiness`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  analyzeRegistryWithLlm: async (nestId: string): Promise<LlmReportData> => {
+    const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/analysis/registry/llm`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getLatestRegistryLlmReport: async (nestId: string): Promise<LlmReportData | null> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/registry-llm/latest`,
+    );
+
+    return unwrapNullableResponseData(response.data);
+  },
+
+  getRegistryLlmReport: async (
+    nestId: string,
+    reportId: string,
+  ): Promise<LlmReportData> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/registry-llm/${reportId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
 };
 
 // S3 presigned PUT은 Authorization 헤더가 섞이면 서명이 깨지므로
@@ -191,6 +251,32 @@ export const pollClauseUntilSettled = async (
     }
 
     const status = await analysisAPI.getClauseStatus(nestId, taskId);
+    options.onStatus?.(status);
+
+    if (status.status === 'SUCCESS' || status.status === 'FAILED') {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollRegistryOcrUntilSettled = async (
+  nestId: string,
+  taskId: string,
+  options: OcrPollOptions = {},
+): Promise<OcrStatusData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getRegistryOcrStatus(nestId, taskId);
     options.onStatus?.(status);
 
     if (status.status === 'SUCCESS' || status.status === 'FAILED') {

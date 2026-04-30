@@ -1,5 +1,4 @@
 export type ChecklistTabId = 'before' | 'during' | 'after';
-export type DocumentActionMode = 'analysis' | 'issuance';
 
 export type ActionNotice = {
   kind: 'success' | 'error' | 'info';
@@ -11,7 +10,7 @@ export type ChecklistActionId =
   | 'insurance'
   | 'risk'
   | 'registryIssue'
-  | 'registryAnalysis'
+  | 'registryLlm'
   | 'registry'
   | 'building'
   | 'contractAnalyze';
