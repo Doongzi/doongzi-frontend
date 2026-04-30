@@ -78,6 +78,13 @@ export interface IssuanceData {
 export interface IssuanceStatusData extends IssuanceData {
   file_url: string | null;
   error_code: string | null;
+  ocr_task_id?: string | null;
+}
+
+export interface OcrStatusData {
+  task_id: string;
+  status: IssuanceTaskStatus;
+  error_code: string | null;
 }
 
 export interface ManualUploadPresignData {
@@ -118,4 +125,34 @@ export interface ClauseTaskStatusData extends ClauseTaskData {
   input_clause: string;
   error_code: ClauseErrorCode | null;
   analysis: ClauseAnalysisData | null;
+}
+
+export interface LlmReportData {
+  id: string;
+  nest_id: string | null;
+  file_id: string | null;
+  output_report: Record<string, unknown>;
+  summary: Record<string, unknown> | null;
+  ai_model: string;
+  created_at: string;
+}
+
+export type RegistryLlmReadinessReason =
+  | 'READY'
+  | 'NO_FILE'
+  | 'OCR_PENDING'
+  | 'OCR_FAILED'
+  | 'NO_OCR_TEXT'
+  | 'NO_OCR_TASK';
+
+export interface RegistryLlmReadinessData {
+  has_file: boolean;
+  file_id: string | null;
+  ocr_task_id: string | null;
+  ocr_status: IssuanceTaskStatus | null;
+  ocr_error_code: string | null;
+  can_analyze: boolean;
+  reason: RegistryLlmReadinessReason;
+  latest_report_id: string | null;
+  latest_report_created_at: string | null;
 }
