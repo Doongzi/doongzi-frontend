@@ -1,26 +1,29 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   createPendingActionMessage,
   resolveChecklistAction,
 } from './checklistActions';
+import { nestRegistryLlmReportPath } from '../../routes/paths';
 import type { DocumentModalType } from './checklistContent';
 import type {
   ChecklistActionButton,
   ActionNotice,
-  DocumentActionMode,
 } from './types';
 
 type UseChecklistActionFlowParams = {
+  nestId?: string | null;
   setActionNotice: (notice: ActionNotice | null) => void;
 };
 
 export default function useChecklistActionFlow({
+  nestId,
   setActionNotice,
 }: UseChecklistActionFlowParams) {
+  const navigate = useNavigate();
   const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
-  const [documentModalMode, setDocumentModalMode] = useState<DocumentActionMode>('analysis');
   const [documentModalSourceStatusId, setDocumentModalSourceStatusId] = useState<string | null>(null);
   const [isClauseModalOpen, setIsClauseModalOpen] = useState(false);
   const [clauseModalSourceStatusId, setClauseModalSourceStatusId] = useState<string | null>(null);
@@ -38,12 +41,10 @@ export default function useChecklistActionFlow({
 
   const openDocumentModal = (
     docType: DocumentModalType,
-    mode: DocumentActionMode = 'analysis',
     sourceStatusId: string | null = null,
   ) => {
     setActionNotice(null);
     setDocumentModalType(docType);
-    setDocumentModalMode(mode);
     setDocumentModalSourceStatusId(sourceStatusId);
     setIsDocumentModalOpen(true);
   };
@@ -84,7 +85,21 @@ export default function useChecklistActionFlow({
     }
 
     if (action.kind === 'document') {
-      openDocumentModal(action.docType, action.mode, sourceStatusId);
+      openDocumentModal(action.docType, sourceStatusId);
+      return;
+    }
+
+    if (action.kind === 'registryLlm') {
+      if (!nestId) {
+        showPendingActionNotice('등기부등본 분석', sourceStatusId);
+        return;
+      }
+
+      const params = new URLSearchParams({
+        from: 'checklist',
+        statusId: sourceStatusId,
+      });
+      navigate(`${nestRegistryLlmReportPath(nestId)}?${params.toString()}`);
       return;
     }
 
@@ -116,7 +131,6 @@ export default function useChecklistActionFlow({
     isRiskModalOpen,
     isDocumentModalOpen,
     documentModalType,
-    documentModalMode,
     documentModalSourceStatusId,
     isClauseModalOpen,
     clauseModalSourceStatusId,

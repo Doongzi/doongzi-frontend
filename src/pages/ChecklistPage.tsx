@@ -92,7 +92,6 @@ export default function ChecklistPage() {
     isRiskModalOpen,
     isDocumentModalOpen,
     documentModalType,
-    documentModalMode,
     documentModalSourceStatusId,
     isClauseModalOpen,
     clauseModalSourceStatusId,
@@ -104,6 +103,7 @@ export default function ChecklistPage() {
     closeDocumentModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
+    nestId: nestId ?? null,
     setActionNotice,
   });
 
@@ -154,7 +154,6 @@ export default function ChecklistPage() {
       action === 'registryIssue'
         ? DOCUMENT_MODAL_TYPES.registry
         : DOCUMENT_MODAL_TYPES.building,
-      'issuance',
     );
 
     const next = new URLSearchParams(searchParams);
@@ -209,7 +208,6 @@ export default function ChecklistPage() {
         onClose={closeDocumentModal}
         docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
-        preferredAction={documentModalMode}
         currentIssuanceStatus={
           documentModalType === DOCUMENT_MODAL_TYPES.registry
             ? nestRegistryStatus
@@ -278,7 +276,6 @@ export default function ChecklistPage() {
             docType === 'registry'
               ? DOCUMENT_MODAL_TYPES.registry
               : DOCUMENT_MODAL_TYPES.building,
-            'issuance',
           );
         }}
       />

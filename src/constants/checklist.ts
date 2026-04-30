@@ -114,7 +114,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '넘어가면 전세금을 한 푼도 못 돌려받을 수 있어요.',
     lockedMessage: '등기부등본 발급이 완료되어야 분석할 수 있어요.',
     buttons: [
-      { label: '등기부등본 분석하기', actionId: 'registryAnalysis', type: 'primary' },
+      { label: '등기부등본 분석하기', actionId: 'registryLlm', type: 'primary' },
     ],
   },
 
