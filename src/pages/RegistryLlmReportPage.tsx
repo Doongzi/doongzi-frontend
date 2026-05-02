@@ -22,7 +22,6 @@ import { nestChecklistPath } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../styles/theme';
 import type {
   LlmReportData,
-  OcrStatusData,
   RegistryLlmReadinessData,
 } from '../types/analysis';
 import type { NestSummary } from '../types/profile';
@@ -102,7 +101,6 @@ export default function RegistryLlmReportPage() {
   const [report, setReport] = useState<LlmReportData | null>(null);
   const [phase, setPhase] = useState<PagePhase>('loading');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
-  const [ocrStatus, setOcrStatus] = useState<OcrStatusData | null>(null);
   const runRef = useRef(0);
   const completionFiredRef = useRef(false);
   // setPhase('analyzing')만으로는 빠른 더블클릭 사이의 re-render 갭을 막지 못해
@@ -197,7 +195,6 @@ export default function RegistryLlmReportPage() {
     // 진입 즉시 busy 페이즈로 잠가 중복 클릭으로 백엔드 호출이 두 번 가는 것을 막는다.
     setPhase('analyzing');
     setFeedback(null);
-    setOcrStatus(null);
 
     try {
       const latestReport = await analysisAPI.getLatestRegistryLlmReport(nestId);
@@ -233,7 +230,6 @@ export default function RegistryLlmReportPage() {
             intervalMs: REGISTRY_OCR_POLL_INTERVAL_MS,
             maxAttempts: REGISTRY_OCR_POLL_MAX_ATTEMPTS,
             shouldContinue: () => runRef.current === runId,
-            onStatus: (status) => setOcrStatus(status),
           },
         );
 
@@ -396,7 +392,7 @@ export default function RegistryLlmReportPage() {
 
         {!report ? (
           <section style={{ ...panelStyle, padding: 22, marginBottom: 18 }}>
-            <StatusHeader phase={phase} readiness={readiness} ocrStatus={ocrStatus} />
+            <StatusHeader phase={phase} readiness={readiness} />
             {feedback ? (
               <div style={{ marginTop: 14 }}>
                 <InlineFeedback kind={feedback.kind} message={feedback.message} icon size="lg" />
@@ -487,11 +483,9 @@ function getOcrErrorMessage(errorCode?: string | null) {
 function StatusHeader({
   phase,
   readiness,
-  ocrStatus,
 }: {
   phase: PagePhase;
   readiness: RegistryLlmReadinessData | null;
-  ocrStatus: OcrStatusData | null;
 }) {
   const Icon =
     phase === 'waitingOcr' || readiness?.reason === 'OCR_PENDING'
