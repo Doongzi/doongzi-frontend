@@ -32,7 +32,7 @@ export const authorizeWithKakao = async (jsKey: string): Promise<void> => {
   }
   window.Kakao.Auth.authorize({
     redirectUri: kakaoRedirectUri(),
-    scope: 'openid account_email',
+    scope: 'openid account_email profile_nickname profile_image',
   });
 };
 
