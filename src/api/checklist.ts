@@ -1,19 +1,13 @@
+import { apiClient } from './index';
 import type { ScanResponse } from '../types/analysis';
+import type { ApiEnvelope } from '../types/common';
 import type {
   InsuranceCheckResponse,
+  RiskAnalysisData,
   RiskAnalysisRequest,
-  RiskCheckResponse,
 } from '../types/checklist';
 
 export type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
-
-type LegacyRiskResponse = RiskCheckResponse & {
-  result: RiskCheckResponse['result'] & {
-    extraToWarning_만원: number;
-    extraToDanger_만원: number;
-    mortgageMessage: string;
-  };
-};
 
 export const checklistAPI = {
   analyzeDocuments: async (_files: File[], _docType: LegacyDocumentType): Promise<ScanResponse> => {
@@ -28,8 +22,27 @@ export const checklistAPI = {
     throw new Error('보증보험 점검 기능은 현재 준비 중입니다.');
   },
 
-  analyzeRisk: async (_propertyInfo: RiskAnalysisRequest): Promise<LegacyRiskResponse> => {
-    throw new Error('위험도 분석 기능은 현재 준비 중입니다.');
-  },
+  /**
+   * 깡통전세 위험도 분석.
+   * - POST /nests/{nestId}/analysis/risk
+   * - 시세·등기부 OCR은 백엔드가 둥지 단위로 조회하므로 클라이언트는 nestId만 넘긴다.
+   * - 다가구일 때 senior_claim_amount(원)을 선택적으로 보낼 수 있다.
+   */
+  analyzeRisk: async (
+    nestId: string,
+    request: RiskAnalysisRequest = {},
+  ): Promise<RiskAnalysisData> => {
+    const response = await apiClient.post<ApiEnvelope<RiskAnalysisData>>(
+      `/nests/${nestId}/analysis/risk`,
+      {
+        senior_claim_amount: request.senior_claim_amount ?? null,
+      },
+    );
 
+    if (response.data.data === null) {
+      throw new Error('위험도 분석 응답 데이터가 비어 있습니다.');
+    }
+
+    return response.data.data;
+  },
 };
