@@ -18,6 +18,7 @@ import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../../types/profile';
 import { formatManwonToKorean } from '../../utils/currency';
 import type { NestSummary } from '../../types/profile';
+import InlineFeedback from '../common/InlineFeedback';
 import AreaPickerModal from './AreaPickerModal';
 
 const parseExclusiveAreaInput = (value: string) => {
@@ -415,8 +416,8 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
           )}
 
           {!loading && errorMessage && !nest && (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <p style={{ color: COLORS.errorText, fontSize: '14px' }}>{errorMessage}</p>
+            <div style={{ padding: '40px 0' }}>
+              <InlineFeedback kind="error" message={errorMessage} size="md" />
             </div>
           )}
 
@@ -487,7 +488,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                       />
                     </div>
                     {errorMessage && (
-                      <div style={{ padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
+                      <InlineFeedback kind="error" message={errorMessage} size="sm" />
                     )}
                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                       <button type="button" onClick={cancelEditing} disabled={isSubmitting}
@@ -575,7 +576,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 )}
 
                 {statusMessage && !isEditing && (
-                  <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.successBg, color: COLORS.successText, fontSize: '12px' }}>{statusMessage}</div>
+                  <div style={{ marginTop: '10px' }}>
+                    <InlineFeedback kind="success" message={statusMessage} size="sm" />
+                  </div>
+                )}
+                {errorMessage && !isEditing && (
+                  <div style={{ marginTop: '10px' }}>
+                    <InlineFeedback kind="error" message={errorMessage} size="sm" />
+                  </div>
                 )}
               </div>
 
@@ -604,9 +612,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 </div>
               </div>
 
-              {errorMessage && !isEditing && (
-                <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
-              )}
             </>
           )}
         </div>

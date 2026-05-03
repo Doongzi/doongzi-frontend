@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import type { UserProfile } from '../../types/profile';
 import ConfirmModal from './ConfirmModal';
+import InlineFeedback from './InlineFeedback';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
@@ -244,15 +245,8 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   };
 
   const renderMsg = (msg: SectionMsg) => msg && (
-    <div style={{
-      marginTop: '10px',
-      padding: '10px 14px',
-      borderRadius: RADII.md,
-      backgroundColor: msg.type === 'error' ? COLORS.errorBg : COLORS.successBg,
-      color: msg.type === 'error' ? COLORS.errorText : COLORS.successText,
-      fontSize: '13px',
-    }}>
-      {msg.text}
+    <div style={{ marginTop: '10px' }}>
+      <InlineFeedback kind={msg.type} message={msg.text} size="md" />
     </div>
   );
 

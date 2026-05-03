@@ -3,6 +3,7 @@ import { CalendarDays, Lock, Mail, Shuffle, User } from 'lucide-react';
 import { type CSSProperties, type FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI, createAuthSession } from '../api/auth';
+import InlineFeedback from '../components/common/InlineFeedback';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
@@ -107,23 +108,21 @@ const helperTextStyle: CSSProperties = {
 
 type FieldMsg = { type: 'error' | 'success'; text: string } | null;
 
-const fieldMsgStyle = (type: 'error' | 'success'): CSSProperties => ({
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: '6px',
+const fieldMessageWrapStyle: CSSProperties = {
   marginTop: '8px',
-  padding: '10px 14px',
-  border: '1px solid',
-  borderColor: type === 'error' ? 'rgba(180,40,40,0.18)' : 'rgba(59,122,87,0.18)',
-  borderRadius: '12px',
-  backgroundColor: type === 'error' ? COLORS.errorBg : COLORS.successBg,
-  color: type === 'error' ? COLORS.error : COLORS.success,
-  fontSize: '13px',
-  lineHeight: '1.6',
-});
+};
 
-const FieldMessage = ({ msg }: { msg: FieldMsg }) =>
-  msg ? <div style={fieldMsgStyle(msg.type)}>{msg.text}</div> : null;
+const submitMessageWrapStyle: CSSProperties = {
+  marginTop: 0,
+  marginBottom: '16px',
+};
+
+const FieldMessage = ({ msg, style }: { msg: FieldMsg; style?: CSSProperties }) =>
+  msg ? (
+    <div style={{ ...fieldMessageWrapStyle, ...style }}>
+      <InlineFeedback kind={msg.type} message={msg.text} size="md" />
+    </div>
+  ) : null;
 
 export default function SignupPage() {
   const navigate = useNavigate();
@@ -146,6 +145,7 @@ export default function SignupPage() {
   const [nicknameMsg, setNicknameMsg] = useState<FieldMsg>(null);
   const [birthMsg, setBirthMsg] = useState<FieldMsg>(null);
   const [passwordMsg, setPasswordMsg] = useState<FieldMsg>(null);
+  const [passwordConfirmMsg, setPasswordConfirmMsg] = useState<FieldMsg>(null);
   const [submitMsg, setSubmitMsg] = useState<FieldMsg>(null);
 
   const maxBirthDate = getMaxBirthDate();
@@ -245,6 +245,7 @@ export default function SignupPage() {
     setNicknameMsg(null);
     setBirthMsg(null);
     setPasswordMsg(null);
+    setPasswordConfirmMsg(null);
     setSubmitMsg(null);
 
     if (!isEmailVerified) {
@@ -279,7 +280,7 @@ export default function SignupPage() {
       return false;
     }
     if (password !== passwordConfirm) {
-      setPasswordMsg({ type: 'error', text: '비밀번호와 비밀번호 확인이 일치하지 않습니다.' });
+      setPasswordConfirmMsg({ type: 'error', text: '비밀번호와 비밀번호 확인이 일치하지 않습니다.' });
       return false;
     }
 
@@ -594,13 +595,17 @@ export default function SignupPage() {
                   color: COLORS.placeholder,
                 }}
               />
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="비밀번호를 입력해 주세요"
-                required
-                minLength={10}
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setPasswordMsg(null);
+                    setPasswordConfirmMsg(null);
+                  }}
+                  placeholder="비밀번호를 입력해 주세요"
+                  required
+                  minLength={10}
                 style={getInputStyle()}
                 onFocus={(event) => {
                   event.target.style.borderColor = COLORS.primary;
@@ -610,7 +615,9 @@ export default function SignupPage() {
                 }}
               />
             </div>
-            {passwordMsg ? null : (
+            {passwordMsg ? (
+              <FieldMessage msg={passwordMsg} />
+            ) : (
               <p style={helperTextStyle}>
                 영문, 숫자, 특수문자를 모두 포함하고 공백 없이 10자 이상 입력해 주세요.
               </p>
@@ -638,13 +645,16 @@ export default function SignupPage() {
                   color: COLORS.placeholder,
                 }}
               />
-              <input
-                type="password"
-                value={passwordConfirm}
-                onChange={(event) => setPasswordConfirm(event.target.value)}
-                placeholder="비밀번호를 한 번 더 입력해 주세요"
-                required
-                minLength={10}
+                <input
+                  type="password"
+                  value={passwordConfirm}
+                  onChange={(event) => {
+                    setPasswordConfirm(event.target.value);
+                    setPasswordConfirmMsg(null);
+                  }}
+                  placeholder="비밀번호를 한 번 더 입력해 주세요"
+                  required
+                  minLength={10}
                 style={getInputStyle()}
                 onFocus={(event) => {
                   event.target.style.borderColor = COLORS.primary;
@@ -654,9 +664,10 @@ export default function SignupPage() {
                 }}
               />
             </div>
-            <FieldMessage msg={passwordMsg} />
+            <FieldMessage msg={passwordConfirmMsg} />
           </div>
 
+          <FieldMessage msg={submitMsg} style={submitMessageWrapStyle} />
           <button
             type="submit"
             disabled={isSubmitting}
@@ -684,7 +695,6 @@ export default function SignupPage() {
           >
             {isSubmitting ? '가입 중...' : '회원가입'}
           </button>
-          <FieldMessage msg={submitMsg} />
         </form>
 
         <div style={{ textAlign: 'center', marginTop: '24px' }}>

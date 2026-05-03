@@ -16,6 +16,7 @@ import { analysisAPI, pollIssuanceUntilSettled } from '../../api/analysis';
 import { checklistAPI } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceStatusData, IssuanceTaskStatus } from '../../types/analysis';
 import type { InsuranceCheckItem } from '../../types/checklist';
+import InlineFeedback from './InlineFeedback';
 
 interface InsuranceCheckModalProps {
   isOpen: boolean;
@@ -398,29 +399,8 @@ export default function InsuranceCheckModal({
 
   const renderNotice = () =>
     notice ? (
-      <div
-        style={{
-          marginBottom: '20px',
-          padding: '14px 16px',
-          borderRadius: '10px',
-          backgroundColor:
-            notice.kind === 'success'
-              ? COLORS.successBg
-              : notice.kind === 'info'
-                ? COLORS.infoBg
-                : COLORS.errorBg,
-          color:
-            notice.kind === 'success'
-              ? COLORS.successText
-              : notice.kind === 'info'
-                ? COLORS.infoText
-                : COLORS.errorText,
-          fontSize: '13px',
-          lineHeight: '1.6',
-          whiteSpace: 'pre-line',
-        }}
-      >
-        {notice.message}
+      <div style={{ marginBottom: '20px' }}>
+        <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
       </div>
     ) : null;
 

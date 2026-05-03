@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 import { env } from '../config/env';
+import InlineFeedback from '../components/common/InlineFeedback';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
 import { authorizeWithGoogle } from '../utils/googleAuth';
 import { authorizeWithNaver } from '../utils/naverAuth';
@@ -268,18 +269,8 @@ export default function LoginPage() {
           </div>
 
           {errorMessage ? (
-            <div
-              style={{
-                marginBottom: '16px',
-                padding: '12px 14px',
-                borderRadius: '8px',
-                backgroundColor: COLORS.errorBg,
-                color: COLORS.errorText,
-                fontSize: '13px',
-                lineHeight: '1.5',
-              }}
-            >
-              {errorMessage}
+            <div style={{ marginBottom: '16px' }}>
+              <InlineFeedback kind="error" message={errorMessage} size="md" />
             </div>
           ) : null}
 
