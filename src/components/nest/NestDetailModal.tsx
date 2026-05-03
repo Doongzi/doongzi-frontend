@@ -297,6 +297,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const handleAreaPickerCancel = () => {
     setShowAreaPicker(false);
     setIsManualAreaMode(true);
+    setErrorMessage('');
     setStatusMessage('동 선택을 취소했어요. 전용면적을 직접 입력해 주세요.');
   };
 
@@ -304,6 +305,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     if (!nestId) return;
     const parsed = parseExclusiveAreaInput(manualAreaInput);
     if (parsed == null) {
+      setStatusMessage('');
       setErrorMessage('전용면적은 0 보다 큰 숫자여야 해요.');
       return;
     }
