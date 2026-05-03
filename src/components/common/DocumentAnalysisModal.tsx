@@ -21,15 +21,13 @@ interface DocumentAnalysisModalProps {
   hasFile?: boolean;
   // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
   existingFileUrl?: string | null;
-  // 최신 FAILED task의 error_code (있으면 버튼 서브텍스트로 노출)
-  latestErrorCode?: string | null;
   onIssuanceTaskCreated?: (taskId: string) => void;
   onIssuanceComplete?: () => void;
 }
 
 type Notice = {
   kind: 'success' | 'error' | 'info';
-  message: string;
+  message: ReactNode;
 };
 
 const MANUAL_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
@@ -45,9 +43,17 @@ const DOCUMENT_ISSUANCE_TYPE: Partial<Record<LegacyDocumentType, AnalysisDocumen
   건축물대장: 'ledger',
 };
 
-const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; url: string }> = {
-  registry: { serviceName: '인터넷등기소', url: 'https://www.iros.go.kr/index.jsp' },
-  ledger: { serviceName: '세움터', url: 'https://www.eais.go.kr/' },
+const EXTERNAL_ISSUANCE_INFO: Record<AnalysisDocumentType, { serviceName: string; linkLabel: string; url: string }> = {
+  registry: {
+    serviceName: '인터넷등기소',
+    linkLabel: '인터넷등기소에서 직접 발급하기',
+    url: 'https://www.iros.go.kr/index.jsp',
+  },
+  ledger: {
+    serviceName: '세움터',
+    linkLabel: '세움터에서 직접 발급하기',
+    url: 'https://www.eais.go.kr/',
+  },
 };
 
 const COLORS = {
@@ -94,7 +100,6 @@ export default function DocumentAnalysisModal({
   currentTaskId = null,
   hasFile = false,
   existingFileUrl = null,
-  latestErrorCode = null,
   onIssuanceTaskCreated,
   onIssuanceComplete,
 }: DocumentAnalysisModalProps) {
@@ -115,6 +120,9 @@ export default function DocumentAnalysisModal({
   };
 
   const backendIssuanceType = DOCUMENT_ISSUANCE_TYPE[docType] ?? null;
+  const externalIssuanceInfo = backendIssuanceType
+    ? EXTERNAL_ISSUANCE_INFO[backendIssuanceType]
+    : null;
   const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
   const title = DOCUMENT_LABELS[docType];
   const showAsIssuing = !issuanceTimedOut && isIssuingDocument;
@@ -148,6 +156,23 @@ export default function DocumentAnalysisModal({
     dbPending: '발급 상태 확인',
     failed: '자동발급 실패 · 재시도',
   };
+
+  const renderExternalIssuanceLink = () => externalIssuanceInfo ? (
+    <a
+      href={externalIssuanceInfo.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
+    >
+      {externalIssuanceInfo.linkLabel}
+    </a>
+  ) : null;
+
+  const renderIssuanceFailureMessage = (preservedSuffix = '') => (
+    <>
+      {title} 발급에 실패했습니다. {renderExternalIssuanceLink()}{preservedSuffix}
+    </>
+  );
 
   // 모달 재오픈 시 세션 상태 리셋 (SUCCESS는 리셋, FAILED는 props 기반으로 버튼 라벨에 유지)
   useEffect(() => {
@@ -198,9 +223,7 @@ export default function DocumentAnalysisModal({
       }
       setNotice({
         kind: 'error',
-        message: status.error_code
-          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
-          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
+        message: renderIssuanceFailureMessage(preservedSuffix),
       });
     }).catch((error) => {
       console.error('Auto-resume polling failed:', error);
@@ -317,9 +340,7 @@ export default function DocumentAnalysisModal({
 
       setNotice({
         kind: 'error',
-        message: status.error_code
-          ? `${title} 발급에 실패했습니다. 오류 코드: ${status.error_code}.${preservedSuffix}`
-          : `${title} 발급에 실패했습니다.${preservedSuffix}`,
+        message: renderIssuanceFailureMessage(preservedSuffix),
       });
     } catch (error) {
       console.error('Backend issuance request failed:', error);
@@ -548,19 +569,7 @@ export default function DocumentAnalysisModal({
             {notice && (
               <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
             )}
-            {issuanceButtonState === 'failed' && latestErrorCode && (
-              <p
-                style={{
-                  margin: 0,
-                  color: COLORS.errorText,
-                  fontSize: '12px',
-                  lineHeight: 1.5,
-                }}
-              >
-                이전 자동발급이 실패했어요 (사유: {latestErrorCode}). 다시 시도해 주세요.
-              </p>
-            )}
-            {issuanceButtonState === 'failed' && (
+            {issuanceButtonState === 'failed' && !notice && (
               <InlineFeedback
                 kind="info"
                 size="md"
@@ -568,14 +577,13 @@ export default function DocumentAnalysisModal({
                   <>
                     자동발급에 계속해서 실패할 경우{' '}
                     <a
-                      href={EXTERNAL_ISSUANCE_INFO[backendIssuanceType].url}
+                      href={externalIssuanceInfo?.url}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
                     >
-                      직접 발급
+                      {externalIssuanceInfo?.linkLabel}
                     </a>
-                    해서 업로드해주세요.
                   </>
                 }
               />
