@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
 import {
   AlertTriangle,
@@ -25,7 +25,7 @@ interface InsuranceCheckModalProps {
 
 type Notice = {
   kind: 'success' | 'error' | 'info';
-  message: string;
+  message: ReactNode;
 };
 
 type InsuranceDocumentType = 'registry' | 'building';
@@ -53,6 +53,11 @@ const COLORS = {
 const DOCUMENT_LABELS: Record<InsuranceDocumentType, string> = {
   registry: '등기부등본',
   building: '건축물대장',
+};
+
+const EXTERNAL_ISSUANCE_INFO: Record<InsuranceDocumentType, { linkLabel: string; url: string }> = {
+  registry: { linkLabel: '인터넷등기소에서 직접 발급하기', url: 'https://www.iros.go.kr/index.jsp' },
+  building: { linkLabel: '세움터에서 직접 발급하기', url: 'https://www.eais.go.kr/' },
 };
 
 const DOCUMENT_ISSUANCE_TYPE = {
@@ -86,6 +91,23 @@ const validateFile = (file: File) => {
 
 const getStatusLabel = (status?: IssuanceTaskStatus | null) =>
   status ? ISSUANCE_STATUS_LABELS[status] : '대기 전';
+
+const renderExternalIssuanceLink = (type: InsuranceDocumentType) => (
+  <a
+    href={EXTERNAL_ISSUANCE_INFO[type].url}
+    target="_blank"
+    rel="noopener noreferrer"
+    style={{ color: COLORS.primary, textDecoration: 'underline', fontWeight: 600 }}
+  >
+    {EXTERNAL_ISSUANCE_INFO[type].linkLabel}
+  </a>
+);
+
+const renderIssuanceFailureMessage = (type: InsuranceDocumentType, prefix: string) => (
+  <>
+    {prefix} {renderExternalIssuanceLink(type)}
+  </>
+);
 
 export default function InsuranceCheckModal({
   isOpen,
@@ -258,7 +280,10 @@ export default function InsuranceCheckModal({
         setIssuanceTimedOut((prev) => ({ ...prev, [type]: true }));
         setNotice({
           kind: 'error',
-          message: `${DOCUMENT_LABELS[type]} 발급 상태를 확인하지 못했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+          message: renderIssuanceFailureMessage(
+            type,
+            `${DOCUMENT_LABELS[type]} 발급 상태를 확인하지 못했습니다.`,
+          ),
         });
         return;
       }
@@ -266,9 +291,10 @@ export default function InsuranceCheckModal({
       if (status.status !== 'SUCCESS' || !status.file_url) {
         setNotice({
           kind: 'error',
-          message: status.error_code
-            ? `${DOCUMENT_LABELS[type]} 발급에 실패했습니다. 오류 코드: ${status.error_code}`
-            : `${DOCUMENT_LABELS[type]} 발급에 실패했습니다.`,
+          message: renderIssuanceFailureMessage(
+            type,
+            `${DOCUMENT_LABELS[type]} 발급에 실패했습니다.`,
+          ),
         });
         return;
       }
@@ -284,7 +310,10 @@ export default function InsuranceCheckModal({
         setIssuanceTimedOut((prev) => ({ ...prev, [type]: true }));
         setNotice({
           kind: 'error',
-          message: `${DOCUMENT_LABELS[type]} 발급 요청 중 오류가 발생했습니다. 재발급 버튼으로 다시 시도해 주세요.`,
+          message: renderIssuanceFailureMessage(
+            type,
+            `${DOCUMENT_LABELS[type]} 발급 요청 중 오류가 발생했습니다.`,
+          ),
         });
       }
     } finally {
