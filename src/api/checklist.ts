@@ -2,7 +2,8 @@ import { apiClient } from './index';
 import type { ScanResponse } from '../types/analysis';
 import type { ApiEnvelope } from '../types/common';
 import type {
-  InsuranceCheckResponse,
+  InsuranceAnalysisData,
+  InsuranceAnalysisRequest,
   RiskAnalysisData,
   RiskAnalysisRequest,
 } from '../types/checklist';
@@ -12,14 +13,6 @@ export type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건
 export const checklistAPI = {
   analyzeDocuments: async (_files: File[], _docType: LegacyDocumentType): Promise<ScanResponse> => {
     throw new Error('문서 분석 기능은 현재 준비 중입니다.');
-  },
-
-  checkInsurance: async (
-    _registryFile: File,
-    _buildingFile: File,
-    _deposit: number,
-  ): Promise<InsuranceCheckResponse> => {
-    throw new Error('보증보험 점검 기능은 현재 준비 중입니다.');
   },
 
   /**
@@ -41,6 +34,31 @@ export const checklistAPI = {
 
     if (response.data.data === null) {
       throw new Error('위험도 분석 응답 데이터가 비어 있습니다.');
+    }
+
+    return response.data.data;
+  },
+
+  /**
+   * 보증보험 가입 가능 여부 판정 (HUG 전세보증금반환보증 기준).
+   * - POST /nests/{nestId}/analysis/insurance
+   * - 시세·등기부 OCR·위반건축물 정보는 백엔드가 둥지 단위로 조회한다.
+   * - 다가구일 때 senior_claim_amount(원, 선순위 임차인 보증금 합계)을 선택적으로 보낼 수 있다.
+   * - 시세·OCR·건축물대장 정보가 부족하면 status=PENDING으로 반환된다.
+   */
+  analyzeInsurance: async (
+    nestId: string,
+    request: InsuranceAnalysisRequest = {},
+  ): Promise<InsuranceAnalysisData> => {
+    const response = await apiClient.post<ApiEnvelope<InsuranceAnalysisData>>(
+      `/nests/${nestId}/analysis/insurance`,
+      {
+        senior_claim_amount: request.senior_claim_amount ?? null,
+      },
+    );
+
+    if (response.data.data === null) {
+      throw new Error('보증보험 분석 응답 데이터가 비어 있습니다.');
     }
 
     return response.data.data;

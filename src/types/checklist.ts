@@ -1,5 +1,3 @@
-import type { BaseResponse } from './common';
-
 /**
  * 깡통전세 위험도 분석 — 백엔드 RiskLevelEnum과 일치.
  * 백엔드: app/models/enums.py RiskLevelEnum
@@ -54,25 +52,65 @@ export interface RiskAnalysisData {
   formula: string;
 }
 
-export interface InsuranceCheckRequest {
-  address: string;
+/**
+ * 보증보험 가입 가능 여부 판정 — 백엔드 InsuranceStatusEnum과 일치.
+ * 백엔드: app/models/enums.py InsuranceStatusEnum
+ *   ELIGIBLE   가입 가능
+ *   INELIGIBLE 가입 불가 (ineligible_reasons에 사유 포함)
+ *   PENDING    판정 보류 (시세/OCR/위반건축물 정보 부재)
+ */
+export type InsuranceStatus = 'ELIGIBLE' | 'INELIGIBLE' | 'PENDING';
+
+/**
+ * 보증보험 미충족 사유 코드 — 백엔드 IneligibleReasonData.code 와 일치.
+ * - DEPOSIT_LIMIT_EXCEEDED: 보증금 한도 초과 (수도권 7억 / 기타 5억)
+ * - COLLATERAL_RATIO_EXCEEDED: 담보인정비율 초과 (>90%)
+ * - MORTGAGE_EXCEEDED: 선순위채권비율 초과 (>60%)
+ * - ILLEGAL_BUILDING: 위반건축물 (아파트 제외)
+ * - RIGHTS_INFRINGEMENT: 권리침해 (경매/압류/가압류/가처분/가등기)
+ */
+export type InsuranceIneligibleCode =
+  | 'DEPOSIT_LIMIT_EXCEEDED'
+  | 'COLLATERAL_RATIO_EXCEEDED'
+  | 'MORTGAGE_EXCEEDED'
+  | 'ILLEGAL_BUILDING'
+  | 'RIGHTS_INFRINGEMENT';
+
+export interface IneligibleReason {
+  /** 백엔드 코드 — 신규 코드가 추가될 수 있어 union을 좁혀 받지 않는다. */
+  code: InsuranceIneligibleCode | string;
+  message: string;
+}
+
+/** POST /api/v1/nests/{nestId}/analysis/insurance 요청 본문. */
+export interface InsuranceAnalysisRequest {
+  /** 선순위 임차인 보증금 합계(원). 다가구일 때만 선택 입력. */
+  senior_claim_amount?: number | null;
+}
+
+/** InsuranceAnalysisData.analysis — 판정에 사용된 상세 분석 데이터. */
+export interface InsuranceAnalysisDetail {
   deposit: number;
-  monthlyRent?: number;
+  estimated_price: number | null;
+  region: string;
+  deposit_limit: number;
+  prior_lien_total: number;
+  prior_lien_ratio: number | null;
+  collateral_ratio: number | null;
+  is_violation_building: boolean | null;
+  has_ocr_data: boolean;
+  has_rights_infringement: boolean;
+  rights_infringement_details: string[];
 }
 
-export type InsuranceVerdict = 'PASS' | 'FAIL' | 'REVIEW_REQUIRED';
-
-export interface InsuranceCheckItem {
-  id: number;
-  question: string;
-  verdict: InsuranceVerdict;
-  reason_why: string;
-  user_id: string;
-}
-
-export interface InsuranceCheckResponse extends BaseResponse {
-  results?: InsuranceCheckItem[];
-  details?: string;
+/** POST /api/v1/nests/{nestId}/analysis/insurance 응답 데이터(BaseResponse.data). */
+export interface InsuranceAnalysisData {
+  status: InsuranceStatus;
+  /** PENDING이면 null. */
+  eligible: boolean | null;
+  ineligible_reasons: IneligibleReason[];
+  warnings: string[];
+  analysis: InsuranceAnalysisDetail;
 }
 
 export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
