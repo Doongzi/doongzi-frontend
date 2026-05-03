@@ -13,6 +13,15 @@ const RADII = WARM_THEME_RADII;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
+const hasValidPasswordFormat = (value: string) => {
+  const hasAsciiLetter = /[A-Za-z]/.test(value);
+  const hasDigit = /\d/.test(value);
+  const hasSpecial = /[^A-Za-z0-9\s]/.test(value);
+  const hasNoWhitespace = !/\s/.test(value);
+
+  return hasAsciiLetter && hasDigit && hasSpecial && hasNoWhitespace;
+};
+
 type ProfileEditModalProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -128,12 +137,16 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
       setPasswordMsg({ type: 'error', text: '모든 비밀번호 항목을 입력해 주세요.' });
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setPasswordMsg({ type: 'error', text: '새 비밀번호가 일치하지 않습니다.' });
-      return;
-    }
     if (newPassword.length < 10) {
       setPasswordMsg({ type: 'error', text: '새 비밀번호는 10자 이상이어야 합니다.' });
+      return;
+    }
+    if (!hasValidPasswordFormat(newPassword)) {
+      setPasswordMsg({ type: 'error', text: '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: '새 비밀번호가 일치하지 않습니다.' });
       return;
     }
     setIsSubmitting(true);
@@ -160,6 +173,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     if (!passwordAttempted) return COLORS.border;
     if (field === 'current' && !currentPassword.trim()) return COLORS.error;
     if (field === 'new' && !newPassword.trim()) return COLORS.error;
+    if (field === 'new' && (newPassword.length < 10 || !hasValidPasswordFormat(newPassword))) return COLORS.error;
     if (field === 'confirm' && !confirmPassword.trim()) return COLORS.error;
     if ((field === 'new' || field === 'confirm') && newPassword !== confirmPassword) return COLORS.error;
     return COLORS.border;
