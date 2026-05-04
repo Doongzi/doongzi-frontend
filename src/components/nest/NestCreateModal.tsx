@@ -700,7 +700,6 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
               justifyContent: 'center',
               padding: '24px',
             }}
-            onClick={() => { if (!isSavingNest) setShowAddressConfirm(false); }}
           >
             <div
               style={{

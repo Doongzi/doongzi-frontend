@@ -1034,7 +1034,6 @@ export default function InsuranceCheckModal({
         justifyContent: 'center',
         padding: '20px',
       }}
-      onClick={(event) => event.target === event.currentTarget && handleClose()}
     >
       <div
         style={{
