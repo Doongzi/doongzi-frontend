@@ -38,6 +38,8 @@ const hasValidPasswordFormat = (value: string) => {
   return hasAsciiLetter && hasDigit && hasSpecialCharacter && !hasWhitespace;
 };
 
+const hasValidEmailFormat = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
 const isOldEnoughToSignup = (birth: string, today = new Date()) => {
   const birthDate = new Date(`${birth}T00:00:00`);
 
@@ -180,7 +182,11 @@ export default function SignupPage() {
 
   const handleSendVerificationCode = async () => {
     if (!email.trim()) {
-      setEmailMsg({ type: 'error', text: '이메일을 먼저 입력해 주세요.' });
+      setEmailMsg({ type: 'error', text: '이메일 주소를 입력해 주세요.' });
+      return;
+    }
+    if (!hasValidEmailFormat(email.trim())) {
+      setEmailMsg({ type: 'error', text: '이메일 주소 형식을 확인해 주세요.' });
       return;
     }
 
@@ -257,13 +263,21 @@ export default function SignupPage() {
     setPasswordConfirmMsg(null);
     setSubmitMsg(null);
 
+    if (!email.trim()) {
+      setEmailMsg({ type: 'error', text: '이메일 주소를 입력해 주세요.' });
+      return false;
+    }
+    if (!hasValidEmailFormat(email.trim())) {
+      setEmailMsg({ type: 'error', text: '이메일 주소 형식을 확인해 주세요.' });
+      return false;
+    }
     if (!isEmailVerified) {
       setEmailMsg({ type: 'error', text: '이메일 인증을 먼저 완료해 주세요.' });
       return false;
     }
 
     if (!trimmedNickname) {
-      setNicknameMsg({ type: 'error', text: '닉네임을 입력해 주세요.' });
+      setNicknameMsg({ type: 'error', text: '사용할 닉네임을 입력해 주세요.' });
       return false;
     }
     if (trimmedNickname.length < 2 || trimmedNickname.length > 20) {
@@ -272,7 +286,7 @@ export default function SignupPage() {
     }
 
     if (!birth) {
-      setBirthMsg({ type: 'error', text: '생년월일을 입력해 주세요.' });
+      setBirthMsg({ type: 'error', text: '생년월일을 선택해 주세요.' });
       return false;
     }
     if (!isOldEnoughToSignup(birth)) {
@@ -281,15 +295,15 @@ export default function SignupPage() {
     }
 
     if (password.length < 10) {
-      setPasswordMsg({ type: 'error', text: '비밀번호는 10자 이상이어야 합니다.' });
+      setPasswordMsg({ type: 'error', text: '비밀번호를 10자 이상 입력해 주세요.' });
       return false;
     }
     if (!hasValidPasswordFormat(password)) {
-      setPasswordMsg({ type: 'error', text: '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.' });
+      setPasswordMsg({ type: 'error', text: '비밀번호에 영문, 숫자, 특수문자를 모두 포함해 주세요. 공백은 사용할 수 없어요.' });
       return false;
     }
     if (password !== passwordConfirm) {
-      setPasswordConfirmMsg({ type: 'error', text: '비밀번호와 비밀번호 확인이 일치하지 않습니다.' });
+      setPasswordConfirmMsg({ type: 'error', text: '입력한 비밀번호가 서로 달라요. 다시 확인해 주세요.' });
       return false;
     }
 
@@ -402,7 +416,7 @@ export default function SignupPage() {
           둥지 서비스 이용을 위해 기본 정보를 입력해 주세요.
         </p>
 
-        <form onSubmit={handleSignup}>
+        <form onSubmit={handleSignup} noValidate>
           <div style={{ marginBottom: '20px' }}>
             <label
               style={{

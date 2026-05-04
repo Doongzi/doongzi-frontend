@@ -115,7 +115,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
 
   const handleNicknameUpdate = async () => {
     const trimmed = nickname.trim();
-    if (!trimmed) { setNicknameMsg({ type: 'error', text: '닉네임을 입력해 주세요.' }); return; }
+    if (!trimmed) { setNicknameMsg({ type: 'error', text: '사용할 닉네임을 입력해 주세요.' }); return; }
     if (trimmed.length < 2) { setNicknameMsg({ type: 'error', text: '닉네임은 2자 이상 입력해 주세요.' }); return; }
     if (trimmed.length > 20) { setNicknameMsg({ type: 'error', text: '닉네임은 20자 이하로 입력해 주세요.' }); return; }
     setIsSubmitting(true);
@@ -134,19 +134,19 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const handlePasswordUpdate = async () => {
     setPasswordAttempted(true);
     if (!currentPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      setPasswordMsg({ type: 'error', text: '모든 비밀번호 항목을 입력해 주세요.' });
+      setPasswordMsg({ type: 'error', text: '현재 비밀번호와 변경할 비밀번호를 모두 입력해 주세요.' });
       return;
     }
     if (newPassword.length < 10) {
-      setPasswordMsg({ type: 'error', text: '새 비밀번호는 10자 이상이어야 합니다.' });
+      setPasswordMsg({ type: 'error', text: '비밀번호를 10자 이상 입력해 주세요.' });
       return;
     }
     if (!hasValidPasswordFormat(newPassword)) {
-      setPasswordMsg({ type: 'error', text: '비밀번호는 영문, 숫자, 특수문자를 모두 포함하고 공백이 없어야 합니다.' });
+      setPasswordMsg({ type: 'error', text: '비밀번호에 영문, 숫자, 특수문자를 모두 포함해 주세요. 공백은 사용할 수 없어요.' });
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordMsg({ type: 'error', text: '새 비밀번호가 일치하지 않습니다.' });
+      setPasswordMsg({ type: 'error', text: '입력한 비밀번호가 서로 달라요. 다시 확인해 주세요.' });
       return;
     }
     setIsSubmitting(true);
