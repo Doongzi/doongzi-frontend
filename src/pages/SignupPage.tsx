@@ -73,10 +73,10 @@ const getMaxBirthDate = () => {
   );
 };
 
-const getInputStyle = (paddingLeft = '44px'): CSSProperties => ({
+const getInputStyle = (paddingLeft = '44px', hasError = false): CSSProperties => ({
   width: '100%',
   padding: `12px 12px 12px ${paddingLeft}`,
-  border: `1px solid ${COLORS.border}`,
+  border: `1px solid ${hasError ? COLORS.error : COLORS.border}`,
   borderRadius: '8px',
   fontSize: '14px',
   outline: 'none',
@@ -147,8 +147,16 @@ export default function SignupPage() {
   const [passwordMsg, setPasswordMsg] = useState<FieldMsg>(null);
   const [passwordConfirmMsg, setPasswordConfirmMsg] = useState<FieldMsg>(null);
   const [submitMsg, setSubmitMsg] = useState<FieldMsg>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const maxBirthDate = getMaxBirthDate();
+  const hasValidPassword = password.length >= 10 && hasValidPasswordFormat(password);
+  const hasEmailError = emailMsg?.type === 'error';
+  const hasVerifyError = verifyMsg?.type === 'error';
+  const hasNicknameError = nicknameMsg?.type === 'error';
+  const hasBirthError = birthMsg?.type === 'error';
+  const hasPasswordError = submitAttempted && !hasValidPassword;
+  const hasPasswordConfirmError = submitAttempted && hasValidPassword && password !== passwordConfirm;
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -240,6 +248,7 @@ export default function SignupPage() {
   const validateBeforeSubmit = (): boolean => {
     const trimmedNickname = nickname.trim();
 
+    setSubmitAttempted(true);
     setEmailMsg(null);
     setVerifyMsg(null);
     setNicknameMsg(null);
@@ -422,12 +431,12 @@ export default function SignupPage() {
                   onChange={(event) => resetEmailVerificationState(event.target.value)}
                   placeholder="이메일을 입력해 주세요"
                   required
-                  style={getInputStyle()}
+                  style={getInputStyle('44px', hasEmailError)}
                   onFocus={(event) => {
-                    event.target.style.borderColor = COLORS.primary;
+                    event.target.style.borderColor = hasEmailError ? COLORS.error : COLORS.primary;
                   }}
                   onBlur={(event) => {
-                    event.target.style.borderColor = COLORS.border;
+                    event.target.style.borderColor = hasEmailError ? COLORS.error : COLORS.border;
                   }}
                 />
               </div>
@@ -464,7 +473,7 @@ export default function SignupPage() {
                 onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))}
                 placeholder="6자리 인증코드"
                 disabled={!isEmailCodeSent || isEmailVerified}
-                style={getInputStyle('12px')}
+                style={getInputStyle('12px', hasVerifyError)}
               />
               <button
                 type="button"
@@ -508,12 +517,12 @@ export default function SignupPage() {
                   required
                   minLength={2}
                   maxLength={20}
-                  style={getInputStyle()}
+                  style={getInputStyle('44px', hasNicknameError)}
                   onFocus={(event) => {
-                    event.target.style.borderColor = COLORS.primary;
+                    event.target.style.borderColor = hasNicknameError ? COLORS.error : COLORS.primary;
                   }}
                   onBlur={(event) => {
-                    event.target.style.borderColor = COLORS.border;
+                    event.target.style.borderColor = hasNicknameError ? COLORS.error : COLORS.border;
                   }}
                 />
               </div>
@@ -562,12 +571,12 @@ export default function SignupPage() {
                 onChange={(event) => setBirth(event.target.value)}
                 required
                 max={maxBirthDate}
-                style={getInputStyle()}
+                style={getInputStyle('44px', hasBirthError)}
                 onFocus={(event) => {
-                  event.target.style.borderColor = COLORS.primary;
+                  event.target.style.borderColor = hasBirthError ? COLORS.error : COLORS.primary;
                 }}
                 onBlur={(event) => {
-                  event.target.style.borderColor = COLORS.border;
+                  event.target.style.borderColor = hasBirthError ? COLORS.error : COLORS.border;
                 }}
               />
             </div>
@@ -606,12 +615,12 @@ export default function SignupPage() {
                   placeholder="비밀번호를 입력해 주세요"
                   required
                   minLength={10}
-                style={getInputStyle()}
+                style={getInputStyle('44px', hasPasswordError)}
                 onFocus={(event) => {
-                  event.target.style.borderColor = COLORS.primary;
+                  event.target.style.borderColor = hasPasswordError ? COLORS.error : COLORS.primary;
                 }}
                 onBlur={(event) => {
-                  event.target.style.borderColor = COLORS.border;
+                  event.target.style.borderColor = hasPasswordError ? COLORS.error : COLORS.border;
                 }}
               />
             </div>
@@ -655,12 +664,12 @@ export default function SignupPage() {
                   placeholder="비밀번호를 한 번 더 입력해 주세요"
                   required
                   minLength={10}
-                style={getInputStyle()}
+                style={getInputStyle('44px', hasPasswordConfirmError)}
                 onFocus={(event) => {
-                  event.target.style.borderColor = COLORS.primary;
+                  event.target.style.borderColor = hasPasswordConfirmError ? COLORS.error : COLORS.primary;
                 }}
                 onBlur={(event) => {
-                  event.target.style.borderColor = COLORS.border;
+                  event.target.style.borderColor = hasPasswordConfirmError ? COLORS.error : COLORS.border;
                 }}
               />
             </div>

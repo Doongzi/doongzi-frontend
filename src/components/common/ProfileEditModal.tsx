@@ -358,7 +358,11 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
             <input
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              style={{ ...inputStyle, flex: 1 }}
+              style={{
+                ...inputStyle,
+                flex: 1,
+                borderColor: nicknameMsg?.type === 'error' ? COLORS.error : COLORS.border,
+              }}
             />
             <button
               onClick={() => void handleNicknameUpdate()}

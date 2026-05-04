@@ -29,7 +29,11 @@ const parseExclusiveAreaInput = (value: string) => {
 };
 
 type EditForm = { name: string; memo: string };
-type Feedback = { kind: 'success' | 'error' | 'info'; message: string } | null;
+type Feedback = {
+  kind: 'success' | 'error' | 'info';
+  message: string;
+  target?: 'manualArea';
+} | null;
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
@@ -320,7 +324,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     setStatusMessage('');
     const parsed = parseExclusiveAreaInput(manualAreaInput);
     if (parsed == null) {
-      setAreaFeedback({ kind: 'error', message: '전용면적은 0 보다 큰 숫자여야 해요.' });
+      setAreaFeedback({ kind: 'error', message: '전용면적은 0 보다 큰 숫자여야 해요.', target: 'manualArea' });
       return;
     }
     setIsResolvingArea(true);
@@ -493,7 +497,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                           setEditForm((f) => ({ ...f, name: e.target.value }));
                           setEditNameError('');
                         }}
-                        style={inputStyle}
+                        style={{ ...inputStyle, borderColor: editNameError ? COLORS.error : COLORS.border }}
                       />
                       {editNameError && (
                         <div style={{ marginTop: '8px' }}>
@@ -550,7 +554,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                               setAreaFeedback(null);
                             }}
                             placeholder="예: 59.85"
-                            style={{ ...inputStyle, minHeight: '38px', flex: 1 }}
+                            style={{
+                              ...inputStyle,
+                              minHeight: '38px',
+                              flex: 1,
+                              borderColor: areaFeedback?.kind === 'error' && areaFeedback.target === 'manualArea'
+                                ? COLORS.error
+                                : COLORS.border,
+                            }}
                           />
                           <button
                             type="button"
