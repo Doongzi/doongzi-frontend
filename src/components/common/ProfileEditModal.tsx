@@ -390,14 +390,21 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
               <input
                 type="password"
                 value={currentPassword}
-                onChange={(e) => { setCurrentPassword(e.target.value); setWrongCurrentPassword(false); }}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setWrongCurrentPassword(false);
+                  setPasswordMsg(null);
+                }}
                 placeholder="현재 비밀번호"
                 style={{ ...inputStyle, borderColor: getPasswordBorderColor('current') }}
               />
               <input
                 type="password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  setPasswordMsg(null);
+                }}
                 placeholder="새 비밀번호 (영문/숫자/특수문자 혼합 10자 이상)"
                 style={{ ...inputStyle, borderColor: getPasswordBorderColor('new') }}
               />
@@ -405,7 +412,10 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
                 <input
                   type="password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPasswordMsg(null);
+                  }}
                   placeholder="새 비밀번호 확인"
                   style={{ ...inputStyle, flex: 1, borderColor: getPasswordBorderColor('confirm') }}
                 />
