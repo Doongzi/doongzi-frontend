@@ -268,7 +268,6 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     <>
     <div
       style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
-      onClick={() => { if (!isSubmitting) onClose(); }}
     >
       <div
         style={{ backgroundColor: COLORS.card, borderRadius: '24px', maxWidth: '480px', width: '100%', maxHeight: '85vh', overflow: 'auto', padding: '32px 28px', boxShadow: '0 24px 56px rgba(0,0,0,0.28)', position: 'relative' }}
