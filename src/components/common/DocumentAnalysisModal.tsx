@@ -666,7 +666,6 @@ function ModalShell({
         zIndex: 1000,
         padding: '20px',
       }}
-      onClick={onClose}
     >
       <div
         style={{

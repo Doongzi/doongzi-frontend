@@ -4,6 +4,7 @@ import { routes } from '../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../styles/theme';
 import { writeTermsConsent } from '../utils/termsConsent';
 import { env } from '../config/env';
+import InlineFeedback from '../components/common/InlineFeedback';
 import { authorizeWithKakao } from '../utils/kakaoAuth';
 import { authorizeWithGoogle } from '../utils/googleAuth';
 import { authorizeWithNaver } from '../utils/naverAuth';
@@ -291,22 +292,8 @@ export default function TermsPage() {
           </div>
 
           {errorMsg && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '6px',
-                marginTop: '8px',
-                padding: '10px 14px',
-                border: '1px solid rgba(180,40,40,0.18)',
-                borderRadius: '12px',
-                backgroundColor: COLORS.errorBg,
-                color: COLORS.error,
-                fontSize: '13px',
-                lineHeight: '1.6',
-              }}
-            >
-              {errorMsg}
+            <div style={{ marginTop: '8px' }}>
+              <InlineFeedback kind="error" message={errorMsg} size="md" />
             </div>
           )}
         </div>

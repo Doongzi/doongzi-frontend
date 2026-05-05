@@ -18,6 +18,7 @@ import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import { CONTRACT_TYPE_LABELS, PROPERTY_TYPE_LABELS } from '../../types/profile';
 import { formatManwonToKorean } from '../../utils/currency';
 import type { NestSummary } from '../../types/profile';
+import InlineFeedback from '../common/InlineFeedback';
 import AreaPickerModal from './AreaPickerModal';
 
 const parseExclusiveAreaInput = (value: string) => {
@@ -28,6 +29,11 @@ const parseExclusiveAreaInput = (value: string) => {
 };
 
 type EditForm = { name: string; memo: string };
+type Feedback = {
+  kind: 'success' | 'error' | 'info';
+  message: string;
+  target?: 'manualArea';
+} | null;
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
@@ -184,6 +190,8 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const [editNameError, setEditNameError] = useState('');
+  const [areaFeedback, setAreaFeedback] = useState<Feedback>(null);
   const [isResolvingArea, setIsResolvingArea] = useState(false);
   const [showAreaPicker, setShowAreaPicker] = useState(false);
   const [areaCandidates, setAreaCandidates] = useState<string[]>([]);
@@ -196,6 +204,8 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
       setIsEditing(false);
       setErrorMessage('');
       setStatusMessage('');
+      setEditNameError('');
+      setAreaFeedback(null);
       setShowDeleteConfirm(false);
       setShowAreaPicker(false);
       setAreaCandidates([]);
@@ -205,6 +215,12 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     }
     let cancelled = false;
     setLoading(true);
+    setErrorMessage('');
+    setStatusMessage('');
+    setEditNameError('');
+    setAreaFeedback(null);
+    setIsManualAreaMode(false);
+    setManualAreaInput('');
     nestsAPI.get(nestId).then((data) => {
       if (cancelled) return;
       setNest(data);
@@ -223,19 +239,23 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     setEditForm({ name: nest.name, memo: nest.memo ?? '' });
     setErrorMessage('');
     setStatusMessage('');
+    setEditNameError('');
+    setAreaFeedback(null);
     setIsEditing(true);
   };
 
   const cancelEditing = () => {
     setIsEditing(false);
     setErrorMessage('');
+    setEditNameError('');
   };
 
   const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!nest) return;
     setErrorMessage('');
-    if (!editForm.name.trim()) { setErrorMessage('둥지 이름을 입력해 주세요.'); return; }
+    setEditNameError('');
+    if (!editForm.name.trim()) { setEditNameError('둥지 이름을 입력해 주세요.'); return; }
     setIsSubmitting(true);
     try {
       const updated = await nestsAPI.update(nestId!, {
@@ -255,13 +275,9 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
 
   const refetchNest = async () => {
     if (!nestId) return;
-    try {
-      const updated = await nestsAPI.get(nestId);
-      setNest(updated);
-      onUpdated?.(updated);
-    } catch (err) {
-      setErrorMessage(formatApiError(err));
-    }
+    const updated = await nestsAPI.get(nestId);
+    setNest(updated);
+    onUpdated?.(updated);
   };
 
   const runResolveArea = async (selectedDong?: string) => {
@@ -269,14 +285,15 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
     setIsResolvingArea(true);
     setErrorMessage('');
     setStatusMessage('');
+    setAreaFeedback(null);
     try {
       const result = await nestAddressAPI.resolveArea(nestId, { selectedDong });
       if (result.exclusive_area != null) {
-        await refetchNest();
         setShowAreaPicker(false);
         setAreaCandidates([]);
         setIsManualAreaMode(false);
-        setStatusMessage('전용면적을 확인했어요.');
+        await refetchNest();
+        setAreaFeedback({ kind: 'success', message: '전용면적을 확인했어요.' });
       } else if (result.dong_candidates.length > 0) {
         setAreaCandidates(result.dong_candidates);
         setShowAreaPicker(true);
@@ -284,10 +301,10 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
         setAreaCandidates([]);
         setShowAreaPicker(false);
         setIsManualAreaMode(true);
-        setStatusMessage('자동으로 확인할 수 없어요. 전용면적을 직접 입력해 주세요.');
+        setAreaFeedback({ kind: 'info', message: '자동으로 확인할 수 없어요. 전용면적을 직접 입력해 주세요.' });
       }
     } catch (err) {
-      setErrorMessage(formatApiError(err));
+      setAreaFeedback({ kind: 'error', message: formatApiError(err) });
     } finally {
       setIsResolvingArea(false);
     }
@@ -296,28 +313,31 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
   const handleAreaPickerCancel = () => {
     setShowAreaPicker(false);
     setIsManualAreaMode(true);
-    setStatusMessage('동 선택을 취소했어요. 전용면적을 직접 입력해 주세요.');
+    setErrorMessage('');
+    setStatusMessage('');
+    setAreaFeedback({ kind: 'info', message: '동 선택을 취소했어요. 전용면적을 직접 입력해 주세요.' });
   };
 
   const handleManualAreaSave = async () => {
     if (!nestId) return;
+    setErrorMessage('');
+    setStatusMessage('');
     const parsed = parseExclusiveAreaInput(manualAreaInput);
     if (parsed == null) {
-      setErrorMessage('전용면적은 0 보다 큰 숫자여야 해요.');
+      setAreaFeedback({ kind: 'error', message: '전용면적은 0 보다 큰 숫자여야 해요.', target: 'manualArea' });
       return;
     }
     setIsResolvingArea(true);
-    setErrorMessage('');
-    setStatusMessage('');
+    setAreaFeedback(null);
     try {
       const updated = await nestsAPI.update(nestId, { exclusive_area: parsed });
       setNest(updated);
       onUpdated?.(updated);
       setIsManualAreaMode(false);
       setManualAreaInput('');
-      setStatusMessage('전용면적을 저장했어요.');
+      setAreaFeedback({ kind: 'success', message: '전용면적을 저장했어요.' });
     } catch (err) {
-      setErrorMessage(formatApiError(err));
+      setAreaFeedback({ kind: 'error', message: formatApiError(err) });
     } finally {
       setIsResolvingArea(false);
     }
@@ -415,8 +435,8 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
           )}
 
           {!loading && errorMessage && !nest && (
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <p style={{ color: COLORS.errorText, fontSize: '14px' }}>{errorMessage}</p>
+            <div style={{ padding: '40px 0' }}>
+              <InlineFeedback kind="error" message={errorMessage} size="md" />
             </div>
           )}
 
@@ -473,9 +493,17 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                       <label style={labelStyle}>둥지 이름</label>
                       <input
                         value={editForm.name}
-                        onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                        style={inputStyle}
+                        onChange={(e) => {
+                          setEditForm((f) => ({ ...f, name: e.target.value }));
+                          setEditNameError('');
+                        }}
+                        style={{ ...inputStyle, borderColor: editNameError ? COLORS.error : COLORS.border }}
                       />
+                      {editNameError && (
+                        <div style={{ marginTop: '8px' }}>
+                          <InlineFeedback kind="error" message={editNameError} size="sm" />
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label style={labelStyle}>메모</label>
@@ -487,7 +515,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                       />
                     </div>
                     {errorMessage && (
-                      <div style={{ padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
+                      <InlineFeedback kind="error" message={errorMessage} size="sm" />
                     )}
                     <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                       <button type="button" onClick={cancelEditing} disabled={isSubmitting}
@@ -521,9 +549,19 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                           <input
                             inputMode="decimal"
                             value={manualAreaInput}
-                            onChange={(e) => setManualAreaInput(e.target.value)}
+                            onChange={(e) => {
+                              setManualAreaInput(e.target.value);
+                              setAreaFeedback(null);
+                            }}
                             placeholder="예: 59.85"
-                            style={{ ...inputStyle, minHeight: '38px', flex: 1 }}
+                            style={{
+                              ...inputStyle,
+                              minHeight: '38px',
+                              flex: 1,
+                              borderColor: areaFeedback?.kind === 'error' && areaFeedback.target === 'manualArea'
+                                ? COLORS.error
+                                : COLORS.border,
+                            }}
                           />
                           <button
                             type="button"
@@ -535,7 +573,7 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                           </button>
                           <button
                             type="button"
-                            onClick={() => { setIsManualAreaMode(false); setManualAreaInput(''); setErrorMessage(''); }}
+                            onClick={() => { setIsManualAreaMode(false); setManualAreaInput(''); setErrorMessage(''); setAreaFeedback(null); }}
                             disabled={isResolvingArea}
                             style={{ minHeight: '38px', padding: '0 12px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                           >
@@ -554,12 +592,17 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                           </button>
                           <button
                             type="button"
-                            onClick={() => { setIsManualAreaMode(true); setErrorMessage(''); setStatusMessage(''); }}
+                            onClick={() => { setIsManualAreaMode(true); setErrorMessage(''); setStatusMessage(''); setAreaFeedback(null); }}
                             disabled={isResolvingArea}
                             style={{ minHeight: '38px', padding: '0 12px', borderRadius: RADII.md, border: `1px solid ${COLORS.border}`, backgroundColor: COLORS.card, color: COLORS.textMain, fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                           >
                             직접 입력
                           </button>
+                        </div>
+                      )}
+                      {areaFeedback && (
+                        <div style={{ marginTop: '8px' }}>
+                          <InlineFeedback kind={areaFeedback.kind} message={areaFeedback.message} size="sm" />
                         </div>
                       )}
                     </div>
@@ -575,7 +618,14 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 )}
 
                 {statusMessage && !isEditing && (
-                  <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.successBg, color: COLORS.successText, fontSize: '12px' }}>{statusMessage}</div>
+                  <div style={{ marginTop: '10px' }}>
+                    <InlineFeedback kind="success" message={statusMessage} size="sm" />
+                  </div>
+                )}
+                {errorMessage && !isEditing && (
+                  <div style={{ marginTop: '10px' }}>
+                    <InlineFeedback kind="error" message={errorMessage} size="sm" />
+                  </div>
                 )}
               </div>
 
@@ -604,9 +654,6 @@ export default function NestDetailModal({ isOpen, nestId, onClose, onDeleted, on
                 </div>
               </div>
 
-              {errorMessage && !isEditing && (
-                <div style={{ marginTop: '10px', padding: '10px 14px', borderRadius: RADII.md, backgroundColor: COLORS.errorBg, color: COLORS.errorText, fontSize: '12px' }}>{errorMessage}</div>
-              )}
             </>
           )}
         </div>

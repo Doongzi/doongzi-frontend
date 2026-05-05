@@ -6,11 +6,21 @@ import { useAuth } from '../../context/AuthContext';
 import { WARM_THEME_COLORS, WARM_THEME_RADII } from '../../styles/theme';
 import type { UserProfile } from '../../types/profile';
 import ConfirmModal from './ConfirmModal';
+import InlineFeedback from './InlineFeedback';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const hasValidPasswordFormat = (value: string) => {
+  const hasAsciiLetter = /[A-Za-z]/.test(value);
+  const hasDigit = /\d/.test(value);
+  const hasSpecial = /[^A-Za-z0-9\s]/.test(value);
+  const hasNoWhitespace = !/\s/.test(value);
+
+  return hasAsciiLetter && hasDigit && hasSpecial && hasNoWhitespace;
+};
 
 type ProfileEditModalProps = {
   isOpen: boolean;
@@ -105,7 +115,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
 
   const handleNicknameUpdate = async () => {
     const trimmed = nickname.trim();
-    if (!trimmed) { setNicknameMsg({ type: 'error', text: '닉네임을 입력해 주세요.' }); return; }
+    if (!trimmed) { setNicknameMsg({ type: 'error', text: '사용할 닉네임을 입력해 주세요.' }); return; }
     if (trimmed.length < 2) { setNicknameMsg({ type: 'error', text: '닉네임은 2자 이상 입력해 주세요.' }); return; }
     if (trimmed.length > 20) { setNicknameMsg({ type: 'error', text: '닉네임은 20자 이하로 입력해 주세요.' }); return; }
     setIsSubmitting(true);
@@ -124,15 +134,19 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   const handlePasswordUpdate = async () => {
     setPasswordAttempted(true);
     if (!currentPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      setPasswordMsg({ type: 'error', text: '모든 비밀번호 항목을 입력해 주세요.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordMsg({ type: 'error', text: '새 비밀번호가 일치하지 않습니다.' });
+      setPasswordMsg({ type: 'error', text: '현재 비밀번호와 변경할 비밀번호를 모두 입력해 주세요.' });
       return;
     }
     if (newPassword.length < 10) {
-      setPasswordMsg({ type: 'error', text: '새 비밀번호는 10자 이상이어야 합니다.' });
+      setPasswordMsg({ type: 'error', text: '비밀번호를 10자 이상 입력해 주세요.' });
+      return;
+    }
+    if (!hasValidPasswordFormat(newPassword)) {
+      setPasswordMsg({ type: 'error', text: '비밀번호에 영문, 숫자, 특수문자를 모두 포함해 주세요. 공백은 사용할 수 없어요.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: '입력한 비밀번호가 서로 달라요. 다시 확인해 주세요.' });
       return;
     }
     setIsSubmitting(true);
@@ -159,6 +173,7 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     if (!passwordAttempted) return COLORS.border;
     if (field === 'current' && !currentPassword.trim()) return COLORS.error;
     if (field === 'new' && !newPassword.trim()) return COLORS.error;
+    if (field === 'new' && (newPassword.length < 10 || !hasValidPasswordFormat(newPassword))) return COLORS.error;
     if (field === 'confirm' && !confirmPassword.trim()) return COLORS.error;
     if ((field === 'new' || field === 'confirm') && newPassword !== confirmPassword) return COLORS.error;
     return COLORS.border;
@@ -244,15 +259,8 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
   };
 
   const renderMsg = (msg: SectionMsg) => msg && (
-    <div style={{
-      marginTop: '10px',
-      padding: '10px 14px',
-      borderRadius: RADII.md,
-      backgroundColor: msg.type === 'error' ? COLORS.errorBg : COLORS.successBg,
-      color: msg.type === 'error' ? COLORS.errorText : COLORS.successText,
-      fontSize: '13px',
-    }}>
-      {msg.text}
+    <div style={{ marginTop: '10px' }}>
+      <InlineFeedback kind={msg.type} message={msg.text} size="md" />
     </div>
   );
 
@@ -260,7 +268,6 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
     <>
     <div
       style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}
-      onClick={() => { if (!isSubmitting) onClose(); }}
     >
       <div
         style={{ backgroundColor: COLORS.card, borderRadius: '24px', maxWidth: '480px', width: '100%', maxHeight: '85vh', overflow: 'auto', padding: '32px 28px', boxShadow: '0 24px 56px rgba(0,0,0,0.28)', position: 'relative' }}
@@ -350,7 +357,11 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
             <input
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              style={{ ...inputStyle, flex: 1 }}
+              style={{
+                ...inputStyle,
+                flex: 1,
+                borderColor: nicknameMsg?.type === 'error' ? COLORS.error : COLORS.border,
+              }}
             />
             <button
               onClick={() => void handleNicknameUpdate()}
@@ -382,14 +393,21 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
               <input
                 type="password"
                 value={currentPassword}
-                onChange={(e) => { setCurrentPassword(e.target.value); setWrongCurrentPassword(false); }}
+                onChange={(e) => {
+                  setCurrentPassword(e.target.value);
+                  setWrongCurrentPassword(false);
+                  setPasswordMsg(null);
+                }}
                 placeholder="현재 비밀번호"
                 style={{ ...inputStyle, borderColor: getPasswordBorderColor('current') }}
               />
               <input
                 type="password"
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  setPasswordMsg(null);
+                }}
                 placeholder="새 비밀번호 (영문/숫자/특수문자 혼합 10자 이상)"
                 style={{ ...inputStyle, borderColor: getPasswordBorderColor('new') }}
               />
@@ -397,7 +415,10 @@ export default function ProfileEditModal({ isOpen, onClose, onProfileUpdated }: 
                 <input
                   type="password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPasswordMsg(null);
+                  }}
                   placeholder="새 비밀번호 확인"
                   style={{ ...inputStyle, flex: 1, borderColor: getPasswordBorderColor('confirm') }}
                 />
