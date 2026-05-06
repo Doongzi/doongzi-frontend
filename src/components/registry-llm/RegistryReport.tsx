@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -46,8 +46,83 @@ const LANDLORD_FIELD_ORDER = [
   '주소',
 ];
 
-const OWNERSHIP_ISSUE_KEYS = ['가압류', '압류', '가등기', '환매특약', '가처분', '질권'];
-const RIGHT_ISSUE_KEYS = ['근저당권', '신탁등기', '전세권', '지상권', '구분지상권', '지역권'];
+type HouseInfoMeta = {
+  key: string;
+  label: string;
+  description: string;
+};
+
+const OWNERSHIP_ISSUE_METAS: HouseInfoMeta[] = [
+  {
+    key: '가압류',
+    label: '가압류',
+    description: '채권자가 돈을 받기 위해 재산 처분을 임시로 막아 둔 상태입니다.',
+  },
+  {
+    key: '압류',
+    label: '압류',
+    description: '국가나 채권자가 강제집행을 위해 재산 처분을 제한한 상태입니다.',
+  },
+  {
+    key: '가등기',
+    label: '가등기',
+    description: '소유권 이전이나 담보 설정을 나중에 주장하기 위해 미리 해 둔 등기입니다.',
+  },
+  {
+    key: '환매특약',
+    label: '환매특약',
+    description: '매도인이 일정 조건에서 다시 사 갈 수 있도록 둔 약정입니다.',
+  },
+  {
+    key: '가처분',
+    label: '가처분',
+    description: '권리 다툼 중 임시로 처분이나 변경을 막는 조치입니다.',
+  },
+  {
+    key: '질권',
+    label: '질권',
+    description: '채권 담보를 위해 특정 권리를 잡아 두는 담보권입니다.',
+  },
+];
+
+const RIGHT_ISSUE_METAS: HouseInfoMeta[] = [
+  {
+    key: '근저당권',
+    label: '근저당권',
+    description: '대출 등 채무를 담보하기 위해 부동산에 설정된 권리입니다.',
+  },
+  {
+    key: '신탁등기',
+    label: '신탁등기',
+    description: '부동산의 관리·처분 권한이 신탁회사에 맡겨진 상태입니다.',
+  },
+  {
+    key: '전세권',
+    label: '전세권',
+    description: '전세금을 담보로 등기된 사용·우선변제 권리입니다.',
+  },
+  {
+    key: '지상권',
+    label: '지상권',
+    description: '다른 사람의 토지 위 건물 등을 소유하기 위한 권리입니다.',
+  },
+  {
+    key: '구분지상권',
+    label: '구분지상권',
+    description: '토지의 위아래 일부 공간을 나누어 사용하는 권리입니다.',
+  },
+  {
+    key: '지역권',
+    label: '지역권',
+    description: '한 토지가 다른 토지의 편익을 위해 이용되는 권리입니다.',
+  },
+];
+
+const AUCTION_META: HouseInfoMeta = {
+  key: '경매공매내역',
+  label: '경매·공매',
+  description: '채무 변제 등을 위해 부동산이 강제 매각 절차에 들어갔는지 확인합니다.',
+};
 
 const MONEY_KEYWORDS = ['금액', '보증금', '채권최고액', '청구금액', '전세금', '합계'];
 
@@ -227,6 +302,26 @@ const compactCardStyle: CSSProperties = {
   borderRadius: RADII.md,
   backgroundColor: REPORT.panel,
   padding: '11px 13px',
+};
+
+const tabListStyle: CSSProperties = {
+  display: 'grid',
+  gap: 10,
+  gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))',
+};
+
+const selectedPanelStyle: CSSProperties = {
+  ...cardStyle,
+  display: 'grid',
+  gap: 12,
+  backgroundColor: REPORT.panel,
+};
+
+const emptyPanelStyle: CSSProperties = {
+  ...selectedPanelStyle,
+  alignItems: 'center',
+  minHeight: 96,
+  color: COLORS.textSub,
 };
 
 function SectionHeader({
@@ -597,7 +692,19 @@ function getReportState(payload: RawRecord): ReportState {
   };
 }
 
-function ReportSummaryTile({ title, payload }: { title: string; payload: RawRecord }) {
+function ReportSummaryTile({
+  title,
+  description,
+  payload,
+  selected = false,
+  onSelect,
+}: {
+  title: string;
+  description?: string;
+  payload: RawRecord;
+  selected?: boolean;
+  onSelect?: () => void;
+}) {
   const state = getReportState(payload);
   const bg = state.hasCurrentRisk
     ? REPORT.danger
@@ -609,11 +716,23 @@ function ReportSummaryTile({ title, payload }: { title: string; payload: RawReco
     : state.hasCanceledHistory
       ? COLORS.primary
       : REPORT.line;
+  const isInactive = state.isQuiet;
+  const canSelect = !isInactive;
 
   return (
-    <div
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      aria-disabled={isInactive}
+      title={description}
+      onClick={() => {
+        if (canSelect) onSelect?.();
+      }}
       style={{
         border: `1px solid ${borderColor}`,
+        outline: selected ? `2px solid ${state.tone.fg}` : 'none',
+        outlineOffset: selected ? 2 : 0,
         borderRadius: RADII.md,
         backgroundColor: bg,
         padding: '14px 15px',
@@ -622,6 +741,11 @@ function ReportSummaryTile({ title, payload }: { title: string; payload: RawReco
         alignContent: 'space-between',
         gap: 12,
         minWidth: 0,
+        width: '100%',
+        textAlign: 'left',
+        font: 'inherit',
+        cursor: canSelect ? 'pointer' : 'help',
+        opacity: isInactive ? 0.58 : 1,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -646,11 +770,21 @@ function ReportSummaryTile({ title, payload }: { title: string; payload: RawReco
         {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
         {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
       </div>
-    </div>
+    </button>
   );
 }
 
-function ReportItem({ title, payload }: { title: string; payload: RawRecord | null }) {
+function ReportItem({
+  title,
+  payload,
+  framed = true,
+  showDescription = true,
+}: {
+  title: string;
+  payload: RawRecord | null;
+  framed?: boolean;
+  showDescription?: boolean;
+}) {
   if (!payload || !hasMeaningfulValue(payload)) return null;
 
   const state = getReportState(payload);
@@ -660,7 +794,7 @@ function ReportItem({ title, payload }: { title: string; payload: RawRecord | nu
     return (
       <div
         style={{
-          ...compactCardStyle,
+          ...(framed ? compactCardStyle : {}),
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -693,11 +827,23 @@ function ReportItem({ title, payload }: { title: string; payload: RawRecord | nu
   return (
     <div
       style={{
-        ...cardStyle,
+        ...(framed ? cardStyle : {}),
         display: 'grid',
         gap: 12,
-        backgroundColor: state.hasCurrentRisk ? REPORT.danger : state.hasCanceledHistory ? REPORT.caution : COLORS.bg,
-        borderColor: state.hasCurrentRisk ? COLORS.error : state.hasCanceledHistory ? COLORS.primary : REPORT.line,
+        backgroundColor: framed
+          ? state.hasCurrentRisk
+            ? REPORT.danger
+            : state.hasCanceledHistory
+              ? REPORT.caution
+              : COLORS.bg
+          : undefined,
+        borderColor: framed
+          ? state.hasCurrentRisk
+            ? COLORS.error
+            : state.hasCanceledHistory
+              ? COLORS.primary
+              : REPORT.line
+          : undefined,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -721,7 +867,7 @@ function ReportItem({ title, payload }: { title: string; payload: RawRecord | nu
         </div>
       ) : null}
 
-      {state.description ? (
+      {showDescription && state.description ? (
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: COLORS.textSub }}>
           {state.description}
         </p>
@@ -766,50 +912,78 @@ function DisputeSection({ record }: { record: RawRecord | null }) {
 function HouseInfoGroup({
   title,
   payload,
-  keys,
+  metas,
 }: {
   title: string;
   payload: RawRecord | null;
-  keys: string[];
+  metas: HouseInfoMeta[];
 }) {
-  if (!payload || !hasMeaningfulValue(payload)) return null;
-
-  const entries = keys
-    .map((key) => [key, getRecord(payload, key)] as const)
-    .filter((entry): entry is readonly [string, RawRecord] => Boolean(entry[1]));
-
-  if (entries.length === 0) return null;
-
-  const detailedEntries = entries.filter(([, item]) => {
-    const state = getReportState(item);
-    return !state.isQuiet;
-  });
+  const entries = useMemo(
+    () =>
+      metas.map((meta) => {
+        const item = payload ? getRecord(payload, meta.key) : null;
+        const reportPayload = item ?? { 건수: 0 };
+        return {
+          ...meta,
+          payload: reportPayload,
+          state: getReportState(reportPayload),
+        };
+      }),
+    [metas, payload],
+  );
+  const initialSelectedKey =
+    entries.find(({ state }) => !state.isQuiet)?.key ?? entries[0]?.key ?? '';
+  const [selectedKey, setSelectedKey] = useState(initialSelectedKey);
+  const selectedEntry =
+    entries.find(({ key }) => key === selectedKey) ??
+    entries.find(({ state }) => !state.isQuiet) ??
+    entries[0];
+  const selectedDescription = selectedEntry
+    ? selectedEntry.state.description ?? selectedEntry.description
+    : null;
 
   return (
     <div
       style={{
         display: 'grid',
-        gap: detailedEntries.length > 0 ? 16 : 0,
+        gap: 16,
       }}
     >
       <h3 style={subTitleStyle}>{title}</h3>
-      <div
-        style={{
-          display: 'grid',
-          gap: 10,
-          gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))',
-        }}
-      >
-        {entries.map(([key, item]) => (
-          <ReportSummaryTile key={key} title={key} payload={item} />
+      <div role="tablist" aria-label={title} style={tabListStyle}>
+        {entries.map((entry) => (
+          <ReportSummaryTile
+            key={entry.key}
+            title={entry.label}
+            description={entry.state.description ?? entry.description}
+            payload={entry.payload}
+            selected={selectedEntry?.key === entry.key}
+            onSelect={() => setSelectedKey(entry.key)}
+          />
         ))}
       </div>
-      {detailedEntries.length > 0 ? (
-        <div style={{ display: 'grid', gap: 10 }}>
-          <h4 style={{ ...subTitleStyle, margin: 0 }}>상세 내역</h4>
-          {detailedEntries.map(([key, item]) => (
-            <ReportItem key={key} title={key} payload={item} />
-          ))}
+      {selectedEntry ? (
+        <div style={selectedEntry.state.isQuiet ? emptyPanelStyle : selectedPanelStyle}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <h4 style={{ ...subTitleStyle, margin: 0 }}>{selectedEntry.label} 상세 내역</h4>
+            {selectedDescription ? (
+              <span style={{ fontSize: 13, lineHeight: 1.65, color: COLORS.textSub, maxWidth: 620 }}>
+                {selectedDescription}
+              </span>
+            ) : null}
+          </div>
+          {selectedEntry.state.isQuiet ? (
+            <span style={{ fontSize: 14, lineHeight: 1.7, fontWeight: 700 }}>
+              확인된 내역 없음
+            </span>
+          ) : (
+            <ReportItem
+              title={selectedEntry.label}
+              payload={selectedEntry.payload}
+              framed={false}
+              showDescription={false}
+            />
+          )}
         </div>
       ) : null}
     </div>
@@ -822,9 +996,11 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
   const ownershipIssues = getRecord(record, '소유권침해내역');
   const rights = getRecord(record, '소유권외권리사항');
   const auction = getRecord(record, '경매공매내역');
+  const auctionPayload = auction ?? { 건수: 0 };
+  const auctionState = getReportState(auctionPayload);
   const issueRecords = [
-    ...OWNERSHIP_ISSUE_KEYS.map((key) => (ownershipIssues ? getRecord(ownershipIssues, key) : null)),
-    ...RIGHT_ISSUE_KEYS.map((key) => (rights ? getRecord(rights, key) : null)),
+    ...OWNERSHIP_ISSUE_METAS.map(({ key }) => (ownershipIssues ? getRecord(ownershipIssues, key) : null)),
+    ...RIGHT_ISSUE_METAS.map(({ key }) => (rights ? getRecord(rights, key) : null)),
     auction,
   ].filter((item): item is RawRecord => Boolean(item));
   const activeIssueCount = issueRecords
@@ -846,14 +1022,39 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
         }
       />
       <div style={{ display: 'grid', gap: 18 }}>
-        <HouseInfoGroup title="소유권 침해 내역" payload={ownershipIssues} keys={OWNERSHIP_ISSUE_KEYS} />
-        <HouseInfoGroup title="소유권 외 권리사항" payload={rights} keys={RIGHT_ISSUE_KEYS} />
-        {auction ? (
-          <div>
-            <h3 style={subTitleStyle}>경매·공매 내역</h3>
-            <ReportItem title="경매공매내역" payload={auction} />
+        <HouseInfoGroup title="소유권 침해 내역" payload={ownershipIssues} metas={OWNERSHIP_ISSUE_METAS} />
+        <HouseInfoGroup title="소유권 외 권리사항" payload={rights} metas={RIGHT_ISSUE_METAS} />
+        <div style={{ display: 'grid', gap: 16 }}>
+          <h3 style={subTitleStyle}>경매·공매 내역</h3>
+          <div role="tablist" aria-label="경매·공매 내역" style={tabListStyle}>
+            <ReportSummaryTile
+              title={AUCTION_META.label}
+              description={auctionState.description ?? AUCTION_META.description}
+              payload={auctionPayload}
+              selected
+            />
           </div>
-        ) : null}
+          <div style={auctionState.isQuiet ? emptyPanelStyle : selectedPanelStyle}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <h4 style={{ ...subTitleStyle, margin: 0 }}>{AUCTION_META.label} 상세 내역</h4>
+              <span style={{ fontSize: 13, lineHeight: 1.65, color: COLORS.textSub, maxWidth: 620 }}>
+                {auctionState.description ?? AUCTION_META.description}
+              </span>
+            </div>
+            {auctionState.isQuiet ? (
+              <span style={{ fontSize: 14, lineHeight: 1.7, fontWeight: 700 }}>
+                확인된 내역 없음
+              </span>
+            ) : (
+              <ReportItem
+                title={AUCTION_META.label}
+                payload={auctionPayload}
+                framed={false}
+                showDescription={false}
+              />
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
