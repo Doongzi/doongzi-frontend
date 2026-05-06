@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -166,6 +166,11 @@ const formatValue = (key: string, value: unknown): string | null => {
   return asString(value);
 };
 
+const formatLabel = (label: string) =>
+  label
+    .replace(/_m2\b/g, '(m²)')
+    .replace(/_/g, ' ');
+
 const hasMeaningfulValue = (value: unknown): boolean => {
   if (value === null || value === undefined) return false;
   if (typeof value === 'string') return Boolean(asString(value));
@@ -216,16 +221,20 @@ const TONE = {
 
 const RISK_LEVEL: Record<string, { tone: Tone; label: string }> = {
   안전: { tone: TONE.safe, label: '안전' },
+  정상: { tone: TONE.safe, label: '정상' },
+  완료: { tone: TONE.safe, label: '완료' },
   주의: { tone: TONE.caution, label: '주의' },
   위험: { tone: TONE.danger, label: '위험' },
   매우위험: { tone: TONE.danger, label: '매우 위험' },
+  정보: { tone: TONE.info, label: '정보' },
+  확인필요: { tone: TONE.info, label: '확인 필요' },
 };
 
 const CONTRACT_VERDICT: Record<string, { tone: Tone; label: string }> = {
   계약가능: { tone: TONE.safe, label: '계약 가능' },
   주의후계약: { tone: TONE.caution, label: '주의 후 계약' },
   계약보류: { tone: TONE.danger, label: '계약 보류' },
-  계약불가: { tone: TONE.danger, label: '계약 불가' },
+  계약불가: { tone: TONE.danger, label: '계약 중단 권장' },
 };
 
 const sectionStyle: CSSProperties = {
@@ -263,7 +272,7 @@ const sectionTitleRowStyle: CSSProperties = {
 
 const sectionHeadingStyle: CSSProperties = {
   margin: 0,
-  fontSize: 20,
+  fontSize: 22,
   lineHeight: 1.35,
   fontWeight: 900,
   color: COLORS.textMain,
@@ -271,8 +280,8 @@ const sectionHeadingStyle: CSSProperties = {
 
 const sectionDescriptionStyle: CSSProperties = {
   margin: 0,
-  fontSize: 13,
-  lineHeight: 1.65,
+  fontSize: 14,
+  lineHeight: 1.7,
   color: COLORS.textSub,
 };
 
@@ -283,10 +292,19 @@ const sectionMetaStyle: CSSProperties = {
   flexWrap: 'wrap',
 };
 
-const subTitleStyle: CSSProperties = {
-  margin: '0 0 10px',
-  fontSize: 13,
-  fontWeight: 800,
+const groupTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 19,
+  lineHeight: 1.4,
+  fontWeight: 900,
+  color: COLORS.textMain,
+};
+
+const detailTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 16,
+  lineHeight: 1.45,
+  fontWeight: 900,
   color: COLORS.textMain,
 };
 
@@ -313,7 +331,7 @@ const tabListStyle: CSSProperties = {
 const selectedPanelStyle: CSSProperties = {
   ...cardStyle,
   display: 'grid',
-  gap: 12,
+  gap: 14,
   backgroundColor: REPORT.panel,
 };
 
@@ -322,6 +340,24 @@ const emptyPanelStyle: CSSProperties = {
   alignItems: 'center',
   minHeight: 96,
   color: COLORS.textSub,
+};
+
+const tooltipStyle: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  bottom: 'calc(100% + 8px)',
+  zIndex: 20,
+  width: 'min(420px, calc(100vw - 64px))',
+  padding: '14px 16px',
+  borderRadius: RADII.md,
+  border: `1px solid ${REPORT.line}`,
+  backgroundColor: COLORS.card,
+  boxShadow: SHADOWS.card,
+  color: COLORS.textMain,
+  fontSize: 15,
+  fontWeight: 700,
+  lineHeight: 1.7,
+  pointerEvents: 'none',
 };
 
 function SectionHeader({
@@ -374,7 +410,7 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
         color: tone.fg,
         padding: '5px 11px',
         borderRadius: RADII.pill,
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: 800,
         whiteSpace: 'nowrap',
       }}
@@ -396,12 +432,12 @@ function Field({ label, value, wide = false }: { label: string; value: ReactNode
         gridColumn: wide ? '1 / -1' : undefined,
       }}
     >
-      <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub }}>
-        {label.replace(/_/g, ' ')}
+      <span style={{ fontSize: 13, fontWeight: 800, color: COLORS.textSub }}>
+        {formatLabel(label)}
       </span>
       <span
         style={{
-          fontSize: 15,
+          fontSize: 16,
           lineHeight: 1.55,
           color: COLORS.textMain,
           fontWeight: 800,
@@ -474,13 +510,82 @@ function RecordList({ items }: { items: unknown[] }) {
         if (!display) return null;
         return (
           <li key={index} style={cardStyle}>
-            <span style={{ fontSize: 13, lineHeight: 1.7, color: COLORS.textMain }}>
+            <span style={{ fontSize: 14, lineHeight: 1.75, color: COLORS.textMain }}>
               {display}
             </span>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function SummaryList({
+  title,
+  items,
+  valueKey,
+  detailKey,
+}: {
+  title: string;
+  items: unknown[];
+  valueKey: string;
+  detailKey: string;
+}) {
+  const visibleItems = getRenderableItems(items);
+  if (visibleItems.length === 0) return null;
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <h3 style={groupTitleStyle}>{title}</h3>
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 8 }}>
+        {visibleItems.map((item, index) => {
+          if (!isRecord(item)) {
+            const display = asString(item);
+            if (!display) return null;
+            return (
+              <li key={index} style={compactCardStyle}>
+                <span style={{ fontSize: 14, lineHeight: 1.75, color: COLORS.textMain }}>
+                  {display}
+                </span>
+              </li>
+            );
+          }
+
+          const titleText =
+            asString(item[valueKey]) ??
+            asString(item['분류']) ??
+            asString(item['항목']) ??
+            asString(item['제목']);
+          const bodyText =
+            asString(item[detailKey]) ??
+            asString(item['내용']) ??
+            asString(item['상세']) ??
+            asString(item['설명']);
+          const level = asString(item['위험등급']) ?? asString(item['상태']);
+          const meta = level ? RISK_LEVEL[normalizeKey(level)] ?? RISK_LEVEL[level] : null;
+
+          if (!titleText && !bodyText && !meta) return null;
+
+          return (
+            <li key={index} style={compactCardStyle}>
+              <div style={{ display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {titleText ? (
+                    <strong style={{ fontSize: 15, lineHeight: 1.45, color: COLORS.textMain }}>{titleText}</strong>
+                  ) : null}
+                  {meta ? <Badge tone={meta.tone}>{meta.label}</Badge> : null}
+                </div>
+                {bodyText ? (
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: COLORS.textMain }}>
+                    {bodyText}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -496,8 +601,20 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
   const oneLine = asString(summary['한줄요약']);
   const description = asString(summary['설명']);
   const seniorDebt = formatKrw(summary['선순위채권합계']);
+  const cautionItems = Array.isArray(summary['주의사항']) ? summary['주의사항'] : [];
+  const checkItems = Array.isArray(summary['체크리스트']) ? summary['체크리스트'] : [];
 
-  if (!risk && !verdict && !oneLine && !description && !seniorDebt) return null;
+  if (
+    !risk &&
+    !verdict &&
+    !oneLine &&
+    !description &&
+    !seniorDebt &&
+    cautionItems.length === 0 &&
+    checkItems.length === 0
+  ) {
+    return null;
+  }
 
   return (
     <section
@@ -549,8 +666,8 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
                 padding: '8px 13px',
               }}
             >
-              <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub }}>선순위채권합계</span>
-              <strong style={{ fontSize: 15, color: COLORS.textMain }}>{seniorDebt}</strong>
+              <span style={{ fontSize: 13, fontWeight: 800, color: COLORS.textSub }}>선순위채권합계</span>
+              <strong style={{ fontSize: 17, color: COLORS.textMain }}>{seniorDebt}</strong>
             </div>
           ) : null}
         </div>
@@ -566,7 +683,7 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
             <p
               style={{
                 margin: 0,
-                fontSize: 26,
+                fontSize: 28,
                 fontWeight: 900,
                 lineHeight: 1.35,
                 color: COLORS.textMain,
@@ -581,7 +698,7 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
           <p
             style={{
               margin: 0,
-              fontSize: 15,
+              fontSize: 16,
               lineHeight: 1.85,
               color: COLORS.textMain,
               whiteSpace: 'pre-wrap',
@@ -590,6 +707,29 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
           >
             {description}
           </p>
+        ) : null}
+
+        {cautionItems.length > 0 || checkItems.length > 0 ? (
+          <div
+            style={{
+              display: 'grid',
+              gap: 14,
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            }}
+          >
+            <SummaryList
+              title="핵심 위험"
+              items={cautionItems}
+              valueKey="분류"
+              detailKey="내용"
+            />
+            <SummaryList
+              title="다음 행동"
+              items={checkItems}
+              valueKey="항목"
+              detailKey="상세"
+            />
+          </div>
         ) : null}
       </div>
     </section>
@@ -646,7 +786,7 @@ function LandlordSection({ record }: { record: RawRecord | null }) {
         <RecordGrid record={record} order={LANDLORD_FIELD_ORDER} exclude={['공유자목록']} />
         {coOwners.length > 0 ? (
           <div>
-            <h3 style={subTitleStyle}>공유자 목록</h3>
+            <h3 style={groupTitleStyle}>공유자 목록</h3>
             <RecordList items={coOwners} />
           </div>
         ) : null}
@@ -705,6 +845,8 @@ function ReportSummaryTile({
   selected?: boolean;
   onSelect?: () => void;
 }) {
+  const tooltipId = useId();
+  const [showTooltip, setShowTooltip] = useState(false);
   const state = getReportState(payload);
   const bg = state.hasCurrentRisk
     ? REPORT.danger
@@ -720,57 +862,71 @@ function ReportSummaryTile({
   const canSelect = !isInactive;
 
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={selected}
-      aria-disabled={isInactive}
-      title={description}
-      onClick={() => {
-        if (canSelect) onSelect?.();
-      }}
-      style={{
-        border: `1px solid ${borderColor}`,
-        outline: selected ? `2px solid ${state.tone.fg}` : 'none',
-        outlineOffset: selected ? 2 : 0,
-        borderRadius: RADII.md,
-        backgroundColor: bg,
-        padding: '14px 15px',
-        minHeight: 92,
-        display: 'grid',
-        alignContent: 'space-between',
-        gap: 12,
-        minWidth: 0,
-        width: '100%',
-        textAlign: 'left',
-        font: 'inherit',
-        cursor: canSelect ? 'pointer' : 'help',
-        opacity: isInactive ? 0.58 : 1,
-      }}
+    <div
+      style={{ position: 'relative', minWidth: 0 }}
+      onMouseEnter={() => setShowTooltip(Boolean(description))}
+      onMouseLeave={() => setShowTooltip(false)}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-        {state.hasCurrentRisk ? (
-          <AlertTriangle size={16} color={COLORS.error} />
-        ) : (
-          <CheckCircle2 size={16} color={state.hasCanceledHistory ? COLORS.primary : TONE.safe.fg} />
-        )}
-        <strong
-          style={{
-            fontSize: 15,
-            color: COLORS.textMain,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {title}
-        </strong>
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
-        {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
-      </div>
-    </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={selected}
+        aria-disabled={isInactive}
+        aria-describedby={showTooltip && description ? tooltipId : undefined}
+        onFocus={() => setShowTooltip(Boolean(description))}
+        onBlur={() => setShowTooltip(false)}
+        onClick={() => {
+          if (canSelect) onSelect?.();
+        }}
+        style={{
+          border: `1px solid ${borderColor}`,
+          outline: selected ? `2px solid ${state.tone.fg}` : 'none',
+          outlineOffset: selected ? 2 : 0,
+          borderRadius: RADII.md,
+          backgroundColor: bg,
+          padding: '16px 17px',
+          minHeight: 104,
+          display: 'grid',
+          alignContent: 'space-between',
+          gap: 12,
+          minWidth: 0,
+          width: '100%',
+          textAlign: 'left',
+          font: 'inherit',
+          cursor: canSelect ? 'pointer' : 'help',
+          opacity: isInactive ? 0.58 : 1,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          {state.hasCurrentRisk ? (
+            <AlertTriangle size={16} color={COLORS.error} />
+          ) : (
+            <CheckCircle2 size={16} color={state.hasCanceledHistory ? COLORS.primary : TONE.safe.fg} />
+          )}
+          <strong
+            style={{
+              fontSize: 16,
+              lineHeight: 1.35,
+              color: COLORS.textMain,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {title}
+          </strong>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
+          {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
+        </div>
+      </button>
+      {showTooltip && description ? (
+        <div id={tooltipId} role="tooltip" style={tooltipStyle}>
+          {description}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -806,7 +962,7 @@ function ReportItem({
           <CheckCircle2 size={16} color={TONE.safe.fg} />
           <span
             style={{
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: 800,
               color: COLORS.textMain,
               overflow: 'hidden',
@@ -817,7 +973,7 @@ function ReportItem({
             {title}
           </span>
         </span>
-        <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub, whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: 13, fontWeight: 800, color: COLORS.textSub, whiteSpace: 'nowrap' }}>
           0건
         </span>
       </div>
@@ -848,29 +1004,29 @@ function ReportItem({
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <Icon size={16} color={state.tone.fg} />
-        <span style={{ fontSize: 14, fontWeight: 900, color: COLORS.textMain }}>{title}</span>
+        <span style={{ fontSize: 16, lineHeight: 1.45, fontWeight: 900, color: COLORS.textMain }}>{title}</span>
         {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
         {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
       </div>
 
+      {showDescription && state.description ? (
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: COLORS.textSub }}>
+          {state.description}
+        </p>
+      ) : null}
+
       {state.activeItems.length > 0 ? (
         <div style={{ display: 'grid', gap: 8 }}>
-          <h4 style={{ ...subTitleStyle, margin: 0 }}>현재 유효 내역</h4>
+          <h4 style={detailTitleStyle}>현재 유효 내역</h4>
           <RecordList items={state.activeItems} />
         </div>
       ) : null}
 
       {state.canceledItems.length > 0 ? (
         <div style={{ display: 'grid', gap: 8 }}>
-          <h4 style={{ ...subTitleStyle, margin: 0 }}>말소 이력</h4>
+          <h4 style={detailTitleStyle}>말소 이력</h4>
           <RecordList items={state.canceledItems} />
         </div>
-      ) : null}
-
-      {showDescription && state.description ? (
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: COLORS.textSub }}>
-          {state.description}
-        </p>
       ) : null}
     </div>
   );
@@ -900,7 +1056,7 @@ function DisputeSection({ record }: { record: RawRecord | null }) {
           )
         }
       />
-      <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))' }}>
         {Object.entries(record).map(([key, value]) => (
           <ReportItem key={key} title={key} payload={isRecord(value) ? value : null} />
         ))}
@@ -949,7 +1105,7 @@ function HouseInfoGroup({
         gap: 16,
       }}
     >
-      <h3 style={subTitleStyle}>{title}</h3>
+      <h3 style={groupTitleStyle}>{title}</h3>
       <div role="tablist" aria-label={title} style={tabListStyle}>
         {entries.map((entry) => (
           <ReportSummaryTile
@@ -964,16 +1120,16 @@ function HouseInfoGroup({
       </div>
       {selectedEntry ? (
         <div style={selectedEntry.state.isQuiet ? emptyPanelStyle : selectedPanelStyle}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <h4 style={{ ...subTitleStyle, margin: 0 }}>{selectedEntry.label} 상세 내역</h4>
+          <div style={{ display: 'grid', gap: 6 }}>
+            <h4 style={detailTitleStyle}>{selectedEntry.label} 상세 내역</h4>
             {selectedDescription ? (
-              <span style={{ fontSize: 13, lineHeight: 1.65, color: COLORS.textSub, maxWidth: 620 }}>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: COLORS.textSub }}>
                 {selectedDescription}
-              </span>
+              </p>
             ) : null}
           </div>
           {selectedEntry.state.isQuiet ? (
-            <span style={{ fontSize: 14, lineHeight: 1.7, fontWeight: 700 }}>
+            <span style={{ fontSize: 15, lineHeight: 1.75, fontWeight: 800 }}>
               확인된 내역 없음
             </span>
           ) : (
@@ -1025,7 +1181,7 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
         <HouseInfoGroup title="소유권 침해 내역" payload={ownershipIssues} metas={OWNERSHIP_ISSUE_METAS} />
         <HouseInfoGroup title="소유권 외 권리사항" payload={rights} metas={RIGHT_ISSUE_METAS} />
         <div style={{ display: 'grid', gap: 16 }}>
-          <h3 style={subTitleStyle}>경매·공매 내역</h3>
+          <h3 style={groupTitleStyle}>경매·공매 내역</h3>
           <div role="tablist" aria-label="경매·공매 내역" style={tabListStyle}>
             <ReportSummaryTile
               title={AUCTION_META.label}
@@ -1035,14 +1191,14 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
             />
           </div>
           <div style={auctionState.isQuiet ? emptyPanelStyle : selectedPanelStyle}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <h4 style={{ ...subTitleStyle, margin: 0 }}>{AUCTION_META.label} 상세 내역</h4>
-              <span style={{ fontSize: 13, lineHeight: 1.65, color: COLORS.textSub, maxWidth: 620 }}>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <h4 style={detailTitleStyle}>{AUCTION_META.label} 상세 내역</h4>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.75, color: COLORS.textSub }}>
                 {auctionState.description ?? AUCTION_META.description}
-              </span>
+              </p>
             </div>
             {auctionState.isQuiet ? (
-              <span style={{ fontSize: 14, lineHeight: 1.7, fontWeight: 700 }}>
+              <span style={{ fontSize: 15, lineHeight: 1.75, fontWeight: 800 }}>
                 확인된 내역 없음
               </span>
             ) : (
