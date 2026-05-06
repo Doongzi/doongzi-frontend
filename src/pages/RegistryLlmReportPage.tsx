@@ -452,10 +452,12 @@ export default function RegistryLlmReportPage() {
               {showRecoveryButton ? (
                 <button
                   type="button"
-                  onClick={() => navigate(nestId ? nestChecklistPath(nestId) : '/nests')}
+                  onClick={() =>
+                    navigate(nestId ? `${nestChecklistPath(nestId)}?action=registryIssue` : '/nests')
+                  }
                   style={{ ...buttonBaseStyle, backgroundColor: COLORS.primary, color: COLORS.white }}
                 >
-                  등기부 발급/업로드 항목으로 이동
+                  등본 발급/업로드 하러 가기
                 </button>
               ) : (
                 <button
