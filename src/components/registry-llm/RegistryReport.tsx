@@ -118,6 +118,15 @@ const orderedEntries = (record: RawRecord, preferredOrder: string[]) => {
 
 type Tone = { bg: string; fg: string };
 
+const REPORT = {
+  panel: 'rgba(255, 255, 255, 0.72)',
+  line: 'rgba(128, 107, 82, 0.18)',
+  soft: 'rgba(250, 247, 241, 0.72)',
+  safe: 'rgba(69, 126, 88, 0.1)',
+  caution: 'rgba(151, 107, 45, 0.12)',
+  danger: 'rgba(190, 76, 64, 0.1)',
+} as const;
+
 const TONE = {
   safe: { bg: COLORS.successBg, fg: COLORS.successText } satisfies Tone,
   caution: { bg: COLORS.mutedBg, fg: COLORS.primaryDark } satisfies Tone,
@@ -142,21 +151,21 @@ const CONTRACT_VERDICT: Record<string, { tone: Tone; label: string }> = {
 
 const sectionStyle: CSSProperties = {
   backgroundColor: COLORS.card,
-  border: `1px solid ${COLORS.border}`,
+  border: `1px solid ${REPORT.line}`,
   borderRadius: RADII.lg,
-  boxShadow: SHADOWS.card,
-  padding: 22,
+  boxShadow: SHADOWS.subtle,
+  padding: '28px 32px',
   pageBreakInside: 'avoid',
   breakInside: 'avoid',
 };
 
 const sectionTitleStyle: CSSProperties = {
-  margin: '0 0 16px',
-  fontSize: 17,
+  margin: '0 0 18px',
+  fontSize: 18,
   fontWeight: 900,
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
+  gap: 10,
   color: COLORS.textMain,
 };
 
@@ -168,11 +177,41 @@ const subTitleStyle: CSSProperties = {
 };
 
 const cardStyle: CSSProperties = {
-  border: `1px solid ${COLORS.border}`,
+  border: `1px solid ${REPORT.line}`,
   borderRadius: RADII.md,
-  padding: '12px 14px',
+  padding: '14px 16px',
   backgroundColor: COLORS.bg,
 };
+
+const compactCardStyle: CSSProperties = {
+  border: `1px solid ${REPORT.line}`,
+  borderRadius: RADII.md,
+  backgroundColor: REPORT.panel,
+  padding: '11px 13px',
+};
+
+function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <h2 style={sectionTitleStyle}>
+      <span
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: RADII.md,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: REPORT.soft,
+          color: COLORS.primary,
+          flex: '0 0 auto',
+        }}
+      >
+        {icon}
+      </span>
+      {children}
+    </h2>
+  );
+}
 
 function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
@@ -183,7 +222,7 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
         gap: 6,
         backgroundColor: tone.bg,
         color: tone.fg,
-        padding: '5px 12px',
+        padding: '5px 11px',
         borderRadius: RADII.pill,
         fontSize: 12,
         fontWeight: 800,
@@ -195,23 +234,41 @@ function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: ReactNode }) {
+function Field({ label, value, wide = false }: { label: string; value: ReactNode; wide?: boolean }) {
   return (
-    <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.textSub }}>
+    <div
+      style={{
+        display: 'grid',
+        gap: 6,
+        minWidth: 0,
+        padding: '12px 0',
+        borderBottom: `1px solid ${REPORT.line}`,
+        gridColumn: wide ? '1 / -1' : undefined,
+      }}
+    >
+      <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub }}>
         {label.replace(/_/g, ' ')}
       </span>
-      <span style={{ fontSize: 14, color: COLORS.textMain, fontWeight: 600, overflowWrap: 'anywhere' }}>
+      <span
+        style={{
+          fontSize: 15,
+          lineHeight: 1.55,
+          color: COLORS.textMain,
+          fontWeight: 800,
+          overflowWrap: 'anywhere',
+        }}
+      >
         {value}
       </span>
     </div>
   );
 }
 
-function gridStyle(min = 180): CSSProperties {
+function gridStyle(min = 220): CSSProperties {
   return {
     display: 'grid',
-    gap: 12,
+    columnGap: 38,
+    rowGap: 4,
     gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`,
   };
 }
@@ -237,7 +294,12 @@ function RecordGrid({
   return (
     <div style={gridStyle(min)}>
       {entries.map(([key, value]) => (
-        <Field key={key} label={key} value={value} />
+        <Field
+          key={key}
+          label={key}
+          value={value}
+          wide={value.length > 34 || key.includes('주소') || key.includes('비고')}
+        />
       ))}
     </div>
   );
@@ -288,65 +350,98 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
   if (!risk && !verdict && !oneLine && !description && !seniorDebt) return null;
 
   return (
-    <section style={sectionStyle}>
+    <section
+      style={{
+        ...sectionStyle,
+        position: 'relative',
+        padding: '30px 34px 32px 40px',
+        overflow: 'hidden',
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: 6,
+          backgroundColor: verdict ? verdict.tone.fg : COLORS.primary,
+        }}
+      />
       <div
         style={{
-          position: 'relative',
-          backgroundColor: verdict ? verdict.tone.bg : COLORS.mutedBg,
-          borderRadius: RADII.md,
-          padding: '22px 24px 24px 28px',
-          marginBottom: description || seniorDebt ? 18 : 0,
-          overflow: 'hidden',
+          display: 'grid',
+          gap: 20,
         }}
       >
-        <span
+        <div
           style={{
-            position: 'absolute',
-            top: 0,
-            bottom: 0,
-            left: 0,
-            width: 6,
-            backgroundColor: verdict ? verdict.tone.fg : COLORS.primary,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            flexWrap: 'wrap',
           }}
-        />
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: oneLine ? 14 : 0 }}>
-          {verdict ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : null}
-          {risk ? <Badge tone={risk.tone}>{risk.label}</Badge> : null}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {verdict ? <Badge tone={verdict.tone}>{verdict.label}</Badge> : null}
+            {risk ? <Badge tone={risk.tone}>{risk.label}</Badge> : null}
+          </div>
+          {seniorDebt ? (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'baseline',
+                gap: 10,
+                border: `1px solid ${REPORT.line}`,
+                borderRadius: RADII.pill,
+                backgroundColor: REPORT.soft,
+                padding: '8px 13px',
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub }}>선순위채권합계</span>
+              <strong style={{ fontSize: 15, color: COLORS.textMain }}>{seniorDebt}</strong>
+            </div>
+          ) : null}
         </div>
-        {oneLine ? (
+
+        <div
+          style={{
+            display: 'grid',
+            gap: 14,
+            maxWidth: 1180,
+          }}
+        >
+          {oneLine ? (
+            <p
+              style={{
+                margin: 0,
+                fontSize: 26,
+                fontWeight: 900,
+                lineHeight: 1.35,
+                color: COLORS.textMain,
+              }}
+            >
+              {oneLine}
+            </p>
+          ) : null}
+        </div>
+
+        {description ? (
           <p
             style={{
               margin: 0,
-              fontSize: 22,
-              fontWeight: 900,
-              lineHeight: 1.45,
+              fontSize: 15,
+              lineHeight: 1.85,
               color: COLORS.textMain,
+              whiteSpace: 'pre-wrap',
+              maxWidth: 1220,
             }}
           >
-            {oneLine}
+            {description}
           </p>
         ) : null}
       </div>
-
-      {description ? (
-        <p
-          style={{
-            margin: seniorDebt ? '0 0 14px' : 0,
-            fontSize: 14,
-            lineHeight: 1.75,
-            color: COLORS.textMain,
-            whiteSpace: 'pre-wrap',
-          }}
-        >
-          {description}
-        </p>
-      ) : null}
-
-      {seniorDebt ? (
-        <div style={{ ...cardStyle, display: 'inline-grid', minWidth: 220 }}>
-          <Field label="선순위채권합계" value={seniorDebt} />
-        </div>
-      ) : null}
     </section>
   );
 }
@@ -368,9 +463,7 @@ function SimpleInfoSection({
 
   return (
     <section style={sectionStyle}>
-      <h2 style={sectionTitleStyle}>
-        {icon} {title}
-      </h2>
+      <SectionTitle icon={icon}>{title}</SectionTitle>
       <RecordGrid record={record} order={order} exclude={exclude} />
     </section>
   );
@@ -382,10 +475,8 @@ function LandlordSection({ record }: { record: RawRecord | null }) {
 
   return (
     <section style={sectionStyle}>
-      <h2 style={sectionTitleStyle}>
-        <UserCircle2 size={18} color={COLORS.primary} /> 집주인 정보
-      </h2>
-      <div style={{ display: 'grid', gap: 16 }}>
+      <SectionTitle icon={<UserCircle2 size={18} />}>집주인 정보</SectionTitle>
+      <div style={{ display: 'grid', gap: 18 }}>
         <RecordGrid record={record} order={LANDLORD_FIELD_ORDER} exclude={['공유자목록']} />
         {coOwners.length > 0 ? (
           <div>
@@ -398,9 +489,19 @@ function LandlordSection({ record }: { record: RawRecord | null }) {
   );
 }
 
-function ReportItem({ title, payload }: { title: string; payload: RawRecord | null }) {
-  if (!payload || !hasMeaningfulValue(payload)) return null;
+type ReportState = {
+  count: number | null;
+  activeItems: unknown[];
+  canceledCount: number | null;
+  canceledItems: unknown[];
+  description: string | null;
+  hasCurrentRisk: boolean;
+  hasCanceledHistory: boolean;
+  tone: Tone;
+  isQuiet: boolean;
+};
 
+function getReportState(payload: RawRecord): ReportState {
   const count = asNumber(payload['건수']);
   const activeItems = getRenderableItems(payload['내역']);
   const canceled = getRecord(payload, '말소이력');
@@ -410,34 +511,148 @@ function ReportItem({ title, payload }: { title: string; payload: RawRecord | nu
   const hasCurrentRisk = count !== null && count > 0;
   const hasCanceledHistory = canceledCount !== null && canceledCount > 0;
   const tone = hasCurrentRisk ? TONE.danger : hasCanceledHistory ? TONE.caution : TONE.safe;
-  const Icon = hasCurrentRisk ? AlertTriangle : CheckCircle2;
+  const isQuiet = !hasCurrentRisk && !hasCanceledHistory && activeItems.length === 0 && canceledItems.length === 0;
+
+  return {
+    count,
+    activeItems,
+    canceledCount,
+    canceledItems,
+    description,
+    hasCurrentRisk,
+    hasCanceledHistory,
+    tone,
+    isQuiet,
+  };
+}
+
+function ReportSummaryTile({ title, payload }: { title: string; payload: RawRecord }) {
+  const state = getReportState(payload);
+  const bg = state.hasCurrentRisk
+    ? REPORT.danger
+    : state.hasCanceledHistory
+      ? REPORT.caution
+      : REPORT.panel;
+  const borderColor = state.hasCurrentRisk
+    ? COLORS.error
+    : state.hasCanceledHistory
+      ? COLORS.primary
+      : REPORT.line;
 
   return (
-    <div style={{ ...cardStyle, display: 'grid', gap: 10 }}>
+    <div
+      style={{
+        border: `1px solid ${borderColor}`,
+        borderRadius: RADII.md,
+        backgroundColor: bg,
+        padding: '14px 15px',
+        minHeight: 92,
+        display: 'grid',
+        alignContent: 'space-between',
+        gap: 12,
+        minWidth: 0,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+        {state.hasCurrentRisk ? (
+          <AlertTriangle size={16} color={COLORS.error} />
+        ) : (
+          <CheckCircle2 size={16} color={state.hasCanceledHistory ? COLORS.primary : TONE.safe.fg} />
+        )}
+        <strong
+          style={{
+            fontSize: 15,
+            color: COLORS.textMain,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {title}
+        </strong>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <Badge tone={state.tone}>현재 {state.count ?? 0}건</Badge>
+        {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
+      </div>
+    </div>
+  );
+}
+
+function ReportItem({ title, payload }: { title: string; payload: RawRecord | null }) {
+  if (!payload || !hasMeaningfulValue(payload)) return null;
+
+  const state = getReportState(payload);
+  const Icon = state.hasCurrentRisk ? AlertTriangle : CheckCircle2;
+
+  if (state.isQuiet) {
+    return (
+      <div
+        style={{
+          ...compactCardStyle,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          minWidth: 0,
+        }}
+      >
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <CheckCircle2 size={16} color={TONE.safe.fg} />
+          <span
+            style={{
+              fontSize: 15,
+              fontWeight: 800,
+              color: COLORS.textMain,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {title}
+          </span>
+        </span>
+        <span style={{ fontSize: 12, fontWeight: 800, color: COLORS.textSub, whiteSpace: 'nowrap' }}>
+          0건
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        ...cardStyle,
+        display: 'grid',
+        gap: 12,
+        backgroundColor: state.hasCurrentRisk ? REPORT.danger : state.hasCanceledHistory ? REPORT.caution : COLORS.bg,
+        borderColor: state.hasCurrentRisk ? COLORS.error : state.hasCanceledHistory ? COLORS.primary : REPORT.line,
+      }}
+    >
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <Icon size={16} color={tone.fg} />
+        <Icon size={16} color={state.tone.fg} />
         <span style={{ fontSize: 14, fontWeight: 900, color: COLORS.textMain }}>{title}</span>
-        {count !== null ? <Badge tone={tone}>현재 {count}건</Badge> : null}
-        {hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {canceledCount}건</Badge> : null}
+        {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
+        {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
       </div>
 
-      {activeItems.length > 0 ? (
+      {state.activeItems.length > 0 ? (
         <div style={{ display: 'grid', gap: 8 }}>
           <h4 style={{ ...subTitleStyle, margin: 0 }}>현재 유효 내역</h4>
-          <RecordList items={activeItems} />
+          <RecordList items={state.activeItems} />
         </div>
       ) : null}
 
-      {canceledItems.length > 0 ? (
+      {state.canceledItems.length > 0 ? (
         <div style={{ display: 'grid', gap: 8 }}>
           <h4 style={{ ...subTitleStyle, margin: 0 }}>말소 이력</h4>
-          <RecordList items={canceledItems} />
+          <RecordList items={state.canceledItems} />
         </div>
       ) : null}
 
-      {description ? (
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: COLORS.textSub }}>
-          {description}
+      {state.description ? (
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.75, color: COLORS.textSub }}>
+          {state.description}
         </p>
       ) : null}
     </div>
@@ -449,10 +664,8 @@ function DisputeSection({ record }: { record: RawRecord | null }) {
 
   return (
     <section style={sectionStyle}>
-      <h2 style={sectionTitleStyle}>
-        <ShieldAlert size={18} color={COLORS.primary} /> 보증금 관련 분쟁 이력
-      </h2>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <SectionTitle icon={<ShieldAlert size={18} />}>보증금 관련 분쟁 이력</SectionTitle>
+      <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
         {Object.entries(record).map(([key, value]) => (
           <ReportItem key={key} title={key} payload={isRecord(value) ? value : null} />
         ))}
@@ -478,14 +691,38 @@ function HouseInfoGroup({
 
   if (entries.length === 0) return null;
 
+  const detailedEntries = entries.filter(([, item]) => {
+    const state = getReportState(item);
+    return !state.isQuiet;
+  });
+
   return (
-    <div>
+    <div
+      style={{
+        display: 'grid',
+        gap: detailedEntries.length > 0 ? 16 : 0,
+      }}
+    >
       <h3 style={subTitleStyle}>{title}</h3>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div
+        style={{
+          display: 'grid',
+          gap: 10,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))',
+        }}
+      >
         {entries.map(([key, item]) => (
-          <ReportItem key={key} title={key} payload={item} />
+          <ReportSummaryTile key={key} title={key} payload={item} />
         ))}
       </div>
+      {detailedEntries.length > 0 ? (
+        <div style={{ display: 'grid', gap: 10 }}>
+          <h4 style={{ ...subTitleStyle, margin: 0 }}>상세 내역</h4>
+          {detailedEntries.map(([key, item]) => (
+            <ReportItem key={key} title={key} payload={item} />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -499,9 +736,7 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
 
   return (
     <section style={sectionStyle}>
-      <h2 style={sectionTitleStyle}>
-        <FileWarning size={18} color={COLORS.primary} /> 집 정보
-      </h2>
+      <SectionTitle icon={<FileWarning size={18} />}>집 정보</SectionTitle>
       <div style={{ display: 'grid', gap: 18 }}>
         <HouseInfoGroup title="소유권 침해 내역" payload={ownershipIssues} keys={OWNERSHIP_ISSUE_KEYS} />
         <HouseInfoGroup title="소유권 외 권리사항" payload={rights} keys={RIGHT_ISSUE_KEYS} />
