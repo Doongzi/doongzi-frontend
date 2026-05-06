@@ -6,37 +6,59 @@ type SSEMessageHandler = (notification: NotificationData) => void;
 
 let eventSource: EventSource | null = null;
 let ticketRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let connectionVersion = 0;
 
-const TICKET_REFRESH_INTERVAL_MS = 25_000; // 30초 TTL - 5초 여유
+const TICKET_REFRESH_INTERVAL_MS = 25_000;
 
-/**
- * SSE 스트림에 연결합니다.
- * stream-ticket을 발급받고 EventSource로 연결한 뒤,
- * TTL 만료 전에 새 ticket을 발급받아 재연결합니다.
- */
-export function connectSSE(onMessage: SSEMessageHandler, onReconnect?: () => void): void {
-  disconnectSSE();
-  _connect(onMessage, onReconnect, false);
-}
+const isCurrentConnection = (version: number) => version === connectionVersion;
 
-export function disconnectSSE(): void {
+const clearTicketRefreshTimer = () => {
   if (ticketRefreshTimer !== null) {
     clearTimeout(ticketRefreshTimer);
     ticketRefreshTimer = null;
   }
+};
+
+const closeEventSource = () => {
   if (eventSource !== null) {
     eventSource.close();
     eventSource = null;
   }
+};
+
+export function connectSSE(onMessage: SSEMessageHandler, onReconnect?: () => void): void {
+  disconnectSSE();
+  const version = ++connectionVersion;
+  void _connect(version, onMessage, onReconnect, false);
 }
 
-async function _connect(onMessage: SSEMessageHandler, onReconnect?: () => void, isReconnect = false): Promise<void> {
+export function disconnectSSE(): void {
+  connectionVersion += 1;
+  clearTicketRefreshTimer();
+  closeEventSource();
+}
+
+async function _connect(
+  version: number,
+  onMessage: SSEMessageHandler,
+  onReconnect?: () => void,
+  isReconnect = false,
+): Promise<void> {
   let ticket: string;
   try {
     ticket = await notificationAPI.issueStreamTicket();
   } catch {
-    // ticket 발급 실패 시 재시도
-    ticketRefreshTimer = setTimeout(() => _connect(onMessage, onReconnect, true), 5000);
+    if (isCurrentConnection(version)) {
+      ticketRefreshTimer = setTimeout(() => {
+        if (isCurrentConnection(version)) {
+          void _connect(version, onMessage, onReconnect, true);
+        }
+      }, 5000);
+    }
+    return;
+  }
+
+  if (!isCurrentConnection(version)) {
     return;
   }
 
@@ -46,36 +68,55 @@ async function _connect(onMessage: SSEMessageHandler, onReconnect?: () => void, 
 
   if (isReconnect) {
     es.onopen = () => {
-      onReconnect?.();
+      if (isCurrentConnection(version)) {
+        onReconnect?.();
+      }
       es.onopen = null;
     };
   }
 
   es.onmessage = (event) => {
+    if (!isCurrentConnection(version)) {
+      return;
+    }
+
     try {
       const data: NotificationData = JSON.parse(event.data);
       onMessage(data);
     } catch {
-      // 파싱 실패 (ping 등) 무시
+      // Ignore ping and malformed events.
     }
   };
 
   es.onerror = () => {
-    // EventSource는 자동 재연결하지만, ticket 만료 시 401로 끊김
-    // 이 경우 새 ticket으로 재연결
-    if (ticketRefreshTimer !== null) {
-      clearTimeout(ticketRefreshTimer);
-      ticketRefreshTimer = null;
+    if (!isCurrentConnection(version)) {
+      es.close();
+      return;
     }
+
+    clearTicketRefreshTimer();
     es.close();
-    eventSource = null;
-    ticketRefreshTimer = setTimeout(() => _connect(onMessage, onReconnect, true), 3000);
+    if (eventSource === es) {
+      eventSource = null;
+    }
+
+    ticketRefreshTimer = setTimeout(() => {
+      if (isCurrentConnection(version)) {
+        void _connect(version, onMessage, onReconnect, true);
+      }
+    }, 3000);
   };
 
-  // TTL 만료 전에 새 ticket으로 재연결 (정상 갱신이므로 isReconnect=false)
   ticketRefreshTimer = setTimeout(() => {
+    if (!isCurrentConnection(version)) {
+      es.close();
+      return;
+    }
+
     es.close();
-    eventSource = null;
-    _connect(onMessage, onReconnect, false);
+    if (eventSource === es) {
+      eventSource = null;
+    }
+    void _connect(version, onMessage, onReconnect, false);
   }, TICKET_REFRESH_INTERVAL_MS);
 }
