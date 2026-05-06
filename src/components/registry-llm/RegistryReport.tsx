@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import InlineFeedback from '../common/InlineFeedback';
 import { WARM_THEME_COLORS, WARM_THEME_RADII, WARM_THEME_SHADOWS } from '../../styles/theme';
-import type { LlmReportData } from '../../types/analysis';
+import type { LlmReportData, RegistryLlmReportOutput } from '../../types/analysis';
 
 const COLORS = WARM_THEME_COLORS;
 const RADII = WARM_THEME_RADII;
@@ -756,7 +756,7 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
 }
 
 export default function RegistryReport({ report }: { report: LlmReportData }) {
-  const output = (report.output_report ?? {}) as RawRecord;
+  const output: RegistryLlmReportOutput = report.output_report ?? {};
   const summary = isRecord(report.summary)
     ? report.summary
     : isRecord(output['종합평가'])
