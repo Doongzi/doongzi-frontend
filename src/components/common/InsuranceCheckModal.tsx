@@ -16,6 +16,7 @@ import type {
   IneligibleReason,
   InsuranceAnalysisData,
   InsuranceIneligibleCode,
+  InsuranceReportData,
   InsuranceStatus,
 } from '../../types/checklist';
 import type { NestSummary, PropertyType } from '../../types/profile';
@@ -79,6 +80,28 @@ const StatusIcon = ({ status, size = 18 }: { status: InsuranceStatus; size?: num
 const isInsuranceStatus = (value: unknown): value is InsuranceStatus =>
   value === 'ELIGIBLE' || value === 'INELIGIBLE' || value === 'PENDING';
 
+const reportToAnalysisData = (report: InsuranceReportData): InsuranceAnalysisData => ({
+  status: report.eligible ? 'ELIGIBLE' : 'INELIGIBLE',
+  eligible: report.eligible,
+  ineligible_reasons: report.ineligible_reasons,
+  warnings: report.is_stale
+    ? ['이전 판정 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+    : [],
+  analysis: {
+    deposit: 0,
+    estimated_price: null,
+    region: '',
+    deposit_limit: 0,
+    prior_lien_total: 0,
+    prior_lien_ratio: null,
+    collateral_ratio: null,
+    is_violation_building: null,
+    has_ocr_data: false,
+    has_rights_infringement: false,
+    rights_infringement_details: [],
+  },
+});
+
 const REASON_TITLE: Record<InsuranceIneligibleCode, string> = {
   DEPOSIT_LIMIT_EXCEEDED: '전세보증금 한도 초과',
   COLLATERAL_RATIO_EXCEEDED: '담보인정비율 초과',
@@ -140,18 +163,33 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
     setResult(null);
     setSeniorInput('');
 
-    nestsAPI
-      .get(nestId)
-      .then((data) => {
+    Promise.allSettled([
+      nestsAPI.get(nestId),
+      checklistAPI.getInsuranceReport(nestId),
+    ])
+      .then(([nestRes, reportRes]) => {
         if (cancelled) return;
-        setNest(data);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setNotice({
-          kind: 'error',
-          message: extractAxiosErrorMessage(error),
-        });
+
+        if (nestRes.status === 'fulfilled') {
+          setNest(nestRes.value);
+        } else {
+          setNotice({
+            kind: 'error',
+            message: extractAxiosErrorMessage(nestRes.reason),
+          });
+          return;
+        }
+
+        if (reportRes.status === 'fulfilled' && reportRes.value) {
+          const report = reportRes.value;
+          setResult(reportToAnalysisData(report));
+          setNotice({
+            kind: 'info',
+            message: report.is_stale
+              ? '이전 판정 결과를 불러왔어요. 7일이 경과해 다시 분석을 권장해요.'
+              : '이전 판정 결과를 불러왔어요. 다시 분석하면 최신 정보로 갱신돼요.',
+          });
+        }
       })
       .finally(() => {
         if (cancelled) return;
@@ -406,9 +444,6 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
       >
         <AlertTriangle size={14} />
         {reasonTitle(reason.code)}
-        <span style={{ fontSize: '11px', fontWeight: 500, color: COLORS.textSub, marginLeft: '4px' }}>
-          ({reason.code})
-        </span>
       </div>
       <p style={{ margin: 0, fontSize: '12.5px', color: COLORS.textMain, lineHeight: 1.6 }}>
         {reason.message}
@@ -694,7 +729,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
               marginBottom: '20px',
             }}
           >
-            {isAnalyzing ? '보증보험 분석 중...' : '보증보험 가입 가능 여부 확인'}
+            {isAnalyzing ? '보증보험 분석 중...' : result ? '보증보험 가입 가능 여부 다시 확인' : '보증보험 가입 가능 여부 확인'}
           </button>
 
           {renderResult()}

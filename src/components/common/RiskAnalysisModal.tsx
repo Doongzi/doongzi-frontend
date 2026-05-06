@@ -17,6 +17,7 @@ import { nestsAPI } from '../../api/nests';
 import type {
   RiskAnalysisData,
   RiskLevel,
+  RiskReportData,
 } from '../../types/checklist';
 import type { NestSummary, PropertyType } from '../../types/profile';
 import { PROPERTY_TYPE_LABELS } from '../../types/profile';
@@ -84,6 +85,28 @@ const RiskLevelIcon = ({ level, size = 24 }: { level: RiskLevel; size?: number }
 const isRiskLevel = (value: unknown): value is RiskLevel =>
   value === 'SAFE' || value === 'CAUTION' || value === 'DANGER' || value === 'CRITICAL';
 
+const reportToAnalysisData = (report: RiskReportData): RiskAnalysisData => ({
+  inputs: {
+    deposit: report.deposit,
+    exclusive_area: null,
+    estimated_price: report.estimated_price,
+    price_source: report.price_source,
+    price_rank: 0,
+    senior_claim_amount: null,
+  },
+  risk_ratio: 0,
+  gap_ratio: report.gap_ratio,
+  risk_level: report.risk_level,
+  risk_description: report.risk_description ?? '',
+  insurance_eligible: report.insurance_eligible,
+  insurance_ineligible_reasons: report.insurance_ineligible_reasons,
+  warnings: report.is_stale
+    ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+    : [],
+  threshold: null,
+  formula: '(선순위채권 + 보증금) / 시세',
+});
+
 const formatWonAsManwon = (won: number): string => {
   if (!Number.isFinite(won)) return '-';
   const manwon = Math.round(won / 10_000);
@@ -134,18 +157,34 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
     setResult(null);
     setSeniorInput('');
 
-    nestsAPI
-      .get(nestId)
-      .then((data) => {
+    Promise.allSettled([
+      nestsAPI.get(nestId),
+      checklistAPI.getRiskReport(nestId),
+    ])
+      .then(([nestRes, reportRes]) => {
         if (cancelled) return;
-        setNest(data);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setNotice({
-          kind: 'error',
-          message: extractAxiosErrorMessage(error),
-        });
+
+        if (nestRes.status === 'fulfilled') {
+          setNest(nestRes.value);
+        } else {
+          setNotice({
+            kind: 'error',
+            message: extractAxiosErrorMessage(nestRes.reason),
+          });
+          return;
+        }
+
+        if (reportRes.status === 'fulfilled' && reportRes.value) {
+          const report = reportRes.value;
+          if (!isRiskLevel(report.risk_level)) return;
+          setResult(reportToAnalysisData(report));
+          setNotice({
+            kind: 'info',
+            message: report.is_stale
+              ? '이전 분석 결과를 불러왔어요. 7일이 경과해 다시 분석을 권장해요.'
+              : '이전 분석 결과를 불러왔어요. 다시 분석하면 최신 시세로 갱신돼요.',
+          });
+        }
       })
       .finally(() => {
         if (cancelled) return;
@@ -726,7 +765,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
               marginBottom: '20px',
             }}
           >
-            {isAnalyzing ? '위험도 분석 중...' : '위험도 분석 실행'}
+            {isAnalyzing ? '위험도 분석 중...' : result ? '위험도 분석 다시 실행' : '위험도 분석 실행'}
           </button>
 
           {renderResult()}

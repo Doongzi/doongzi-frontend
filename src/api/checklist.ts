@@ -4,8 +4,10 @@ import type { ApiEnvelope } from '../types/common';
 import type {
   InsuranceAnalysisData,
   InsuranceAnalysisRequest,
+  InsuranceReportData,
   RiskAnalysisData,
   RiskAnalysisRequest,
+  RiskReportData,
 } from '../types/checklist';
 
 export type LegacyDocumentType = '임대차계약서' | '등기부등본' | '건축물대장';
@@ -61,6 +63,30 @@ export const checklistAPI = {
       throw new Error('보증보험 분석 응답 데이터가 비어 있습니다.');
     }
 
+    return response.data.data;
+  },
+
+  /**
+   * 저장된 깡통전세 분석 결과(최신 1건) 조회.
+   * - GET /nests/{nestId}/analysis/risk
+   * - 분석 이력이 없으면 null 반환. 외부 API/쿨다운 영향 없음.
+   */
+  getRiskReport: async (nestId: string): Promise<RiskReportData | null> => {
+    const response = await apiClient.get<ApiEnvelope<RiskReportData | null>>(
+      `/nests/${nestId}/analysis/risk`,
+    );
+    return response.data.data;
+  },
+
+  /**
+   * 저장된 보증보험 판정 결과(최신 1건) 조회.
+   * - GET /nests/{nestId}/analysis/insurance
+   * - 분석 이력이 없거나 깡통만 돌린 경우 null 반환.
+   */
+  getInsuranceReport: async (nestId: string): Promise<InsuranceReportData | null> => {
+    const response = await apiClient.get<ApiEnvelope<InsuranceReportData | null>>(
+      `/nests/${nestId}/analysis/insurance`,
+    );
     return response.data.data;
   },
 };

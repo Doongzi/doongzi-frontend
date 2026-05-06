@@ -114,6 +114,31 @@ export interface InsuranceAnalysisData {
   analysis: InsuranceAnalysisDetail;
 }
 
+/** GET /api/v1/nests/{nestId}/analysis/risk 응답 데이터. 분석 이력이 없으면 null. */
+export interface RiskReportData {
+  deposit: number;
+  estimated_price: number;
+  price_source: string;
+  gap_amount: number;
+  gap_ratio: number;
+  risk_level: RiskLevel;
+  risk_description: string | null;
+  insurance_eligible: boolean | null;
+  insurance_ineligible_reasons: string[] | null;
+  /** 7일 경과 여부. true면 재분석 권유. */
+  is_stale: boolean;
+  /** ISO 8601 (UTC). */
+  created_at: string;
+}
+
+/** GET /api/v1/nests/{nestId}/analysis/insurance 응답 데이터. 분석 이력이 없으면 null. */
+export interface InsuranceReportData {
+  eligible: boolean;
+  ineligible_reasons: IneligibleReason[];
+  is_stale: boolean;
+  created_at: string;
+}
+
 export type ChecklistStatusValue = 'LOCKED' | 'TODO' | 'SUCCESS';
 
 export interface ChecklistStatusItem {

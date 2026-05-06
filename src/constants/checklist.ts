@@ -50,7 +50,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     additionalNote:
       '선순위 임차인 보증금 합계를 입력하면 비율 검증이 더 정확해지고, 시세·등기부 OCR·' +
       '건축물대장 정보가 부족하면 결과가 \'판정 보류\'로 표시돼요.',
-    lockedMessage: '등기부등본 발급과 건축물대장 발급이 모두 완료되어야 확인할 수 있어요.',
+    lockedMessage: '등기부등본 발급과 건축물대장 발급과 깡통전세 확인이 모두 완료되어야 확인할 수 있어요.',
     relatedDocuments: ['건축물대장', '등기부등본', '선순위임차목록', '실거래가'],
     buttons: [
       { label: 'HUG 전세보증금반환보증', url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', type: 'secondary' },
@@ -75,7 +75,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     additionalNote:
       '시세는 둥지가 자동 조회하며, 시세나 등기부 OCR이 아직 없으면 결과가 \'판정 보류\'로 ' +
       '표시돼요. 그 경우 등기부등본·건축물대장 발급 항목을 먼저 진행해 주세요.',
-    lockedMessage: '등기부등본 발급과 건축물대장 발급이 모두 완료되어야 확인할 수 있어요.',
+    lockedMessage: '등기부등본 발급과 건축물대장 발급과 깡통전세 확인이 모두 완료되어야 확인할 수 있어요.',
     relatedDocuments: ['건축물대장', '등기부등본', '실거래가'],
     buttons: [
       { label: 'HUG 전세보증금반환보증', url: 'https://www.khug.or.kr/hug/web/ig/dr/igdr000001.jsp', type: 'secondary' },
