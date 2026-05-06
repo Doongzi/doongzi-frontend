@@ -163,14 +163,49 @@ const sectionStyle: CSSProperties = {
   breakInside: 'avoid',
 };
 
-const sectionTitleStyle: CSSProperties = {
-  margin: '0 0 18px',
-  fontSize: 18,
-  fontWeight: 900,
+const sectionHeaderStyle: CSSProperties = {
+  display: 'grid',
+  gap: 8,
+  marginBottom: 18,
+  paddingBottom: 16,
+  borderBottom: `1px solid ${REPORT.line}`,
+};
+
+const sectionHeaderTopStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 14,
+  flexWrap: 'wrap',
+};
+
+const sectionTitleRowStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
   gap: 10,
+  minWidth: 0,
+};
+
+const sectionHeadingStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 20,
+  lineHeight: 1.35,
+  fontWeight: 900,
   color: COLORS.textMain,
+};
+
+const sectionDescriptionStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 13,
+  lineHeight: 1.65,
+  color: COLORS.textSub,
+};
+
+const sectionMetaStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  flexWrap: 'wrap',
 };
 
 const subTitleStyle: CSSProperties = {
@@ -194,26 +229,42 @@ const compactCardStyle: CSSProperties = {
   padding: '11px 13px',
 };
 
-function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function SectionHeader({
+  icon,
+  title,
+  description,
+  meta,
+}: {
+  icon: ReactNode;
+  title: string;
+  description?: string;
+  meta?: ReactNode;
+}) {
   return (
-    <h2 style={sectionTitleStyle}>
-      <span
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: RADII.md,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: REPORT.soft,
-          color: COLORS.primary,
-          flex: '0 0 auto',
-        }}
-      >
-        {icon}
-      </span>
-      {children}
-    </h2>
+    <div style={sectionHeaderStyle}>
+      <div style={sectionHeaderTopStyle}>
+        <div style={sectionTitleRowStyle}>
+          <span
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: RADII.md,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: REPORT.soft,
+              color: COLORS.primary,
+              flex: '0 0 auto',
+            }}
+          >
+            {icon}
+          </span>
+          <h2 style={sectionHeadingStyle}>{title}</h2>
+        </div>
+        {meta ? <div style={sectionMetaStyle}>{meta}</div> : null}
+      </div>
+      {description ? <p style={sectionDescriptionStyle}>{description}</p> : null}
+    </div>
   );
 }
 
@@ -453,12 +504,16 @@ function SummarySection({ summary }: { summary: RawRecord | null }) {
 function SimpleInfoSection({
   title,
   icon,
+  description,
+  meta,
   record,
   order,
   exclude = [],
 }: {
   title: string;
   icon: ReactNode;
+  description?: string;
+  meta?: ReactNode;
   record: RawRecord | null;
   order?: string[];
   exclude?: string[];
@@ -467,7 +522,7 @@ function SimpleInfoSection({
 
   return (
     <section style={sectionStyle}>
-      <SectionTitle icon={icon}>{title}</SectionTitle>
+      <SectionHeader icon={icon} title={title} description={description} meta={meta} />
       <RecordGrid record={record} order={order} exclude={exclude} />
     </section>
   );
@@ -476,10 +531,22 @@ function SimpleInfoSection({
 function LandlordSection({ record }: { record: RawRecord | null }) {
   if (!record || !hasMeaningfulValue(record)) return null;
   const coOwners = getRenderableItems(record['공유자목록']);
+  const ownershipType = asString(record['소유형태']);
 
   return (
     <section style={sectionStyle}>
-      <SectionTitle icon={<UserCircle2 size={18} />}>집주인 정보</SectionTitle>
+      <SectionHeader
+        icon={<UserCircle2 size={18} />}
+        title="소유자 정보"
+        description="등기상 소유자와 계약 상대가 일치하는지 확인합니다."
+        meta={
+          coOwners.length > 0 ? (
+            <Badge tone={TONE.caution}>공유자 {coOwners.length}명</Badge>
+          ) : ownershipType ? (
+            <Badge tone={TONE.neutral}>{ownershipType}</Badge>
+          ) : null
+        }
+      />
       <div style={{ display: 'grid', gap: 18 }}>
         <RecordGrid record={record} order={LANDLORD_FIELD_ORDER} exclude={['공유자목록']} />
         {coOwners.length > 0 ? (
@@ -665,10 +732,28 @@ function ReportItem({ title, payload }: { title: string; payload: RawRecord | nu
 
 function DisputeSection({ record }: { record: RawRecord | null }) {
   if (!record || !hasMeaningfulValue(record)) return null;
+  const states = Object.values(record)
+    .filter(isRecord)
+    .map(getReportState);
+  const currentRiskCount = states.filter((state) => state.hasCurrentRisk).length;
+  const canceledHistoryCount = states.filter((state) => state.hasCanceledHistory).length;
 
   return (
     <section style={sectionStyle}>
-      <SectionTitle icon={<ShieldAlert size={18} />}>보증금 관련 분쟁 이력</SectionTitle>
+      <SectionHeader
+        icon={<ShieldAlert size={18} />}
+        title="보증금 회수 위험"
+        description="보증금 반환 분쟁 이력과 현재 유효한 위험 신호를 확인합니다."
+        meta={
+          currentRiskCount > 0 ? (
+            <Badge tone={TONE.danger}>확인 필요 {currentRiskCount}건</Badge>
+          ) : canceledHistoryCount > 0 ? (
+            <Badge tone={TONE.caution}>말소 이력 {canceledHistoryCount}건</Badge>
+          ) : (
+            <Badge tone={TONE.safe}>현재 위험 없음</Badge>
+          )
+        }
+      />
       <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
         {Object.entries(record).map(([key, value]) => (
           <ReportItem key={key} title={key} payload={isRecord(value) ? value : null} />
@@ -737,10 +822,29 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
   const ownershipIssues = getRecord(record, '소유권침해내역');
   const rights = getRecord(record, '소유권외권리사항');
   const auction = getRecord(record, '경매공매내역');
+  const issueRecords = [
+    ...OWNERSHIP_ISSUE_KEYS.map((key) => (ownershipIssues ? getRecord(ownershipIssues, key) : null)),
+    ...RIGHT_ISSUE_KEYS.map((key) => (rights ? getRecord(rights, key) : null)),
+    auction,
+  ].filter((item): item is RawRecord => Boolean(item));
+  const activeIssueCount = issueRecords
+    .map(getReportState)
+    .filter((state) => state.hasCurrentRisk).length;
 
   return (
     <section style={sectionStyle}>
-      <SectionTitle icon={<FileWarning size={18} />}>집 정보</SectionTitle>
+      <SectionHeader
+        icon={<FileWarning size={18} />}
+        title="권리관계 상세"
+        description="제한권리, 담보권, 경매·공매 관련 항목을 확인합니다."
+        meta={
+          activeIssueCount > 0 ? (
+            <Badge tone={TONE.danger}>확인 필요 {activeIssueCount}건</Badge>
+          ) : (
+            <Badge tone={TONE.safe}>현재 위험 없음</Badge>
+          )
+        }
+      />
       <div style={{ display: 'grid', gap: 18 }}>
         <HouseInfoGroup title="소유권 침해 내역" payload={ownershipIssues} keys={OWNERSHIP_ISSUE_KEYS} />
         <HouseInfoGroup title="소유권 외 권리사항" payload={rights} keys={RIGHT_ISSUE_KEYS} />
@@ -792,8 +896,9 @@ export default function RegistryReport({ report }: { report: LlmReportData }) {
       <SummarySection summary={summary} />
 
       <SimpleInfoSection
-        title="물건 정보"
+        title="부동산 정보"
         icon={<Building2 size={18} color={COLORS.primary} />}
+        description="주소, 건물, 토지 정보가 계약하려는 집과 일치하는지 확인합니다."
         record={getRecord(output, '물건정보')}
         order={PROPERTY_FIELD_ORDER}
       />
