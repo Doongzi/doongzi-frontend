@@ -548,7 +548,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
               color: COLORS.textMain,
             }}
           >
-            계산 상세
+            상세
           </h4>
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '12.5px', lineHeight: 1.7, color: COLORS.textSub }}>
             <li>
@@ -588,7 +588,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
               </strong>
             </li>
             <li>
-              등기부 OCR: <strong style={{ color: COLORS.textMain }}>
+              등기부 분석 결과: <strong style={{ color: COLORS.textMain }}>
                 {analysis.has_ocr_data ? '확보됨' : '없음'}
               </strong>
             </li>

@@ -58,7 +58,7 @@ const RISK_LEVEL_LABEL: Record<RiskLevel, string> = {
   SAFE: '안전',
   CAUTION: '주의',
   DANGER: '위험',
-  CRITICAL: '심각 (깡통전세)',
+  CRITICAL: '심각',
 };
 
 const RISK_LEVEL_COLOR: Record<RiskLevel, string> = {
@@ -374,7 +374,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
 
   const renderResult = () => {
     if (!result) return null;
-    const { inputs, risk_ratio, gap_ratio, risk_level, risk_description, threshold, warnings, insurance_eligible, insurance_ineligible_reasons, formula } = result;
+    const { inputs, gap_ratio, risk_level, risk_description, threshold, warnings, insurance_eligible, insurance_ineligible_reasons } = result;
     const levelColor = RISK_LEVEL_COLOR[risk_level];
 
     return (
@@ -394,7 +394,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
               marginBottom: '8px',
             }}
           >
-            안전마진 (gap_ratio)
+            깡통전세 위험도 분석
           </div>
           <div
             style={{
@@ -405,7 +405,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
               marginBottom: '6px',
             }}
           >
-            {Number.isFinite(gap_ratio) ? gap_ratio.toFixed(1) : '-'}%
+            {Number.isFinite(gap_ratio) ? (100 - gap_ratio).toFixed(1) : '-'}%
           </div>
           <div
             style={{
@@ -414,7 +414,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
               marginBottom: '16px',
             }}
           >
-            (시세 - 보증금) ÷ 시세
+            보증금 ÷ 시세
           </div>
           <div
             style={{
@@ -458,10 +458,10 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
             >
               <div>{RISK_LEVEL_LABEL[lvl]}</div>
               <div style={{ fontSize: '10px', marginTop: '2px' }}>
-                {lvl === 'SAFE' && 'gap ≥ 30%'}
-                {lvl === 'CAUTION' && '20–30%'}
-                {lvl === 'DANGER' && '0–20%'}
-                {lvl === 'CRITICAL' && 'gap ≤ 0%'}
+                {lvl === 'SAFE' && '전세가율 ≤ 70%'}
+                {lvl === 'CAUTION' && '70–80%'}
+                {lvl === 'DANGER' && '80–100%'}
+                {lvl === 'CRITICAL' && '전세가율 ≥ 100%'}
               </div>
             </div>
           ))}
@@ -506,16 +506,12 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
               color: COLORS.textMain,
             }}
           >
-            계산 상세
+            상세
           </h4>
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '12.5px', lineHeight: 1.7, color: COLORS.textSub }}>
             <li>
-              위험도(risk_ratio): <strong style={{ color: COLORS.textMain }}>{(risk_ratio * 100).toFixed(2)}%</strong>
-              <span style={{ marginLeft: '6px' }}>{`(공식: ${formula})`}</span>
-            </li>
-            <li>
-              산출 시세: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.estimated_price)}</strong>
-              <span style={{ marginLeft: '6px' }}>{`(${inputs.price_source}, rank ${inputs.price_rank})`}</span>
+              추정 시세: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.estimated_price)}</strong>
+              <span style={{ marginLeft: '6px' }}>{`(rank ${inputs.price_rank})`}</span>
             </li>
             <li>
               보증금: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.deposit)}</strong>
@@ -618,7 +614,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
           {insurance_eligible == null ? (
             <p style={{ margin: 0, fontSize: '12.5px', color: '#1565C0', lineHeight: 1.6 }}>
               아직 보증보험 가입 가능 여부 분석 결과가 없거나 7일이 경과했어요. 별도로 보증보험 분석을
-              실행하면 사유와 함께 확인할 수 있어요.
+              실행하면 또 다른 리스크도 함께 확인할 수 있어요. 지금 바로 해보세요!
             </p>
           ) : insurance_eligible ? (
             <p style={{ margin: 0, fontSize: '12.5px', color: '#1565C0', lineHeight: 1.6 }}>

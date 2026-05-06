@@ -1,10 +1,11 @@
 /**
  * 깡통전세 위험도 분석 — 백엔드 RiskLevelEnum과 일치.
  * 백엔드: app/models/enums.py RiskLevelEnum
- *   SAFE     gap_ratio ≥ 30%
- *   CAUTION  20% ≤ gap_ratio < 30%
- *   DANGER    0% < gap_ratio < 20%
- *   CRITICAL gap_ratio ≤ 0% (깡통)
+ * (백엔드는 gap_ratio = (시세-보증금)/시세 기준, UI는 전세가율 = 보증금/시세 = 100% - gap_ratio 로 표시)
+ *   SAFE     gap_ratio ≥ 30%   (전세가율 ≤ 70%)
+ *   CAUTION  20% ≤ gap_ratio < 30%   (70% < 전세가율 ≤ 80%)
+ *   DANGER    0% < gap_ratio < 20%   (80% < 전세가율 < 100%)
+ *   CRITICAL gap_ratio ≤ 0% (깡통)   (전세가율 ≥ 100%)
  */
 export type RiskLevel = 'SAFE' | 'CAUTION' | 'DANGER' | 'CRITICAL';
 
