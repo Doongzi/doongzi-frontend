@@ -15,7 +15,7 @@ interface AuthContextType {
   session: AuthSession | null;
   accessToken: string | null;
   refreshToken: string | null;
-  login: (session?: AuthSession) => void;
+  login: (session: AuthSession) => void;
   logout: () => void;
 }
 
@@ -35,14 +35,6 @@ const readInitialSession = () => {
 
   return storedSession;
 };
-
-const createCompatibilitySession = (): AuthSession => ({
-  accessToken: '',
-  refreshToken: '',
-  tokenType: 'Bearer',
-  expiresIn: 0,
-  issuedAt: Date.now(),
-});
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(readInitialSession);
@@ -91,13 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session]);
 
-  const login = (nextSession?: AuthSession) => {
-    if (!nextSession) {
-      // Temporary compatibility path until LoginPage is wired to backend auth.
-      setSession(createCompatibilitySession());
-      return;
-    }
-
+  const login = (nextSession: AuthSession) => {
     writeStoredAuthSession(nextSession);
     setSession(nextSession);
   };
@@ -111,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         isBootstrapped,
-        isLoggedIn: session !== null,
+        isLoggedIn: Boolean(session?.accessToken),
         session,
         accessToken: session?.accessToken || null,
         refreshToken: session?.refreshToken || null,
