@@ -113,7 +113,11 @@ const orderedEntries = (record: RawRecord, preferredOrder: string[]) => {
   const seen = new Set(preferredOrder);
   const preferred = preferredOrder.map((key) => [key, record[key]] as const);
   const rest = Object.entries(record).filter(([key]) => !seen.has(key));
-  return [...preferred, ...rest].filter(([, value]) => formatValue('', value) || hasMeaningfulValue(value));
+  return [...preferred, ...rest].filter(
+    ([key, value]) =>
+      Object.prototype.hasOwnProperty.call(record, key) &&
+      (formatValue(key, value) !== null || hasMeaningfulValue(value)),
+  );
 };
 
 type Tone = { bg: string; fg: string };
@@ -572,7 +576,7 @@ function ReportSummaryTile({ title, payload }: { title: string; payload: RawReco
         </strong>
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <Badge tone={state.tone}>현재 {state.count ?? 0}건</Badge>
+        {state.count !== null ? <Badge tone={state.tone}>현재 {state.count}건</Badge> : null}
         {state.hasCanceledHistory ? <Badge tone={TONE.caution}>말소 {state.canceledCount}건</Badge> : null}
       </div>
     </div>
