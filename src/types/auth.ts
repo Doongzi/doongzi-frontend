@@ -65,6 +65,11 @@ export interface TokenRefreshData {
 
 export type LogoutData = null;
 
+export interface PasswordResetTokenVerifyRequest {
+  email: string;
+  token: string;
+}
+
 export interface PasswordResetRequest {
   email: string;
   token: string;

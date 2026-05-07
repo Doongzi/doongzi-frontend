@@ -400,6 +400,24 @@ export default function LoginPage() {
         </div>
 
         <div style={{ textAlign: 'center' }}>
+          <div style={{ marginBottom: '8px' }}>
+            <span style={{ fontSize: '14px', color: COLORS.textSub }}>비밀번호를 잊으셨나요?{' '}</span>
+            <button
+              type="button"
+              onClick={() => navigate(routes.passwordReset)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: COLORS.primary,
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+            >
+              비밀번호 찾기
+            </button>
+          </div>
           <span style={{ fontSize: '14px', color: COLORS.textSub }}>
             아직 계정이 없으신가요?{' '}
           </span>
