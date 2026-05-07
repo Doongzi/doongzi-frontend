@@ -82,6 +82,7 @@ export default function ChecklistPage() {
     toggleItem,
     toggleSubItem,
     markItemSuccess,
+    markItemSuccessByKey,
     isGroupCompleted,
     toggleExpand,
   } = useChecklistPageState({
@@ -109,6 +110,12 @@ export default function ChecklistPage() {
 
   const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
   const prevDocumentModalTypeRef = useRef(documentModalType);
+  const documentModalFallbackItemKey =
+    documentModalType === DOCUMENT_MODAL_TYPES.registry
+      ? 'REGISTRY_ISSUE'
+      : documentModalType === DOCUMENT_MODAL_TYPES.building
+        ? 'BUILDING_ISSUE'
+        : null;
 
   if (prevDocumentModalTypeRef.current !== documentModalType) {
     prevDocumentModalTypeRef.current = documentModalType;
@@ -234,7 +241,9 @@ export default function ChecklistPage() {
         onIssuanceComplete={
           documentModalSourceStatusId
             ? () => markItemSuccess(documentModalSourceStatusId)
-            : undefined
+            : documentModalFallbackItemKey
+              ? () => markItemSuccessByKey(documentModalFallbackItemKey)
+              : undefined
         }
       />
 

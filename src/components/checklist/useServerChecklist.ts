@@ -111,6 +111,7 @@ type UseServerChecklistResult = {
   toggleItem: (statusId: string) => Promise<void>;
   toggleSubItem: (itemId: string, subItemId: string) => Promise<void>;
   markItemSuccess: (statusId: string) => Promise<void>;
+  markItemSuccessByKey: (itemKey: string) => Promise<void>;
 };
 
 export default function useServerChecklist(nestId: string | null): UseServerChecklistResult {
@@ -156,6 +157,15 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     [],
   );
 
+  const getLatestServerItems = useCallback(async () => {
+    if (!nestId) return serverItemsRef.current;
+    if (serverItemsRef.current.length > 0) return serverItemsRef.current;
+
+    const items = await nestsAPI.getChecklist(nestId);
+    setServerItems(items);
+    return items;
+  }, [nestId]);
+
   const toggleItem = useCallback(
     async (statusId: string) => {
       if (!nestId) {
@@ -194,7 +204,8 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     async (statusId: string) => {
       if (!nestId) return;
 
-      const current = serverItemsRef.current.find((item) => item.id === statusId);
+      const items = await getLatestServerItems();
+      const current = items.find((item) => item.id === statusId);
       if (!current || current.status === 'SUCCESS' || current.status === 'LOCKED') {
         return;
       }
@@ -206,8 +217,36 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
         // 자동 체크 실패는 사용자 흐름을 막지 않는다
       }
     },
-    [nestId, applyUpdates],
+    [nestId, applyUpdates, getLatestServerItems],
   );
 
-  return { checklist, isLoading, error, toggleItem, toggleSubItem, markItemSuccess };
+  const markItemSuccessByKey = useCallback(
+    async (itemKey: string) => {
+      if (!nestId) return;
+
+      const items = await getLatestServerItems();
+      const current = items.find((item) => item.item_key === itemKey);
+      if (!current || current.status === 'SUCCESS' || current.status === 'LOCKED') {
+        return;
+      }
+
+      try {
+        const result = await nestsAPI.toggleChecklistItem(nestId, current.id, 'SUCCESS');
+        applyUpdates(result.updated);
+      } catch {
+        // 자동 체크 실패는 사용자 흐름을 막지 않는다
+      }
+    },
+    [nestId, applyUpdates, getLatestServerItems],
+  );
+
+  return {
+    checklist,
+    isLoading,
+    error,
+    toggleItem,
+    toggleSubItem,
+    markItemSuccess,
+    markItemSuccessByKey,
+  };
 }
