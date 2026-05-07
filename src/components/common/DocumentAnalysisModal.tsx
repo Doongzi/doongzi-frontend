@@ -191,7 +191,6 @@ export default function DocumentAnalysisModal({
     if (!isOpen) return;
     if (!currentTaskId || !backendIssuanceType || !nestId) return;
     if (isIssuingDocument || issuanceTimedOut) return;
-    if (currentIssuanceStatus !== 'PENDING' && currentIssuanceStatus !== 'PROCESSING') return;
 
     const runId = issuanceRunRef.current + 1;
     issuanceRunRef.current = runId;
@@ -240,7 +239,7 @@ export default function DocumentAnalysisModal({
         setIsIssuingDocument(false);
       }
     });
-  }, [isOpen, currentTaskId, currentIssuanceStatus, backendIssuanceType, nestId]);
+  }, [isOpen, currentTaskId, backendIssuanceType, nestId]);
 
   if (!isOpen) {
     return null;
