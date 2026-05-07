@@ -367,6 +367,7 @@ export default function PasswordResetPage() {
                       setEmail(e.target.value);
                       setEmailMsg(null);
                       setIsEmailSent(false);
+                      resetStep2();
                     }}
                     placeholder="가입한 이메일을 입력해 주세요"
                     style={getInputStyle('44px', emailMsg?.type === 'error')}
