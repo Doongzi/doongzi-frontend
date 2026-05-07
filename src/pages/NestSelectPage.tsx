@@ -110,8 +110,8 @@ export default function NestSelectPage() {
 
   const issuanceBadge = (nest: NestSummary) => {
     const badges: string[] = [];
-    if (nest.latest_registry_status === 'SUCCESS') badges.push('등기');
-    if (nest.latest_ledger_status === 'SUCCESS') badges.push('대장');
+    if (nest.has_registry_file) badges.push('등기');
+    if (nest.has_ledger_file) badges.push('대장');
     return badges;
   };
 
