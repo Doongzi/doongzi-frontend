@@ -110,6 +110,7 @@ export default function ChecklistPage() {
 
   const [documentModalTask, setDocumentModalTask] = useState<{
     docType: DocumentModalType;
+    sourceStatusId: string | null;
     taskId: string;
   } | null>(null);
   const documentModalFallbackItemKey =
@@ -119,11 +120,14 @@ export default function ChecklistPage() {
         ? 'BUILDING_ISSUE'
         : null;
   const currentDocumentModalTaskId =
-    documentModalTask?.docType === documentModalType ? documentModalTask.taskId : null;
+    documentModalTask?.docType === documentModalType &&
+    documentModalTask.sourceStatusId === documentModalSourceStatusId
+      ? documentModalTask.taskId
+      : null;
 
   useEffect(() => {
     setDocumentModalTask(null);
-  }, [documentModalType, isDocumentModalOpen]);
+  }, [nestId]);
 
   useEffect(() => {
     if (isDocumentModalOpen || !nestId) return;
@@ -240,7 +244,11 @@ export default function ChecklistPage() {
         currentTaskId={currentDocumentModalTaskId}
         onIssuanceTaskCreated={(taskId) => {
           if (!documentModalType) return;
-          setDocumentModalTask({ docType: documentModalType, taskId });
+          setDocumentModalTask({
+            docType: documentModalType,
+            sourceStatusId: documentModalSourceStatusId,
+            taskId,
+          });
         }}
         onIssuanceComplete={
           documentModalSourceStatusId
