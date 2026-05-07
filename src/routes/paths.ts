@@ -1,6 +1,7 @@
 export const routes = {
   home: '/',
   login: '/login',
+  passwordReset: '/password-reset',
   signupTerms: '/signup/terms',
   signup: '/signup',
   kakaoCallback: '/oauth/kakao/callback',
