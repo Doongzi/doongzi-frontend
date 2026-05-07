@@ -11,6 +11,7 @@ import type {
   LogoutData,
   PasswordResetData,
   PasswordResetRequest,
+  PasswordResetTokenVerifyRequest,
   RandomNicknameData,
   SignUpData,
   SignUpRequest,
@@ -106,6 +107,11 @@ export const authAPI = {
 
   logout: async (): Promise<void> => {
     const response = await apiClient.post<ApiEnvelope<LogoutData>>('/auth/logout', {});
+    unwrapNullableSuccess(response.data);
+  },
+
+  verifyPasswordResetToken: async (payload: PasswordResetTokenVerifyRequest): Promise<void> => {
+    const response = await apiClient.post<ApiEnvelope<null>>('/auth/password/token/verify', payload);
     unwrapNullableSuccess(response.data);
   },
 
