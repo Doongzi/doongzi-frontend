@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
-import { DOCUMENT_MODAL_TYPES } from '../components/checklist/checklistContent';
+import { DOCUMENT_MODAL_TYPES, type DocumentModalType } from '../components/checklist/checklistContent';
 import {
   CHECKLIST_CARD_SHELL_STYLE,
   CHECKLIST_CONTENT_WRAPPER_STYLE,
@@ -108,21 +108,22 @@ export default function ChecklistPage() {
     setActionNotice,
   });
 
-  const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
-  const prevDocumentModalTypeRef = useRef(documentModalType);
+  const [documentModalTask, setDocumentModalTask] = useState<{
+    docType: DocumentModalType;
+    taskId: string;
+  } | null>(null);
   const documentModalFallbackItemKey =
     documentModalType === DOCUMENT_MODAL_TYPES.registry
       ? 'REGISTRY_ISSUE'
       : documentModalType === DOCUMENT_MODAL_TYPES.building
         ? 'BUILDING_ISSUE'
         : null;
+  const currentDocumentModalTaskId =
+    documentModalTask?.docType === documentModalType ? documentModalTask.taskId : null;
 
-  if (prevDocumentModalTypeRef.current !== documentModalType) {
-    prevDocumentModalTypeRef.current = documentModalType;
-    if (documentModalTaskId !== null) {
-      setDocumentModalTaskId(null);
-    }
-  }
+  useEffect(() => {
+    setDocumentModalTask(null);
+  }, [documentModalType, isDocumentModalOpen]);
 
   useEffect(() => {
     if (isDocumentModalOpen || !nestId) return;
@@ -236,8 +237,11 @@ export default function ChecklistPage() {
               ? nestLedgerFileUrl
               : null
         }
-        currentTaskId={documentModalTaskId}
-        onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
+        currentTaskId={currentDocumentModalTaskId}
+        onIssuanceTaskCreated={(taskId) => {
+          if (!documentModalType) return;
+          setDocumentModalTask({ docType: documentModalType, taskId });
+        }}
         onIssuanceComplete={
           documentModalSourceStatusId
             ? () => markItemSuccess(documentModalSourceStatusId)
