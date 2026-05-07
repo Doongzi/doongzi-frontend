@@ -452,16 +452,21 @@ export default function DocumentAnalysisModal({
       onIssuanceTaskCreated?.(complete.issuance_task_id);
 
       if (complete.status === 'SUCCESS') {
-        const statusData = await analysisAPI.getIssuanceStatus(
-          nestId,
-          backendIssuanceType,
-          complete.issuance_task_id,
-        );
-        if (issuanceRunRef.current !== runId) return;
-        if (statusData.file_url) {
-          setSessionSuccessUrl(statusData.file_url);
-        }
         fireCompletionOnce();
+
+        try {
+          const statusData = await analysisAPI.getIssuanceStatus(
+            nestId,
+            backendIssuanceType,
+            complete.issuance_task_id,
+          );
+          if (issuanceRunRef.current !== runId) return;
+          if (statusData.file_url) {
+            setSessionSuccessUrl(statusData.file_url);
+          }
+        } catch (statusError) {
+          console.error('Manual upload status refresh failed:', statusError);
+        }
       }
 
       setNotice({
