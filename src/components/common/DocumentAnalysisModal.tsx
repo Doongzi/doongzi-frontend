@@ -21,7 +21,7 @@ interface DocumentAnalysisModalProps {
   hasFile?: boolean;
   // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
   existingFileUrl?: string | null;
-  onIssuanceTaskCreated?: (taskId: string) => void;
+  onIssuanceTaskCreated?: (taskId: string, status: IssuanceTaskStatus) => void;
   onIssuanceComplete?: () => void;
 }
 
@@ -281,7 +281,7 @@ export default function DocumentAnalysisModal({
 
       if (issuanceRunRef.current !== runId) return;
 
-      onIssuanceTaskCreated?.(request.task_id);
+      onIssuanceTaskCreated?.(request.task_id, request.status);
 
       // force=false + LEDGER 캐시 히트 등으로 이미 SUCCESS 상태로 반환될 수 있음
       if (request.status === 'SUCCESS') {
@@ -448,7 +448,7 @@ export default function DocumentAnalysisModal({
       );
       if (issuanceRunRef.current !== runId) return;
 
-      onIssuanceTaskCreated?.(complete.issuance_task_id);
+      onIssuanceTaskCreated?.(complete.issuance_task_id, complete.status);
 
       if (complete.status === 'SUCCESS') {
         fireCompletionOnce();

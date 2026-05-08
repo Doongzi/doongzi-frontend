@@ -66,6 +66,8 @@ export interface NestSummary {
   updated_at: string | null;
 
   // 사용자에게 노출된 최신 발급 상태 — 숨김 자동 발급 task는 제외
+  latest_registry_task_id?: string | null;
+  latest_ledger_task_id?: string | null;
   latest_registry_status?: IssuanceStatus | null;
   latest_ledger_status?: IssuanceStatus | null;
 
