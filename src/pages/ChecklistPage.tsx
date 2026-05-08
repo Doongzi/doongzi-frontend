@@ -44,6 +44,7 @@ export default function ChecklistPage() {
   const [nestLedgerHasFile, setNestLedgerHasFile] = useState(false);
   const [nestRegistryFileUrl, setNestRegistryFileUrl] = useState<string | null>(null);
   const [nestLedgerFileUrl, setNestLedgerFileUrl] = useState<string | null>(null);
+  const [isDocumentSummaryRefreshing, setIsDocumentSummaryRefreshing] = useState(false);
   const documentIssuanceUpdateRef = useRef(0);
 
   const applyNestSummary = useCallback((data: NestSummary) => {
@@ -141,6 +142,7 @@ export default function ChecklistPage() {
 
     let cancelled = false;
     const updateVersion = documentIssuanceUpdateRef.current;
+    setIsDocumentSummaryRefreshing(true);
 
     nestsAPI.get(nestId)
       .then((data) => {
@@ -149,12 +151,17 @@ export default function ChecklistPage() {
 
         applyNestSummary(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setIsDocumentSummaryRefreshing(false);
+        }
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [applyNestSummary, isDocumentModalOpen, nestId]);
+  }, [applyNestSummary, documentModalType, isDocumentModalOpen, nestId]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const autoActionHandled = useRef(false);
@@ -224,6 +231,7 @@ export default function ChecklistPage() {
         onClose={closeDocumentModal}
         docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
+        isIssuanceSummaryRefreshing={isDocumentSummaryRefreshing}
         currentIssuanceStatus={
           documentModalType === DOCUMENT_MODAL_TYPES.registry
             ? nestRegistryStatus

@@ -15,6 +15,7 @@ interface DocumentAnalysisModalProps {
   onClose: () => void;
   docType: LegacyDocumentType;
   nestId?: string | null;
+  isIssuanceSummaryRefreshing?: boolean;
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
   // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
@@ -96,6 +97,7 @@ export default function DocumentAnalysisModal({
   onClose,
   docType,
   nestId = null,
+  isIssuanceSummaryRefreshing = false,
   currentIssuanceStatus = null,
   currentTaskId = null,
   hasFile = false,
@@ -124,32 +126,44 @@ export default function DocumentAnalysisModal({
     ? EXTERNAL_ISSUANCE_INFO[backendIssuanceType]
     : null;
   const canUseBackendIssuance = Boolean(backendIssuanceType && nestId);
+  const canUseIssuanceSummary = !isIssuanceSummaryRefreshing;
   const title = DOCUMENT_LABELS[docType];
-  const showAsIssuing = !issuanceTimedOut && isIssuingDocument;
+  const showAsIssuing = canUseIssuanceSummary && !issuanceTimedOut && isIssuingDocument;
   const isDbPendingIdle =
+    canUseIssuanceSummary &&
     !issuanceTimedOut &&
     !isIssuingDocument &&
     !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
   // 세션 내 성공이 아직 없을 때만 "최신 task가 FAILED" 를 노출. (세션 내 재시도 성공하면 숨김)
   const showFailedLabel =
+    canUseIssuanceSummary &&
     !showAsIssuing &&
     !issuanceTimedOut &&
     !isDbPendingIdle &&
     !sessionSuccessUrl &&
     currentIssuanceStatus === 'FAILED';
 
-  type IssuanceButtonState = 'idle' | 'issuing' | 'timedOut' | 'dbPending' | 'failed';
-  const issuanceButtonState: IssuanceButtonState = showAsIssuing
-    ? 'issuing'
-    : issuanceTimedOut
-      ? 'timedOut'
-      : isDbPendingIdle
-        ? 'dbPending'
-        : showFailedLabel
-          ? 'failed'
-          : 'idle';
+  type IssuanceButtonState =
+    | 'refreshing'
+    | 'idle'
+    | 'issuing'
+    | 'timedOut'
+    | 'dbPending'
+    | 'failed';
+  const issuanceButtonState: IssuanceButtonState = isIssuanceSummaryRefreshing
+    ? 'refreshing'
+    : showAsIssuing
+      ? 'issuing'
+      : issuanceTimedOut
+        ? 'timedOut'
+        : isDbPendingIdle
+          ? 'dbPending'
+          : showFailedLabel
+            ? 'failed'
+            : 'idle';
   const ISSUANCE_BUTTON_LABEL: Record<IssuanceButtonState, string> = {
+    refreshing: '상태 확인 중...',
     idle: '자동발급하기',
     issuing: '발급 중...',
     timedOut: '발급 지연 · 재시도',
@@ -189,7 +203,9 @@ export default function DocumentAnalysisModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (isIssuanceSummaryRefreshing) return;
     if (!currentTaskId || !backendIssuanceType || !nestId) return;
+    if (currentIssuanceStatus !== 'PENDING' && currentIssuanceStatus !== 'PROCESSING') return;
     if (isIssuingDocument || issuanceTimedOut) return;
 
     const runId = issuanceRunRef.current + 1;
@@ -239,15 +255,24 @@ export default function DocumentAnalysisModal({
         setIsIssuingDocument(false);
       }
     });
-  }, [isOpen, currentTaskId, backendIssuanceType, nestId]);
+  }, [
+    isOpen,
+    isIssuanceSummaryRefreshing,
+    currentTaskId,
+    currentIssuanceStatus,
+    backendIssuanceType,
+    nestId,
+  ]);
 
   if (!isOpen) {
     return null;
   }
 
   const isBusy = isIssuingDocument || isManualUploading;
-  const downloadUrl = sessionSuccessUrl ?? existingFileUrl ?? null;
-  const canDownload = Boolean(downloadUrl) && (hasFile || Boolean(sessionSuccessUrl));
+  const downloadUrl = sessionSuccessUrl ?? (canUseIssuanceSummary ? existingFileUrl : null) ?? null;
+  const canDownload = Boolean(downloadUrl) && (
+    Boolean(sessionSuccessUrl) || (canUseIssuanceSummary && hasFile)
+  );
 
   const handleClose = () => {
     onClose();
@@ -491,9 +516,9 @@ export default function DocumentAnalysisModal({
       return null;
     }
 
-    const issuanceDisabled = !canUseBackendIssuance || isBusy;
-    const uploadDisabled = !canUseBackendIssuance || isBusy;
-    const downloadDisabled = !canDownload || isBusy;
+    const issuanceDisabled = !canUseBackendIssuance || isBusy || isIssuanceSummaryRefreshing;
+    const uploadDisabled = !canUseBackendIssuance || isBusy || isIssuanceSummaryRefreshing;
+    const downloadDisabled = !canDownload || isBusy || isIssuanceSummaryRefreshing;
 
     return (
       <div
