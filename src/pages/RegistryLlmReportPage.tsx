@@ -119,6 +119,8 @@ export default function RegistryLlmReportPage() {
     try {
       const checklist = await nestsAPI.getChecklist(nestId);
       const sourceStatus = checklist.find((item) => item.id === statusId);
+      // 현재 LLM 분석 완료 API는 최초 분석 항목만 완료 처리한다.
+      // 재확인/최종확인은 별도 API가 붙기 전까지 같은 분석 화면을 쓰되 자동 체크하지 않는다.
       if (sourceStatus?.item_key !== 'REGISTRY_ANALYZE') return;
 
       await nestsAPI.toggleChecklistItem(nestId, statusId, 'SUCCESS');
