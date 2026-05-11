@@ -10,6 +10,7 @@ export type ChecklistActionId =
   | 'insurance'
   | 'risk'
   | 'registryIssue'
+  | 'registryReissue'
   | 'registryLlm'
   | 'registry'
   | 'building'

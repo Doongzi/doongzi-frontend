@@ -252,7 +252,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryIssue', type: 'primary' },
+      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryReissue', type: 'primary' },
     ],
   },
 
@@ -422,7 +422,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
-      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryIssue', type: 'primary' },
+      { label: '둥지에서 등기부등본 발급하기', actionId: 'registryReissue', type: 'primary' },
     ],
   },
 

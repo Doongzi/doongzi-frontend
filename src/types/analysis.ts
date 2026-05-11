@@ -5,6 +5,7 @@ export type RiskGrade = 'low' | 'medium' | 'high';
 export type IssueSeverity = 'warning' | 'danger';
 export type AnalysisDocumentType = 'registry' | 'ledger';
 export type IssuanceTaskStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+export type RegistryChangeStatus = 'PENDING' | 'UNCHANGED' | 'CHANGED' | 'FAILED';
 export type ClauseTaskStatus = IssuanceTaskStatus;
 export type ClauseAnalysisStatus =
   | 'TOXIC_MANDATORY'
@@ -95,6 +96,51 @@ export interface ManualUploadPresignData {
 export interface ManualUploadCompleteData {
   issuance_task_id: string;
   status: IssuanceTaskStatus;
+}
+
+export type RegistryReissueReadinessReason =
+  | 'READY'
+  | 'NO_REGISTRY_FILE'
+  | 'NO_PREVIOUS_REPORT'
+  | 'OCR_NOT_READY'
+  | 'SOURCE_STATUS_NOT_FOUND'
+  | 'SOURCE_STATUS_NOT_ALLOWED'
+  | 'ACTIVE_REGISTRY_ISSUANCE_EXISTS';
+
+export interface RegistryReissueReadinessData {
+  can_reissue: boolean;
+  reason: RegistryReissueReadinessReason;
+  previous_file_id: string | null;
+  previous_report_id: string | null;
+  source_status_id: string | null;
+  source_item_key: string | null;
+  target_item_key: string | null;
+  active_task_id: string | null;
+}
+
+export interface RegistryReissueData {
+  task_id: string;
+  status: IssuanceTaskStatus;
+  change_status: RegistryChangeStatus | null;
+  source_status_id: string;
+  source_item_key: string;
+  target_item_key: string;
+}
+
+export interface RegistryReissueStatusData {
+  task_id: string;
+  issuance_status: IssuanceTaskStatus;
+  file_url: string | null;
+  error_code: string | null;
+  ocr_task_id: string | null;
+  ocr_status: IssuanceTaskStatus | null;
+  ocr_error_code: string | null;
+  change_status: RegistryChangeStatus | null;
+  previous_report_id: string | null;
+  source_status_id: string | null;
+  source_item_key: string | null;
+  target_item_key: string | null;
+  issued_at: string | null;
 }
 
 export interface ClauseTaskData {

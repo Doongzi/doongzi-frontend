@@ -25,6 +25,8 @@ export default function useChecklistActionFlow({
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [documentModalSourceStatusId, setDocumentModalSourceStatusId] = useState<string | null>(null);
+  const [isRegistryReissueModalOpen, setIsRegistryReissueModalOpen] = useState(false);
+  const [registryReissueSourceStatusId, setRegistryReissueSourceStatusId] = useState<string | null>(null);
   const [isClauseModalOpen, setIsClauseModalOpen] = useState(false);
   const [clauseModalSourceStatusId, setClauseModalSourceStatusId] = useState<string | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
@@ -53,6 +55,12 @@ export default function useChecklistActionFlow({
     setActionNotice(null);
     setClauseModalSourceStatusId(sourceStatusId);
     setIsClauseModalOpen(true);
+  };
+
+  const openRegistryReissueModal = (sourceStatusId: string) => {
+    setActionNotice(null);
+    setRegistryReissueSourceStatusId(sourceStatusId);
+    setIsRegistryReissueModalOpen(true);
   };
 
   const showPendingActionNotice = (label: string, sourceItemId: string) => {
@@ -103,6 +111,11 @@ export default function useChecklistActionFlow({
       return;
     }
 
+    if (action.kind === 'registryReissue') {
+      openRegistryReissueModal(sourceStatusId);
+      return;
+    }
+
     if (action.kind === 'clauseAnalyze') {
       openClauseModal(sourceStatusId);
       return;
@@ -123,6 +136,10 @@ export default function useChecklistActionFlow({
     setIsClauseModalOpen(false);
   };
 
+  const closeRegistryReissueModal = () => {
+    setIsRegistryReissueModalOpen(false);
+  };
+
   const closeInsuranceModal = () => {
     setIsInsuranceModalOpen(false);
   };
@@ -132,6 +149,8 @@ export default function useChecklistActionFlow({
     isDocumentModalOpen,
     documentModalType,
     documentModalSourceStatusId,
+    isRegistryReissueModalOpen,
+    registryReissueSourceStatusId,
     isClauseModalOpen,
     clauseModalSourceStatusId,
     isInsuranceModalOpen,
@@ -140,6 +159,7 @@ export default function useChecklistActionFlow({
     openClauseModal,
     closeRiskModal,
     closeDocumentModal,
+    closeRegistryReissueModal,
     closeClauseModal,
     closeInsuranceModal,
   };

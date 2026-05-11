@@ -18,6 +18,7 @@ import Navigation from '../components/common/Navigation';
 import ClauseAnalysisModal from '../components/common/ClauseAnalysisModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
+import RegistryReissueModal from '../components/common/RegistryReissueModal';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
@@ -99,6 +100,7 @@ export default function ChecklistPage() {
     toggleSubItem,
     markItemSuccess,
     markItemSuccessByKey,
+    refreshChecklist,
     isGroupCompleted,
     toggleExpand,
   } = useChecklistPageState({
@@ -110,6 +112,8 @@ export default function ChecklistPage() {
     isDocumentModalOpen,
     documentModalType,
     documentModalSourceStatusId,
+    isRegistryReissueModalOpen,
+    registryReissueSourceStatusId,
     isClauseModalOpen,
     clauseModalSourceStatusId,
     isInsuranceModalOpen,
@@ -118,6 +122,7 @@ export default function ChecklistPage() {
     closeClauseModal,
     closeRiskModal,
     closeDocumentModal,
+    closeRegistryReissueModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
     nestId: nestId ?? null,
@@ -289,6 +294,17 @@ export default function ChecklistPage() {
             ? () => markItemSuccess(clauseModalSourceStatusId)
             : undefined
         }
+      />
+
+      <RegistryReissueModal
+        isOpen={isRegistryReissueModalOpen}
+        onClose={closeRegistryReissueModal}
+        nestId={nestId ?? null}
+        sourceStatusId={registryReissueSourceStatusId}
+        onSettled={() => {
+          refreshChecklist();
+          void refreshNestSummary();
+        }}
       />
 
       <InsuranceCheckModal
