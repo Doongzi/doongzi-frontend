@@ -49,6 +49,7 @@ type AnalysisRunOptions = {
   skipLatestReportCheck?: boolean;
   infoMessage?: string;
   successMessage?: string;
+  reissueTaskId?: string | null;
 };
 
 const pageStyle: CSSProperties = {
@@ -102,6 +103,11 @@ export default function RegistryLlmReportPage() {
   const { selectNest } = useNest();
 
   const statusId = searchParams.get('statusId');
+  const entrySource = searchParams.get('source');
+  const reissueTaskId = searchParams.get('reissueTaskId');
+  const reportId = searchParams.get('reportId');
+  const isReissueUnchangedEntry = entrySource === 'reissue-unchanged';
+  const isReissueChangedEntry = entrySource === 'reissue-changed' && Boolean(reissueTaskId);
   const [nest, setNest] = useState<NestSummary | null>(null);
   const [readiness, setReadiness] = useState<RegistryLlmReadinessData | null>(null);
   const [report, setReport] = useState<LlmReportData | null>(null);
@@ -142,9 +148,16 @@ export default function RegistryLlmReportPage() {
     setPhase('loading');
     setFeedback(null);
 
+    const reportRequest =
+      isReissueUnchangedEntry && reportId
+        ? analysisAPI.getRegistryLlmReport(nestId, reportId)
+        : isReissueChangedEntry
+          ? Promise.resolve(null)
+          : analysisAPI.getLatestRegistryLlmReport(nestId);
+
     Promise.all([
       nestsAPI.get(nestId),
-      analysisAPI.getLatestRegistryLlmReport(nestId),
+      reportRequest,
       analysisAPI.getRegistryLlmReadiness(nestId),
     ])
       .then(([nestData, latestReport, readinessData]) => {
@@ -155,12 +168,24 @@ export default function RegistryLlmReportPage() {
         if (latestReport) {
           setReport(latestReport);
           setPhase('success');
+          if (isReissueUnchangedEntry) {
+            setFeedback({
+              kind: 'success',
+              message: '재발급된 등본에 변동이 없어 기존 분석 결과를 표시합니다.',
+            });
+          }
           void markChecklistSuccessOnce();
           return;
         }
 
         setReport(null);
         setPhase('idle');
+        if (isReissueChangedEntry) {
+          setFeedback({
+            kind: 'info',
+            message: '재발급된 등본에 변동이 확인되었습니다. 최신 등본으로 다시 분석해 주세요.',
+          });
+        }
       })
       .catch(() => {
         if (runRef.current !== runId) return;
@@ -170,7 +195,7 @@ export default function RegistryLlmReportPage() {
           message: '등기부 분석 페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
         });
       });
-  }, [nestId]);
+  }, [nestId, isReissueChangedEntry, isReissueUnchangedEntry, reportId, reissueTaskId]);
 
   const submitLlmAnalysis = async (
     runId: number,
@@ -184,7 +209,9 @@ export default function RegistryLlmReportPage() {
       message: options.infoMessage ?? '등기부 OCR 결과를 바탕으로 AI 분석을 진행하고 있습니다.',
     });
 
-    const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId);
+    const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId, {
+      reissueTaskId: options.reissueTaskId,
+    });
     if (runRef.current !== runId) return;
 
     setReport(nextReport);
@@ -309,12 +336,22 @@ export default function RegistryLlmReportPage() {
   };
 
   const handleStartAnalysis = () => {
-    void runAnalysis();
+    void runAnalysis({
+      skipLatestReportCheck: isReissueChangedEntry,
+      reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
+      infoMessage: isReissueChangedEntry
+        ? '최신 등본 OCR 결과로 AI 분석을 다시 실행하고 있습니다.'
+        : undefined,
+      successMessage: isReissueChangedEntry
+        ? '최신 등본 재분석이 완료됐습니다.'
+        : undefined,
+    });
   };
 
   const handleReanalyze = () => {
     void runAnalysis({
       skipLatestReportCheck: true,
+      reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
       infoMessage: '등기부 OCR 결과로 AI 분석을 다시 실행하고 있습니다.',
       successMessage: '등기부등본 재분석이 완료됐습니다.',
     });
@@ -474,7 +511,11 @@ export default function RegistryLlmReportPage() {
                   }}
                 >
                   {phase === 'waitingOcr' || phase === 'analyzing' ? <RefreshCw size={16} /> : <Play size={16} />}
-                  {phase === 'waitingOcr' || phase === 'analyzing' ? '분석 중' : '분석 시작'}
+                  {phase === 'waitingOcr' || phase === 'analyzing'
+                    ? '분석 중'
+                    : isReissueChangedEntry
+                      ? '최신 등본 재분석'
+                      : '분석 시작'}
                 </button>
               )}
             </div>

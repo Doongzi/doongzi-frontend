@@ -60,6 +60,10 @@ export type OcrPollOptions = {
   onStatus?: (status: OcrStatusData) => void;
 };
 
+export type RegistryLlmAnalyzeOptions = {
+  reissueTaskId?: string | null;
+};
+
 export type RegistryReissuePollOptions = {
   intervalMs?: number;
   maxAttempts?: number;
@@ -235,9 +239,16 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
-  analyzeRegistryWithLlm: async (nestId: string): Promise<LlmReportData> => {
+  analyzeRegistryWithLlm: async (
+    nestId: string,
+    options: RegistryLlmAnalyzeOptions = {},
+  ): Promise<LlmReportData> => {
+    const body = options.reissueTaskId
+      ? { reissue_task_id: options.reissueTaskId }
+      : undefined;
     const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/analysis/registry/llm`,
+      body,
     );
 
     return unwrapResponseData(response.data);
