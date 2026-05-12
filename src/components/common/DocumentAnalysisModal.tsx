@@ -1,5 +1,4 @@
 import { type ChangeEvent, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import {
   analysisAPI,
   pollIssuanceUntilSettled,
@@ -8,6 +7,7 @@ import {
 import type { LegacyDocumentType } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
 import ConfirmModal from './ConfirmModal';
+import DocumentModalShell from './DocumentModalShell';
 import InlineFeedback from './InlineFeedback';
 
 interface DocumentAnalysisModalProps {
@@ -674,79 +674,4 @@ export default function DocumentAnalysisModal({
   );
 }
 
-function ModalShell({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: '20px',
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: COLORS.bgCard,
-          borderRadius: '16px',
-          width: '100%',
-          maxWidth: '560px',
-          maxHeight: '90vh',
-          overflow: 'auto',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-        }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div
-          style={{
-            padding: '20px 24px',
-            borderBottom: `1px solid ${COLORS.border}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <h2
-            style={{
-              fontSize: '18px',
-              fontWeight: 700,
-              color: COLORS.textMain,
-              margin: 0,
-            }}
-          >
-            {title}
-          </h2>
-          <button
-            onClick={onClose}
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              border: 'none',
-              backgroundColor: COLORS.bgSub,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: COLORS.textSub,
-            }}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div style={{ padding: '24px' }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+const ModalShell = DocumentModalShell;
