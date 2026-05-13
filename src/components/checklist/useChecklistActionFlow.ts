@@ -148,7 +148,7 @@ export default function useChecklistActionFlow({
 
             setActionNotice({
               kind: 'info',
-              message: '재발급한 등기부등본의 변동사항을 확인하고 있어요. 잠시 후 다시 확인해 주세요.',
+              message: '아직 변동사항을 확인하고 있어요. 잠시 후 다시 시도해 주세요.',
               sourceItemId: sourceStatusId,
             });
             return;
@@ -193,13 +193,13 @@ export default function useChecklistActionFlow({
 
           setActionNotice({
             kind: 'info',
-            message: '재발급한 등기부등본의 변동사항을 확인하고 있어요. 잠시 후 다시 확인해 주세요.',
+            message: '아직 변동사항을 확인하고 있어요. 잠시 후 다시 시도해 주세요.',
             sourceItemId: sourceStatusId,
           });
         } catch {
           setActionNotice({
             kind: 'error',
-            message: '재발급된 등기부등본을 찾지 못했어요. 먼저 등기부등본 재발급을 완료해 주세요.',
+            message: '재발급한 등기부등본을 찾지 못했어요. 먼저 등기부등본을 다시 발급해 주세요.',
             sourceItemId: sourceStatusId,
           });
         }

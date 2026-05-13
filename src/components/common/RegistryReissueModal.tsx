@@ -206,7 +206,7 @@ export default function RegistryReissueModal({
       setPhase('success');
       setFeedback({
         kind: 'success',
-        message: '등본 재발급이 완료됐어요. 변경사항은 체크리스트의 다음 단계에서 확인해 주세요.',
+        message: '등기부등본 재발급이 완료됐어요. 이제 재발급한 등본으로 변동사항을 확인할 수 있어요.',
       });
       notifySettledOnce();
     }
@@ -322,12 +322,12 @@ export default function RegistryReissueModal({
 
 
   return (
-    <DocumentModalShell title="등본 재발급 확인" onClose={onClose}>
+    <DocumentModalShell title="등기부등본 다시 발급하기" onClose={onClose}>
       <div style={reissueCardStyle}>
         <h4 style={cardTitleStyle}>등기부등본 발급 / 업로드</h4>
         <p style={cardDescriptionStyle}>
           자동발급으로 인터넷등기소에서 다시 받거나, 이미 가지고 있는 최신 PDF를
-          업로드할 수 있어요. 발급이 끝나면 체크리스트의 다음 단계에서 변경사항을 확인해요.
+          업로드할 수 있어요. 완료되면 이 등본을 기준으로 변동사항을 확인해요.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

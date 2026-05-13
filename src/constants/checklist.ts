@@ -94,7 +94,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '등기부등본은 \'부동산 신분증\' 같은 서류에요. 전세 계약 전에 등기부등본을 확인하지 않으면, ' +
       '이미 빚이 잔뜩 있는 집에 전세금을 넣는 ' +
       '위험한 상황이 생길 수 있어요. 집의 법적 상태를 아는 것이 안전한 전세의 첫걸음이에요.',
-    additionalNote: '발급 비용은 한 건당 1,000원이며, 계약 직전과 잔금 지급 전 두 번 발급하는 걸 권장해요.',
+    additionalNote: '발급 비용은 한 건당 700원이며, 계약 직전과 잔금 지급 전 두 번 발급하는 걸 권장해요.',
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
@@ -231,7 +231,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   // ── 계약 중 (CONTRACT) ─────────────────────────────────────────────────────
 
   REGISTRY_RECHECK: {
-    title: '등기부등본 재발급 및 변경사항 확인하기',
+    title: '등기부등본 재발급 및 변동사항 확인하기',
     stage: 'CONTRACT',
     isGroup: true,
     whatIsIt: '',
@@ -248,7 +248,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
     whyDoIt:
       '같은 집에 여러 명과 이중계약을 맺거나, 갑자기 대출이 새로 설정되거나, ' +
       '집이 다른 사람에게 팔리는 일이 실제로 발생해요. 계약서에 서명하기 직전 반드시 한 번 더 확인하세요.',
-    additionalNote: '발급 비용은 한 건당 1,000원이며, 재발급 후 바로 아래 \'등기부등본 변경사항 확인하기\' 항목도 진행해 주세요.',
+    additionalNote: '발급 비용은 한 건당 700원이며, 재발급 후에는 새 등본 기준으로 변동사항을 확인해야 해요.',
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
@@ -257,7 +257,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   REGISTRY_REANALYZE: {
-    title: '등기부등본 변경사항 확인하기',
+    title: '등기부등본 변동사항 확인하기',
     stage: 'CONTRACT',
     parentKey: 'REGISTRY_RECHECK',
     whatIsIt:
@@ -400,7 +400,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   // ── 계약 후 (POST) ─────────────────────────────────────────────────────────
 
   BALANCE_CHECK: {
-    title: '등기부등본 재발급 및 변경사항 확인하기',
+    title: '등기부등본 재발급 및 변동사항 확인하기',
     stage: 'POST',
     isGroup: true,
     whatIsIt:
@@ -418,7 +418,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '인터넷(대법원 인터넷등기소)이나 주민센터에서 발급받을 수 있어요.',
     whyDoIt:
       '잔금을 내는 순간 법적 보호가 시작되므로 그 직전에 반드시 확인해야 해요.',
-    additionalNote: '발급 비용은 한 건당 1,000원이며, 재발급 후 바로 아래 \'등기부등본 변경사항 확인하기\' 항목도 진행해 주세요.',
+    additionalNote: '발급 비용은 한 건당 700원이며, 재발급 후에는 새 등본 기준으로 변동사항을 확인해야 해요.',
     lockedMessage: null,
     buttons: [
       { label: '등기부등본 발급하러가기', url: 'https://www.iros.go.kr/index.jsp', type: 'secondary' },
@@ -427,7 +427,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
   },
 
   REGISTRY_FINAL_ANALYZE: {
-    title: '등기부등본 변경사항 확인하기',
+    title: '등기부등본 변동사항 확인하기',
     stage: 'POST',
     parentKey: 'BALANCE_CHECK',
     whatIsIt:

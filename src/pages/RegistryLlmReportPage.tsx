@@ -171,7 +171,7 @@ export default function RegistryLlmReportPage() {
           if (isReissueUnchangedEntry) {
             setFeedback({
               kind: 'success',
-              message: '재발급된 등본에 변동이 없어 기존 분석 결과를 보여드릴게요.',
+              message: '재발급한 등본에 변동사항이 없어 기존 분석 결과를 보여드릴게요.',
             });
           }
           void markChecklistSuccessOnce();
@@ -183,7 +183,7 @@ export default function RegistryLlmReportPage() {
         if (isReissueChangedEntry) {
           setFeedback({
             kind: 'info',
-            message: '재발급된 등본에 변동이 있어요. 최신 등본으로 다시 분석해 주세요.',
+            message: '재발급한 등본에 새 변동사항이 있어요. 최신 등본 기준으로 새 분석을 시작할 수 있어요.',
           });
         }
       })
@@ -345,10 +345,10 @@ export default function RegistryLlmReportPage() {
       skipLatestReportCheck: isReissueChangedEntry,
       reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
       infoMessage: isReissueChangedEntry
-        ? '최신 등본으로 AI 분석을 다시 실행하고 있어요.'
+        ? '최신 등본 기준으로 AI 분석을 진행하고 있어요.'
         : undefined,
       successMessage: isReissueChangedEntry
-        ? '최신 등본 재분석이 완료됐어요.'
+        ? '최신 등본 기준 분석이 완료됐어요.'
         : undefined,
     });
   };
@@ -357,8 +357,8 @@ export default function RegistryLlmReportPage() {
     void runAnalysis({
       skipLatestReportCheck: true,
       reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
-      infoMessage: '등기부등본 내용으로 AI 분석을 다시 실행하고 있어요.',
-      successMessage: '등기부등본 재분석이 완료됐어요.',
+      infoMessage: '등기부등본 기준으로 AI 분석을 진행하고 있어요.',
+      successMessage: '등기부등본 분석이 완료됐어요.',
     });
   };
 
@@ -519,7 +519,7 @@ export default function RegistryLlmReportPage() {
                   {phase === 'waitingOcr' || phase === 'analyzing'
                     ? '분석 중'
                     : isReissueChangedEntry
-                      ? '최신 등본 재분석'
+                      ? '최신 등본 분석'
                       : '분석 시작'}
                 </button>
               )}
