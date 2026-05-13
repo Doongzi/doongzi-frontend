@@ -4,7 +4,9 @@ import {
   createPendingActionMessage,
   resolveChecklistAction,
 } from './checklistActions';
-import { pollRegistryReissueAnalysisUntilSettled } from '../../api/analysis';
+import {
+  pollRegistryReissueAnalysisUntilSettled as pollRegistryChangeAnalysisUntilSettled,
+} from '../../api/analysis';
 import { nestRegistryLlmReportPath } from '../../routes/paths';
 import type { DocumentModalType } from './checklistContent';
 import type {
@@ -17,16 +19,30 @@ type UseChecklistActionFlowParams = {
   setActionNotice: (notice: ActionNotice | null) => void;
 };
 
+type RegistryChangeIssueModalState = {
+  sourceStatusId: string;
+  sourceItemKey?: string;
+};
+
 type RegistryChangeResultModalState =
   | {
       kind: 'unchanged';
       taskId: string;
       reportId: string;
+      sourceItemKey?: string | null;
+      targetItemKey?: string | null;
     }
   | {
       kind: 'changed';
       taskId: string;
+      sourceItemKey?: string | null;
+      targetItemKey?: string | null;
     };
+
+const REGISTRY_CHANGE_ANALYSIS_ITEM_KEYS = new Set([
+  'REGISTRY_REANALYZE',
+  'REGISTRY_FINAL_ANALYZE',
+]);
 
 export default function useChecklistActionFlow({
   nestId,
@@ -37,8 +53,8 @@ export default function useChecklistActionFlow({
   const [isDocumentModalOpen, setIsDocumentModalOpen] = useState(false);
   const [documentModalType, setDocumentModalType] = useState<DocumentModalType | null>(null);
   const [documentModalSourceStatusId, setDocumentModalSourceStatusId] = useState<string | null>(null);
-  const [isRegistryReissueModalOpen, setIsRegistryReissueModalOpen] = useState(false);
-  const [registryReissueSourceStatusId, setRegistryReissueSourceStatusId] = useState<string | null>(null);
+  const [registryChangeIssueModal, setRegistryChangeIssueModal] =
+    useState<RegistryChangeIssueModalState | null>(null);
   const [registryChangeResultModal, setRegistryChangeResultModal] =
     useState<RegistryChangeResultModalState | null>(null);
   const [isClauseModalOpen, setIsClauseModalOpen] = useState(false);
@@ -72,10 +88,12 @@ export default function useChecklistActionFlow({
     setIsClauseModalOpen(true);
   };
 
-  const openRegistryReissueModal = (sourceStatusId: string) => {
+  const openRegistryChangeIssueModal = (
+    sourceStatusId: string,
+    sourceItemKey?: string,
+  ) => {
     setActionNotice(null);
-    setRegistryReissueSourceStatusId(sourceStatusId);
-    setIsRegistryReissueModalOpen(true);
+    setRegistryChangeIssueModal({ sourceStatusId, sourceItemKey });
   };
 
   const showPendingActionNotice = (label: string, sourceItemId: string) => {
@@ -120,20 +138,20 @@ export default function useChecklistActionFlow({
       }
 
       if (
-        sourceItemKey === 'REGISTRY_REANALYZE' ||
-        sourceItemKey === 'REGISTRY_FINAL_ANALYZE'
+        sourceItemKey &&
+        REGISTRY_CHANGE_ANALYSIS_ITEM_KEYS.has(sourceItemKey)
       ) {
         const pollRunId = registryChangePollRunRef.current + 1;
         registryChangePollRunRef.current = pollRunId;
 
         setActionNotice({
           kind: 'info',
-          message: '재발급한 등기부등본의 변동사항을 확인하고 있어요.',
+          message: '최신 등기부등본의 변동사항을 확인하고 있어요.',
           sourceItemId: sourceStatusId,
         });
 
         try {
-          const status = await pollRegistryReissueAnalysisUntilSettled(
+          const status = await pollRegistryChangeAnalysisUntilSettled(
             nestId,
             sourceStatusId,
             {
@@ -160,6 +178,8 @@ export default function useChecklistActionFlow({
               kind: 'unchanged',
               taskId: status.task_id,
               reportId: status.previous_report_id,
+              sourceItemKey: status.source_item_key,
+              targetItemKey: status.target_item_key,
             });
             return;
           }
@@ -169,6 +189,8 @@ export default function useChecklistActionFlow({
             setRegistryChangeResultModal({
               kind: 'changed',
               taskId: status.task_id,
+              sourceItemKey: status.source_item_key,
+              targetItemKey: status.target_item_key,
             });
             return;
           }
@@ -176,7 +198,7 @@ export default function useChecklistActionFlow({
           if (status.issuance_status === 'FAILED') {
             setActionNotice({
               kind: 'error',
-              message: '등본 재발급에 실패했어요. 재발급을 다시 진행해 주세요.',
+              message: '최신 등본 발급에 실패했어요. 다시 진행해 주세요.',
               sourceItemId: sourceStatusId,
             });
             return;
@@ -199,7 +221,7 @@ export default function useChecklistActionFlow({
         } catch {
           setActionNotice({
             kind: 'error',
-            message: '재발급한 등기부등본을 찾지 못했어요. 먼저 등기부등본을 다시 발급해 주세요.',
+            message: '최신 등기부등본을 찾지 못했어요. 먼저 등기부등본을 발급하거나 업로드해 주세요.',
             sourceItemId: sourceStatusId,
           });
         }
@@ -214,8 +236,8 @@ export default function useChecklistActionFlow({
       return;
     }
 
-    if (action.kind === 'registryReissue') {
-      openRegistryReissueModal(sourceStatusId);
+    if (action.kind === 'registryChangeIssue') {
+      openRegistryChangeIssueModal(sourceStatusId, sourceItemKey);
       return;
     }
 
@@ -239,8 +261,8 @@ export default function useChecklistActionFlow({
     setIsClauseModalOpen(false);
   };
 
-  const closeRegistryReissueModal = () => {
-    setIsRegistryReissueModalOpen(false);
+  const closeRegistryChangeIssueModal = () => {
+    setRegistryChangeIssueModal(null);
   };
 
   const closeRegistryChangeResultModal = () => {
@@ -253,14 +275,23 @@ export default function useChecklistActionFlow({
     const params = new URLSearchParams({
       source:
         registryChangeResultModal.kind === 'unchanged'
-          ? 'reissue-unchanged'
-          : 'reissue-changed',
-      reissueTaskId: registryChangeResultModal.taskId,
+          ? 'registry-change-unchanged'
+          : 'registry-change-changed',
+      registryTaskId: registryChangeResultModal.taskId,
     });
+
+    if (registryChangeResultModal.sourceItemKey) {
+      params.set('sourceItemKey', registryChangeResultModal.sourceItemKey);
+    }
+
+    if (registryChangeResultModal.targetItemKey) {
+      params.set('targetItemKey', registryChangeResultModal.targetItemKey);
+    }
 
     if (registryChangeResultModal.kind === 'unchanged') {
       params.set('reportId', registryChangeResultModal.reportId);
     }
+
 
     setRegistryChangeResultModal(null);
     navigate(`${nestRegistryLlmReportPath(nestId)}?${params.toString()}`);
@@ -275,8 +306,7 @@ export default function useChecklistActionFlow({
     isDocumentModalOpen,
     documentModalType,
     documentModalSourceStatusId,
-    isRegistryReissueModalOpen,
-    registryReissueSourceStatusId,
+    registryChangeIssueModal,
     registryChangeResultModal,
     isClauseModalOpen,
     clauseModalSourceStatusId,
@@ -286,7 +316,7 @@ export default function useChecklistActionFlow({
     openClauseModal,
     closeRiskModal,
     closeDocumentModal,
-    closeRegistryReissueModal,
+    closeRegistryChangeIssueModal,
     closeRegistryChangeResultModal,
     confirmRegistryChangeResultModal,
     closeClauseModal,

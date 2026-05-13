@@ -1,21 +1,22 @@
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
   analysisAPI,
-  pollRegistryReissueIssuanceUntilSettled,
+  pollRegistryReissueIssuanceUntilSettled as pollRegistryChangeIssueUntilSettled,
   uploadPdfToPresignedUrl,
 } from '../../api/analysis';
 import type {
-  RegistryReissueReadinessData,
-  RegistryReissueStatusData,
+  RegistryReissueReadinessData as RegistryChangeIssueReadinessData,
+  RegistryReissueStatusData as RegistryChangeIssueStatusData,
 } from '../../types/analysis';
 import DocumentModalShell from './DocumentModalShell';
 import InlineFeedback, { type FeedbackKind } from './InlineFeedback';
 
-type RegistryReissueModalProps = {
+type RegistryChangeIssueModalProps = {
   isOpen: boolean;
   onClose: () => void;
   nestId?: string | null;
   sourceStatusId?: string | null;
+  sourceItemKey?: string | null;
   onSettled?: () => void;
 };
 
@@ -44,7 +45,7 @@ const COLORS = {
   border: '#E6D8CC',
 } as const;
 
-const reissueCardStyle: CSSProperties = {
+const issueCardStyle: CSSProperties = {
   backgroundColor: COLORS.bgSub,
   borderRadius: '10px',
   padding: '16px',
@@ -82,7 +83,7 @@ const unifiedButtonStyle = (disabled: boolean): CSSProperties => ({
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 
-const getReadinessMessage = (readiness: RegistryReissueReadinessData | null) => {
+const getReadinessMessage = (readiness: RegistryChangeIssueReadinessData | null) => {
   if (!readiness) return null;
   if (readiness.can_reissue && !readiness.active_task_id) return null;
 
@@ -90,7 +91,7 @@ const getReadinessMessage = (readiness: RegistryReissueReadinessData | null) => 
     case 'NO_REGISTRY_FILE':
       return '먼저 등기부등본을 발급하거나 PDF를 업로드해 주세요.';
     case 'NO_PREVIOUS_REPORT':
-      return '이전 등기부등본 분석 결과가 없어 재발급을 시작할 수 없어요. 먼저 등기부등본 분석을 완료해 주세요.';
+      return '이전 등기부등본 분석 결과가 없어 변동사항 확인을 시작할 수 없어요. 먼저 등기부등본 분석을 완료해 주세요.';
     case 'OCR_NOT_READY':
       return '이전 등기부등본 준비가 아직 끝나지 않았어요. 잠시 후 다시 시도해 주세요.';
     case 'SOURCE_STATUS_NOT_ALLOWED':
@@ -100,24 +101,25 @@ const getReadinessMessage = (readiness: RegistryReissueReadinessData | null) => 
       return '진행 중인 등본 발급이 있어요. 잠시 후 다시 확인해 주세요.';
     default:
       return readiness.active_task_id
-        ? '이미 진행 중인 재발급이 있어요.'
-        : '재발급을 시작할 수 없어요.';
+        ? '이미 진행 중인 등본 발급이 있어요.'
+        : '등본 발급을 시작할 수 없어요.';
   }
 };
 
-export default function RegistryReissueModal({
+export default function RegistryChangeIssueModal({
   isOpen,
   onClose,
   nestId = null,
   sourceStatusId = null,
+  sourceItemKey = null,
   onSettled,
-}: RegistryReissueModalProps) {
+}: RegistryChangeIssueModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const runRef = useRef(0);
   const settledRef = useRef(false);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [readiness, setReadiness] = useState<RegistryReissueReadinessData | null>(null);
-  const [statusData, setStatusData] = useState<RegistryReissueStatusData | null>(null);
+  const [readiness, setReadiness] = useState<RegistryChangeIssueReadinessData | null>(null);
+  const [statusData, setStatusData] = useState<RegistryChangeIssueStatusData | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const notifySettledOnce = () => {
@@ -152,11 +154,7 @@ export default function RegistryReissueModal({
         setReadiness(nextReadiness);
 
         if (nextReadiness.active_task_id) {
-          setFeedback({
-            kind: 'info',
-            message: '이미 진행 중인 재발급을 확인하고 있어요.',
-          });
-          void pollTask(nextReadiness.active_task_id, runId);
+          void resumeTask(nextReadiness.active_task_id, runId);
           return;
         }
 
@@ -170,7 +168,7 @@ export default function RegistryReissueModal({
         setPhase('error');
         setFeedback({
           kind: 'error',
-          message: '재발급을 시작할 수 있는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+          message: '등본 발급을 시작할 수 있는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
         });
       });
   }, [isOpen, nestId, sourceStatusId]);
@@ -187,12 +185,12 @@ export default function RegistryReissueModal({
   const canManualUpload = canStart && (!readiness?.active_task_id || activeTaskSettled);
   const canDownload = Boolean(statusData?.file_url);
 
-  const settleStatus = (nextStatus: RegistryReissueStatusData | null) => {
+  const settleStatus = (nextStatus: RegistryChangeIssueStatusData | null) => {
     if (!nextStatus) {
       setPhase('error');
       setFeedback({
         kind: 'error',
-        message: '등본 재발급 시간이 예상보다 길어지고 있어요. 잠시 후 다시 확인해 주세요.',
+        message: '등본 발급 시간이 예상보다 길어지고 있어요. 잠시 후 다시 확인해 주세요.',
       });
       return;
     }
@@ -201,7 +199,7 @@ export default function RegistryReissueModal({
 
     if (nextStatus.issuance_status === 'FAILED') {
       setPhase('failed');
-      setFeedback({ kind: 'error', message: '등본 재발급에 실패했어요. 잠시 후 다시 시도해 주세요.' });
+      setFeedback({ kind: 'error', message: '등본 발급에 실패했어요. 잠시 후 다시 시도해 주세요.' });
       return;
     }
 
@@ -209,21 +207,53 @@ export default function RegistryReissueModal({
       setPhase('success');
       setFeedback({
         kind: 'success',
-        message: '등기부등본 재발급이 완료됐어요. 이제 재발급한 등본으로 변동사항을 확인할 수 있어요.',
+        message: '등기부등본 발급이 완료됐어요. 이제 최신 등본으로 변동사항을 확인할 수 있어요.',
       });
       notifySettledOnce();
     }
   };
 
+  async function resumeTask(taskId: string, runId: number) {
+    setPhase('loading');
+    setFeedback({
+      kind: 'info',
+      message: '이전에 진행한 등본 발급 상태를 확인하고 있어요.',
+    });
+
+    try {
+      const status = await analysisAPI.getRegistryReissueStatus(nestId!, taskId);
+      if (runRef.current !== runId) return;
+
+      setStatusData(status);
+
+      if (
+        status.issuance_status === 'SUCCESS' ||
+        status.issuance_status === 'FAILED'
+      ) {
+        settleStatus(status);
+        return;
+      }
+
+      await pollTask(taskId, runId);
+    } catch {
+      if (runRef.current !== runId) return;
+      setPhase('error');
+      setFeedback({
+        kind: 'error',
+        message: '등본 발급 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+      });
+    }
+  }
+
   async function pollTask(taskId: string, runId: number) {
     setPhase('polling');
     setFeedback({
       kind: 'info',
-      message: '등본 재발급 진행 상황을 확인하고 있어요.',
+      message: '등본 발급 진행 상황을 확인하고 있어요.',
     });
 
     try {
-      const result = await pollRegistryReissueIssuanceUntilSettled(nestId!, taskId, {
+      const result = await pollRegistryChangeIssueUntilSettled(nestId!, taskId, {
         intervalMs: 5_000,
         maxAttempts: 36,
         shouldContinue: () => runRef.current === runId,
@@ -237,18 +267,18 @@ export default function RegistryReissueModal({
       setPhase('error');
       setFeedback({
         kind: 'error',
-        message: '재발급 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        message: '등본 발급 진행 상황을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
       });
     }
   }
 
-  const startAutoReissue = async () => {
+  const startAutoIssue = async () => {
     if (!nestId || !sourceStatusId || !canStart) return;
 
     const runId = runRef.current + 1;
     runRef.current = runId;
     setPhase('requesting');
-    setFeedback({ kind: 'info', message: '등본 재발급을 요청하고 있어요.' });
+    setFeedback({ kind: 'info', message: '등본 발급을 요청하고 있어요.' });
 
     try {
       const task = await analysisAPI.requestRegistryReissue(nestId, sourceStatusId);
@@ -259,7 +289,7 @@ export default function RegistryReissueModal({
       setPhase('error');
       setFeedback({
         kind: 'error',
-        message: '등본 재발급 요청에 실패했어요. 잠시 후 다시 시도해 주세요.',
+        message: '등본 발급 요청에 실패했어요. 잠시 후 다시 시도해 주세요.',
       });
     }
   };
@@ -324,13 +354,23 @@ export default function RegistryReissueModal({
   };
 
 
+  const isFinalIssueFlow = sourceItemKey === 'REGISTRY_FINAL_ISSUE';
+  const modalTitle = isFinalIssueFlow
+    ? '최종 확인용 등기부등본 발급하기'
+    : '등기부등본 다시 발급하기';
+  const cardTitle = isFinalIssueFlow
+    ? '최종 확인용 등기부등본 발급 / 업로드'
+    : '등기부등본 발급 / 업로드';
+  const cardDescription = isFinalIssueFlow
+    ? '잔금 전 최신 등기부등본을 자동발급하거나, 이미 가지고 있는 최신 PDF를 업로드할 수 있어요. 완료되면 최종 확인 단계에서 변동사항을 확인해요.'
+    : '자동발급으로 인터넷등기소에서 다시 받거나, 이미 가지고 있는 최신 PDF를 업로드할 수 있어요. 완료되면 이 등본을 기준으로 변동사항을 확인해요.';
+
   return (
-    <DocumentModalShell title="등기부등본 다시 발급하기" onClose={onClose}>
-      <div style={reissueCardStyle}>
-        <h4 style={cardTitleStyle}>등기부등본 발급 / 업로드</h4>
+    <DocumentModalShell title={modalTitle} onClose={onClose}>
+      <div style={issueCardStyle}>
+        <h4 style={cardTitleStyle}>{cardTitle}</h4>
         <p style={cardDescriptionStyle}>
-          자동발급으로 인터넷등기소에서 다시 받거나, 이미 가지고 있는 최신 PDF를
-          업로드할 수 있어요. 완료되면 이 등본을 기준으로 변동사항을 확인해요.
+          {cardDescription}
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -342,7 +382,7 @@ export default function RegistryReissueModal({
             <button
               type="button"
               disabled={!canStart || isBusy}
-              onClick={startAutoReissue}
+              onClick={startAutoIssue}
               style={unifiedButtonStyle(!canStart || isBusy)}
             >
               자동발급하기
@@ -359,9 +399,9 @@ export default function RegistryReissueModal({
 
             <button
               type="button"
-              disabled={!canDownload || isBusy}
+              disabled={!canDownload}
               onClick={() => statusData?.file_url && window.open(statusData.file_url, '_blank', 'noopener,noreferrer')}
-              style={unifiedButtonStyle(!canDownload || isBusy)}
+              style={unifiedButtonStyle(!canDownload)}
             >
               다운로드
             </button>
