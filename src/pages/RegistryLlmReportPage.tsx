@@ -171,7 +171,7 @@ export default function RegistryLlmReportPage() {
           if (isReissueUnchangedEntry) {
             setFeedback({
               kind: 'success',
-              message: '재발급된 등본에 변동이 없어 기존 분석 결과를 표시합니다.',
+              message: '재발급된 등본에 변동이 없어 기존 분석 결과를 보여드릴게요.',
             });
           }
           void markChecklistSuccessOnce();
@@ -183,7 +183,7 @@ export default function RegistryLlmReportPage() {
         if (isReissueChangedEntry) {
           setFeedback({
             kind: 'info',
-            message: '재발급된 등본에 변동이 확인되었습니다. 최신 등본으로 다시 분석해 주세요.',
+            message: '재발급된 등본에 변동이 있어요. 최신 등본으로 다시 분석해 주세요.',
           });
         }
       })
@@ -192,10 +192,16 @@ export default function RegistryLlmReportPage() {
         setPhase('error');
         setFeedback({
           kind: 'error',
-          message: '등기부 분석 페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          message: '등기부 분석 화면을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
         });
       });
-  }, [nestId, isReissueChangedEntry, isReissueUnchangedEntry, reportId, reissueTaskId]);
+  }, [
+    nestId,
+    isReissueChangedEntry,
+    isReissueUnchangedEntry,
+    reportId,
+    reissueTaskId,
+  ]);
 
   const submitLlmAnalysis = async (
     runId: number,
@@ -206,7 +212,7 @@ export default function RegistryLlmReportPage() {
     setPhase('analyzing');
     setFeedback({
       kind: 'info',
-      message: options.infoMessage ?? '등기부 OCR 결과를 바탕으로 AI 분석을 진행하고 있습니다.',
+      message: options.infoMessage ?? '등기부등본 내용을 바탕으로 AI 분석을 진행하고 있어요.',
     });
 
     const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId, {
@@ -218,7 +224,7 @@ export default function RegistryLlmReportPage() {
     setPhase('success');
     setFeedback({
       kind: 'success',
-      message: options.successMessage ?? '등기부등본 분석이 완료됐습니다.',
+      message: options.successMessage ?? '등기부등본 분석이 완료됐어요.',
     });
     void markChecklistSuccessOnce();
   };
@@ -260,7 +266,7 @@ export default function RegistryLlmReportPage() {
         setPhase('waitingOcr');
         setFeedback({
           kind: 'info',
-          message: '등기부 AI 분석을 진행하고 있습니다.',
+          message: '등기부 AI 분석을 진행하고 있어요.',
         });
 
         const settled = await pollRegistryOcrUntilSettled(
@@ -279,7 +285,7 @@ export default function RegistryLlmReportPage() {
           setPhase('idle');
           setFeedback({
             kind: 'error',
-            message: 'OCR 처리가 예상보다 오래 걸리고 있습니다. 잠시 후 다시 시도해 주세요.',
+            message: '등기부등본 분석 준비가 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.',
           });
           return;
         }
@@ -301,7 +307,7 @@ export default function RegistryLlmReportPage() {
           setPhase('idle');
           setFeedback({
             kind: 'error',
-            message: 'OCR은 완료됐지만 분석에 필요한 텍스트를 아직 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+            message: '등기부등본은 준비됐지만 분석에 필요한 내용을 아직 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
           });
           return;
         }
@@ -319,16 +325,15 @@ export default function RegistryLlmReportPage() {
       if (runRef.current !== runId) return;
 
       const status = error?.response?.status as number | undefined;
-      const serverMessage = error?.response?.data?.message as string | undefined;
       setPhase(report ? 'success' : 'idle');
       setFeedback({
         kind: 'error',
         message:
           status === 429
-            ? (serverMessage ?? '분석 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.')
+            ? '분석 요청 한도를 초과했어요. 잠시 후 다시 시도해 주세요.'
             : status === 400
-              ? (serverMessage ?? 'OCR 결과가 아직 준비되지 않았습니다.')
-              : (serverMessage ?? '분석 요청 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'),
+              ? '분석할 등기부등본 내용이 아직 준비되지 않았어요.'
+              : '분석 요청 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       });
     } finally {
       isSubmittingRef.current = false;
@@ -340,10 +345,10 @@ export default function RegistryLlmReportPage() {
       skipLatestReportCheck: isReissueChangedEntry,
       reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
       infoMessage: isReissueChangedEntry
-        ? '최신 등본 OCR 결과로 AI 분석을 다시 실행하고 있습니다.'
+        ? '최신 등본으로 AI 분석을 다시 실행하고 있어요.'
         : undefined,
       successMessage: isReissueChangedEntry
-        ? '최신 등본 재분석이 완료됐습니다.'
+        ? '최신 등본 재분석이 완료됐어요.'
         : undefined,
     });
   };
@@ -352,8 +357,8 @@ export default function RegistryLlmReportPage() {
     void runAnalysis({
       skipLatestReportCheck: true,
       reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
-      infoMessage: '등기부 OCR 결과로 AI 분석을 다시 실행하고 있습니다.',
-      successMessage: '등기부등본 재분석이 완료됐습니다.',
+      infoMessage: '등기부등본 내용으로 AI 분석을 다시 실행하고 있어요.',
+      successMessage: '등기부등본 재분석이 완료됐어요.',
     });
   };
 
@@ -538,40 +543,40 @@ export default function RegistryLlmReportPage() {
 }
 
 function getReadinessMessage(readiness: RegistryLlmReadinessData | null) {
-  if (!readiness) return '분석 가능 상태를 확인하지 못했습니다.';
+  if (!readiness) return '분석을 시작할 수 있는지 확인하지 못했어요.';
 
   switch (readiness.reason) {
     case 'NO_FILE':
-      return '분석할 등기부등본 파일이 없습니다. 먼저 등기부등본을 발급하거나 PDF를 업로드해 주세요.';
+      return '분석할 등기부등본이 없어요. 먼저 등기부등본을 발급하거나 PDF를 업로드해 주세요.';
     case 'OCR_FAILED':
       return getOcrErrorMessage(readiness.ocr_error_code);
     case 'NO_OCR_TEXT':
-      return 'OCR 작업은 완료됐지만 분석에 필요한 텍스트를 찾지 못했습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '분석에 필요한 내용을 찾지 못했어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     case 'NO_OCR_TASK':
-      return '최신 등기부등본의 OCR 작업을 찾지 못했습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '최신 등기부등본을 확인하지 못했어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     case 'OCR_PENDING':
-      return '분석 준비가 아직 진행 중입니다. 분석 시작을 누르면 준비가 끝나는 대로 분석을 이어갑니다.';
+      return '분석 준비가 아직 진행 중이에요. 분석 시작을 누르면 준비가 끝나는 대로 이어갈게요.';
     case 'READY':
-      return '분석을 시작할 준비가 됐습니다.';
+      return '분석을 시작할 준비가 됐어요.';
     default:
-      return '분석 가능 상태를 확인하지 못했습니다.';
+      return '분석을 시작할 수 있는지 확인하지 못했어요.';
   }
 }
 
 function getOcrErrorMessage(errorCode?: string | null) {
   switch (errorCode) {
     case 'DISPATCH_FAILED':
-      return 'OCR 작업을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      return '등기부등본 분석 준비를 시작하지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'OCR_FAILED':
-      return '등기부등본 내용을 읽어내지 못했습니다. PDF 상태를 확인한 뒤 다시 업로드해 주세요.';
+      return '등기부등본 내용을 읽어내지 못했어요. PDF 파일을 확인한 뒤 다시 업로드해 주세요.';
     case 'SAVE_FAILED':
-      return 'OCR 결과 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+      return '등기부등본 내용을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'STALE_PENDING':
     case 'STALE_PROCESSING':
     case 'WORKER_DEAD':
-      return 'OCR 처리가 지연되거나 중단됐습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '등기부등본 준비가 지연되거나 중단됐어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     default:
-      return 'OCR 처리에 실패했습니다. 등기부등본을 다시 발급하거나 업로드해 주세요.';
+      return '등기부등본 내용을 확인하지 못했어요. 등기부등본을 다시 발급하거나 업로드해 주세요.';
   }
 }
 
@@ -591,19 +596,19 @@ function StatusHeader({
 
   const title =
     phase === 'loading'
-      ? '분석 상태를 확인하고 있습니다'
+      ? '분석 준비를 확인하고 있어요'
       : phase === 'waitingOcr' || phase === 'analyzing'
-        ? 'AI 분석을 진행하고 있습니다'
+        ? 'AI 분석을 진행하고 있어요'
         : readiness?.can_analyze
-          ? '분석을 시작할 수 있습니다'
-          : '분석 전 확인이 필요합니다';
+          ? '분석을 시작할 수 있어요'
+          : '분석 전 확인이 필요해요';
 
   // readiness가 아직 로드되지 않은 시점(loading/catch)에는 부정 메시지 대신 안내 메시지를 보여준다.
   const description =
     phase === 'loading'
       ? '잠시만 기다려 주세요.'
       : phase === 'waitingOcr' || phase === 'analyzing'
-        ? '잠시만 기다려 주세요. 결과가 준비되면 자동으로 표시됩니다.'
+        ? '잠시만 기다려 주세요. 결과가 준비되면 자동으로 보여드릴게요.'
         : readiness
           ? getReadinessMessage(readiness)
           : null;
