@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Clock,
   FileSearch,
+  History,
   Play,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import {
   analysisAPI,
@@ -49,7 +51,7 @@ type AnalysisRunOptions = {
   skipLatestReportCheck?: boolean;
   infoMessage?: string;
   successMessage?: string;
-  reissueTaskId?: string | null;
+  registryTaskId?: string | null;
 };
 
 const pageStyle: CSSProperties = {
@@ -104,13 +106,21 @@ export default function RegistryLlmReportPage() {
 
   const statusId = searchParams.get('statusId');
   const entrySource = searchParams.get('source');
-  const reissueTaskId = searchParams.get('reissueTaskId');
+  const registryTaskId = searchParams.get('registryTaskId') ?? searchParams.get('reissueTaskId');
   const reportId = searchParams.get('reportId');
-  const isReissueUnchangedEntry = entrySource === 'reissue-unchanged';
-  const isReissueChangedEntry = entrySource === 'reissue-changed' && Boolean(reissueTaskId);
+  const previousReportId = searchParams.get('previousReportId');
+  const isRegistryChangeUnchangedEntry =
+    entrySource === 'registry-change-unchanged' ||
+    entrySource === 'reissue-unchanged';
+  const isRegistryChangeChangedEntry = (
+    entrySource === 'registry-change-changed' ||
+    entrySource === 'reissue-changed'
+  ) && Boolean(registryTaskId);
   const [nest, setNest] = useState<NestSummary | null>(null);
   const [readiness, setReadiness] = useState<RegistryLlmReadinessData | null>(null);
   const [report, setReport] = useState<LlmReportData | null>(null);
+  const [previousReport, setPreviousReport] = useState<LlmReportData | null>(null);
+  const [isPreviousReportOpen, setIsPreviousReportOpen] = useState(false);
   const [phase, setPhase] = useState<PagePhase>('loading');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const runRef = useRef(0);
@@ -149,26 +159,41 @@ export default function RegistryLlmReportPage() {
     setFeedback(null);
 
     const reportRequest =
-      isReissueUnchangedEntry && reportId
+      isRegistryChangeUnchangedEntry && reportId
         ? analysisAPI.getRegistryLlmReport(nestId, reportId)
-        : isReissueChangedEntry
+        : isRegistryChangeChangedEntry
           ? Promise.resolve(null)
           : analysisAPI.getLatestRegistryLlmReport(nestId);
+    const previousReportRequest =
+      isRegistryChangeChangedEntry && previousReportId
+        ? analysisAPI.getRegistryLlmReport(nestId, previousReportId)
+        : isRegistryChangeChangedEntry && registryTaskId
+          ? analysisAPI.getRegistryReissueStatus(nestId, registryTaskId)
+            .then((status) =>
+              status.previous_report_id
+                ? analysisAPI.getRegistryLlmReport(nestId, status.previous_report_id)
+                : null,
+            )
+          : Promise.resolve(null);
+    const safePreviousReportRequest = previousReportRequest.catch(() => null);
 
     Promise.all([
       nestsAPI.get(nestId),
       reportRequest,
+      safePreviousReportRequest,
       analysisAPI.getRegistryLlmReadiness(nestId),
     ])
-      .then(([nestData, latestReport, readinessData]) => {
+      .then(([nestData, latestReport, previousReportData, readinessData]) => {
         if (runRef.current !== runId) return;
         setNest(nestData);
+        setPreviousReport(previousReportData);
+        setIsPreviousReportOpen(false);
         setReadiness(readinessData);
 
         if (latestReport) {
           setReport(latestReport);
           setPhase('success');
-          if (isReissueUnchangedEntry) {
+          if (isRegistryChangeUnchangedEntry) {
             setFeedback({
               kind: 'success',
               message: '재발급한 등본에 변동사항이 없어 기존 분석 결과를 보여드릴게요.',
@@ -180,7 +205,7 @@ export default function RegistryLlmReportPage() {
 
         setReport(null);
         setPhase('idle');
-        if (isReissueChangedEntry) {
+        if (isRegistryChangeChangedEntry) {
           setFeedback({
             kind: 'info',
             message: '재발급한 등본에 새 변동사항이 있어요. 최신 등본 기준으로 새 분석을 시작할 수 있어요.',
@@ -197,10 +222,11 @@ export default function RegistryLlmReportPage() {
       });
   }, [
     nestId,
-    isReissueChangedEntry,
-    isReissueUnchangedEntry,
+    isRegistryChangeChangedEntry,
+    isRegistryChangeUnchangedEntry,
+    previousReportId,
     reportId,
-    reissueTaskId,
+    registryTaskId,
   ]);
 
   const submitLlmAnalysis = async (
@@ -216,7 +242,7 @@ export default function RegistryLlmReportPage() {
     });
 
     const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId, {
-      reissueTaskId: options.reissueTaskId,
+      reissueTaskId: options.registryTaskId,
     });
     if (runRef.current !== runId) return;
 
@@ -342,12 +368,12 @@ export default function RegistryLlmReportPage() {
 
   const handleStartAnalysis = () => {
     void runAnalysis({
-      skipLatestReportCheck: isReissueChangedEntry,
-      reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
-      infoMessage: isReissueChangedEntry
+      skipLatestReportCheck: isRegistryChangeChangedEntry,
+      registryTaskId: isRegistryChangeChangedEntry ? registryTaskId : null,
+      infoMessage: isRegistryChangeChangedEntry
         ? '최신 등본 기준으로 AI 분석을 진행하고 있어요.'
         : undefined,
-      successMessage: isReissueChangedEntry
+      successMessage: isRegistryChangeChangedEntry
         ? '최신 등본 기준 분석이 완료됐어요.'
         : undefined,
     });
@@ -356,7 +382,7 @@ export default function RegistryLlmReportPage() {
   const handleReanalyze = () => {
     void runAnalysis({
       skipLatestReportCheck: true,
-      reissueTaskId: isReissueChangedEntry ? reissueTaskId : null,
+      registryTaskId: isRegistryChangeChangedEntry ? registryTaskId : null,
       infoMessage: '등기부등본 기준으로 AI 분석을 진행하고 있어요.',
       successMessage: '등기부등본 분석이 완료됐어요.',
     });
@@ -462,23 +488,29 @@ export default function RegistryLlmReportPage() {
                 }}
               >
                 <div>생성 시각: {formatDateTime(report.created_at)}</div>
-                <button
-                  type="button"
-                  onClick={handleReanalyze}
-                  disabled={isBusy}
-                  style={{
-                    ...buttonBaseStyle,
-                    minHeight: 36,
-                    padding: '0 12px',
-                    backgroundColor: isBusy ? COLORS.border : COLORS.mutedBg,
-                    border: `1px solid ${COLORS.border}`,
-                    color: isBusy ? COLORS.textSub : COLORS.primaryDark,
-                    cursor: isBusy ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  <RefreshCw size={15} />
-                  {isBusy ? '분석 중' : '다시 분석'}
-                </button>
+                <div style={{ display: 'grid', gap: 8, justifyItems: 'end' }}>
+                  <button
+                    type="button"
+                    onClick={handleReanalyze}
+                    disabled={isBusy}
+                    style={{
+                      ...buttonBaseStyle,
+                      minHeight: 36,
+                      padding: '0 12px',
+                      backgroundColor: isBusy ? COLORS.border : COLORS.mutedBg,
+                      border: `1px solid ${COLORS.border}`,
+                      color: isBusy ? COLORS.textSub : COLORS.primaryDark,
+                      cursor: isBusy ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    <RefreshCw size={15} />
+                    {isBusy ? '분석 중' : '다시 분석'}
+                  </button>
+                  <PreviousAnalysisButton
+                    report={previousReport}
+                    onClick={() => setIsPreviousReportOpen(true)}
+                  />
+                </div>
               </div>
             ) : null}
           </div>
@@ -518,11 +550,15 @@ export default function RegistryLlmReportPage() {
                   {phase === 'waitingOcr' || phase === 'analyzing' ? <RefreshCw size={16} /> : <Play size={16} />}
                   {phase === 'waitingOcr' || phase === 'analyzing'
                     ? '분석 중'
-                    : isReissueChangedEntry
+                    : isRegistryChangeChangedEntry
                       ? '최신 등본 분석'
                       : '분석 시작'}
                 </button>
               )}
+              <PreviousAnalysisButton
+                report={previousReport}
+                onClick={() => setIsPreviousReportOpen(true)}
+              />
             </div>
           </section>
         ) : null}
@@ -538,6 +574,152 @@ export default function RegistryLlmReportPage() {
           </>
         ) : null}
       </main>
+      <PreviousAnalysisModal
+        report={isPreviousReportOpen ? previousReport : null}
+        onClose={() => setIsPreviousReportOpen(false)}
+      />
+    </div>
+  );
+}
+
+function PreviousAnalysisButton({
+  report,
+  onClick,
+}: {
+  report: LlmReportData | null;
+  onClick: () => void;
+}) {
+  if (!report) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        minHeight: 34,
+        borderRadius: 8,
+        border: `1px solid ${COLORS.border}`,
+        backgroundColor: 'transparent',
+        color: COLORS.textSub,
+        padding: '0 11px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        fontSize: 13,
+        fontWeight: 800,
+        cursor: 'pointer',
+      }}
+    >
+      <History size={15} />
+      이전 분석 결과 보기
+    </button>
+  );
+}
+
+function PreviousAnalysisModal({
+  report,
+  onClose,
+}: {
+  report: LlmReportData | null;
+  onClose: () => void;
+}) {
+  if (!report) return null;
+
+  return (
+    <div
+      role="presentation"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        padding: '24px',
+        backgroundColor: 'rgba(30, 22, 16, 0.48)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="이전 등본 분석 결과"
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          width: 'min(1040px, 100%)',
+          maxHeight: '88vh',
+          overflow: 'auto',
+          backgroundColor: COLORS.card,
+          border: `1px solid ${COLORS.border}`,
+          borderRadius: RADII.lg,
+          boxShadow: '0 18px 50px rgba(42, 28, 18, 0.24)',
+        }}
+      >
+        <header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 1,
+            backgroundColor: COLORS.card,
+            borderBottom: `1px solid ${COLORS.border}`,
+            padding: '18px 22px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <span
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                backgroundColor: COLORS.mutedBg,
+                color: COLORS.primaryDark,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <History size={22} />
+            </span>
+            <span style={{ display: 'grid', gap: 3, minWidth: 0 }}>
+              <strong style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 900 }}>
+                이전 등본 분석 결과
+              </strong>
+              <span style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.textSub }}>
+                생성 시각 {formatDateTime(report.created_at)}
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              border: 'none',
+              backgroundColor: COLORS.mutedBg,
+              color: COLORS.textSub,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div style={{ padding: 22 }}>
+          <RegistryReport report={report} />
+        </div>
+      </section>
     </div>
   );
 }

@@ -35,6 +35,7 @@ type RegistryChangeResultModalState =
   | {
       kind: 'changed';
       taskId: string;
+      reportId?: string | null;
       sourceItemKey?: string | null;
       targetItemKey?: string | null;
     };
@@ -189,6 +190,7 @@ export default function useChecklistActionFlow({
             setRegistryChangeResultModal({
               kind: 'changed',
               taskId: status.task_id,
+              reportId: status.previous_report_id,
               sourceItemKey: status.source_item_key,
               targetItemKey: status.target_item_key,
             });
@@ -292,6 +294,12 @@ export default function useChecklistActionFlow({
       params.set('reportId', registryChangeResultModal.reportId);
     }
 
+    if (
+      registryChangeResultModal.kind === 'changed' &&
+      registryChangeResultModal.reportId
+    ) {
+      params.set('previousReportId', registryChangeResultModal.reportId);
+    }
 
     setRegistryChangeResultModal(null);
     navigate(`${nestRegistryLlmReportPath(nestId)}?${params.toString()}`);
