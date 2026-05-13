@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   createPendingActionMessage,
   resolveChecklistAction,
 } from './checklistActions';
-import { analysisAPI } from '../../api/analysis';
+import { pollRegistryReissueAnalysisUntilSettled } from '../../api/analysis';
 import { nestRegistryLlmReportPath } from '../../routes/paths';
 import type { DocumentModalType } from './checklistContent';
 import type {
@@ -44,6 +44,7 @@ export default function useChecklistActionFlow({
   const [isClauseModalOpen, setIsClauseModalOpen] = useState(false);
   const [clauseModalSourceStatusId, setClauseModalSourceStatusId] = useState<string | null>(null);
   const [isInsuranceModalOpen, setIsInsuranceModalOpen] = useState(false);
+  const registryChangePollRunRef = useRef(0);
 
   const openInsuranceModal = () => {
     setActionNotice(null);
@@ -122,6 +123,9 @@ export default function useChecklistActionFlow({
         sourceItemKey === 'REGISTRY_REANALYZE' ||
         sourceItemKey === 'REGISTRY_FINAL_ANALYZE'
       ) {
+        const pollRunId = registryChangePollRunRef.current + 1;
+        registryChangePollRunRef.current = pollRunId;
+
         setActionNotice({
           kind: 'info',
           message: '재발급한 등기부등본의 변동사항을 확인하고 있어요.',
@@ -129,10 +133,26 @@ export default function useChecklistActionFlow({
         });
 
         try {
-          const status = await analysisAPI.getRegistryReissueAnalysisStatus(
+          const status = await pollRegistryReissueAnalysisUntilSettled(
             nestId,
             sourceStatusId,
+            {
+              shouldContinue: () => registryChangePollRunRef.current === pollRunId,
+            },
           );
+
+          if (!status) {
+            if (registryChangePollRunRef.current !== pollRunId) {
+              return;
+            }
+
+            setActionNotice({
+              kind: 'info',
+              message: '재발급한 등기부등본의 변동사항을 확인하고 있어요. 잠시 후 다시 확인해 주세요.',
+              sourceItemId: sourceStatusId,
+            });
+            return;
+          }
 
           if (status.change_status === 'UNCHANGED' && status.previous_report_id) {
             setActionNotice(null);

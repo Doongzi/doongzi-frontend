@@ -410,3 +410,38 @@ export const pollRegistryReissueIssuanceUntilSettled = async (
 
   return null;
 };
+
+export const pollRegistryReissueAnalysisUntilSettled = async (
+  nestId: string,
+  targetStatusId: string,
+  options: RegistryReissuePollOptions = {},
+): Promise<RegistryReissueStatusData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getRegistryReissueAnalysisStatus(
+      nestId,
+      targetStatusId,
+    );
+    options.onStatus?.(status);
+
+    if (
+      status.issuance_status === 'FAILED' ||
+      status.ocr_status === 'FAILED' ||
+      status.change_status === 'FAILED' ||
+      status.change_status === 'UNCHANGED' ||
+      status.change_status === 'CHANGED'
+    ) {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
