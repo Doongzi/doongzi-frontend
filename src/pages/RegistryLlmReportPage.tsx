@@ -100,7 +100,7 @@ const formatDateTime = (value?: string | null) => {
 
 export default function RegistryLlmReportPage() {
   const { nestId } = useParams<{ nestId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { selectNest } = useNest();
 
@@ -161,9 +161,11 @@ export default function RegistryLlmReportPage() {
     const reportRequest =
       isRegistryChangeUnchangedEntry && reportId
         ? analysisAPI.getRegistryLlmReport(nestId, reportId)
-        : isRegistryChangeChangedEntry
-          ? Promise.resolve(null)
-          : analysisAPI.getLatestRegistryLlmReport(nestId);
+        : isRegistryChangeChangedEntry && reportId
+          ? analysisAPI.getRegistryLlmReport(nestId, reportId)
+          : isRegistryChangeChangedEntry
+            ? Promise.resolve(null)
+            : analysisAPI.getLatestRegistryLlmReport(nestId);
     const previousReportRequest =
       isRegistryChangeChangedEntry && previousReportId
         ? analysisAPI.getRegistryLlmReport(nestId, previousReportId)
@@ -252,6 +254,13 @@ export default function RegistryLlmReportPage() {
       kind: 'success',
       message: options.successMessage ?? '등기부등본 분석이 완료됐어요.',
     });
+    if (isRegistryChangeChangedEntry && options.registryTaskId) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set('reportId', nextReport.id);
+        return next;
+      }, { replace: true });
+    }
     void markChecklistSuccessOnce();
   };
 

@@ -182,6 +182,7 @@ export default function RegistryChangeIssueModal({
   const activeTaskSettled =
     statusData?.issuance_status === 'SUCCESS' ||
     statusData?.issuance_status === 'FAILED';
+  const canAutoIssue = canStart && statusData?.issuance_status !== 'SUCCESS';
   const canManualUpload = canStart && (!readiness?.active_task_id || activeTaskSettled);
   const canDownload = Boolean(statusData?.file_url);
 
@@ -273,7 +274,7 @@ export default function RegistryChangeIssueModal({
   }
 
   const startAutoIssue = async () => {
-    if (!nestId || !sourceStatusId || !canStart) return;
+    if (!nestId || !sourceStatusId || !canAutoIssue) return;
 
     const runId = runRef.current + 1;
     runRef.current = runId;
@@ -381,9 +382,9 @@ export default function RegistryChangeIssueModal({
           <div style={actionGridStyle}>
             <button
               type="button"
-              disabled={!canStart || isBusy}
+              disabled={!canAutoIssue || isBusy}
               onClick={startAutoIssue}
-              style={unifiedButtonStyle(!canStart || isBusy)}
+              style={unifiedButtonStyle(!canAutoIssue || isBusy)}
             >
               자동발급하기
             </button>
