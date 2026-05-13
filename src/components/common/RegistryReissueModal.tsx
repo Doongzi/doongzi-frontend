@@ -181,7 +181,10 @@ export default function RegistryReissueModal({
 
   const isBusy = phase === 'loading' || phase === 'requesting' || phase === 'uploading' || phase === 'polling';
   const canStart = Boolean(nestId && sourceStatusId && readiness?.can_reissue);
-  const canManualUpload = canStart && !readiness?.active_task_id;
+  const activeTaskSettled =
+    statusData?.issuance_status === 'SUCCESS' ||
+    statusData?.issuance_status === 'FAILED';
+  const canManualUpload = canStart && (!readiness?.active_task_id || activeTaskSettled);
   const canDownload = Boolean(statusData?.file_url);
 
   const settleStatus = (nextStatus: RegistryReissueStatusData | null) => {
