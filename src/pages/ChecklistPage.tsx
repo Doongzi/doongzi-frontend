@@ -16,6 +16,7 @@ import useChecklistActionFlow from '../components/checklist/useChecklistActionFl
 import useChecklistPageState from '../components/checklist/useChecklistPageState';
 import Navigation from '../components/common/Navigation';
 import ClauseAnalysisModal from '../components/common/ClauseAnalysisModal';
+import ConfirmModal from '../components/common/ConfirmModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 import RegistryReissueModal from '../components/common/RegistryReissueModal';
@@ -114,6 +115,7 @@ export default function ChecklistPage() {
     documentModalSourceStatusId,
     isRegistryReissueModalOpen,
     registryReissueSourceStatusId,
+    registryChangeResultModal,
     isClauseModalOpen,
     clauseModalSourceStatusId,
     isInsuranceModalOpen,
@@ -123,6 +125,8 @@ export default function ChecklistPage() {
     closeRiskModal,
     closeDocumentModal,
     closeRegistryReissueModal,
+    closeRegistryChangeResultModal,
+    confirmRegistryChangeResultModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
     nestId: nestId ?? null,
@@ -305,6 +309,28 @@ export default function ChecklistPage() {
           refreshChecklist();
           void refreshNestSummary();
         }}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(registryChangeResultModal)}
+        title={
+          registryChangeResultModal?.kind === 'changed'
+            ? '변동사항이 있어요'
+            : '변동사항이 없어요'
+        }
+        message={
+          registryChangeResultModal?.kind === 'changed'
+            ? '재발급한 등기부등본에서 달라진 내용이 확인됐어요. 분석 페이지에서 최신 등본 기준으로 다시 분석해 주세요.'
+            : '재발급한 등기부등본에서 이전 분석 때와 달라진 내용을 찾지 못했어요. 기존 분석 결과를 확인할 수 있어요.'
+        }
+        confirmLabel={
+          registryChangeResultModal?.kind === 'changed'
+            ? '분석 페이지로 이동'
+            : '기존 분석 결과 보기'
+        }
+        cancelLabel="닫기"
+        onConfirm={confirmRegistryChangeResultModal}
+        onCancel={closeRegistryChangeResultModal}
       />
 
       <InsuranceCheckModal

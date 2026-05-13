@@ -25,6 +25,7 @@ export type ChecklistActionButton = {
 
 export type ChecklistSubItem = {
   id: string;
+  itemKey?: string;
   title: string;
   whatIsIt?: string;
   whyDoIt?: string;
@@ -37,6 +38,7 @@ export type ChecklistSubItem = {
 
 export type ChecklistItem = {
   id: string;
+  itemKey?: string;
   title: string;
   description?: string;
   completed: boolean;

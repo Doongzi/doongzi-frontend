@@ -27,6 +27,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
 
     const groupItem: ChecklistItem = {
       id: serverItem.id,
+      itemKey: serverItem.item_key,
       title: master.title,
       completed: mapStatusToCompleted(serverItem.status),
       whatIsIt: master.whatIsIt,
@@ -59,6 +60,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
     if (master.parentKey) {
       const subItem: ChecklistSubItem = {
         id: serverItem.id,
+        itemKey: serverItem.item_key,
         title: master.title,
         whatIsIt: master.whatIsIt,
         whyDoIt: master.whyDoIt,
@@ -80,6 +82,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
     } else {
       const item: ChecklistItem = {
         id: serverItem.id,
+        itemKey: serverItem.item_key,
         title: master.title,
         completed: mapStatusToCompleted(serverItem.status),
         whatIsIt: master.whatIsIt,

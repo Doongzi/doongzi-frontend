@@ -214,6 +214,18 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
+  getRegistryReissueAnalysisStatus: async (
+    nestId: string,
+    targetStatusId: string,
+  ): Promise<RegistryReissueStatusData> => {
+    const response = await apiClient.get<ApiEnvelope<RegistryReissueStatusData>>(
+      `/nests/${nestId}/analysis/registry/reissue/analysis`,
+      { params: { targetStatusId } },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
   createRegistryReissueManualUploadUrl: async (
     nestId: string,
     sourceStatusId: string,
@@ -370,7 +382,7 @@ export const pollRegistryOcrUntilSettled = async (
   return null;
 };
 
-export const pollRegistryReissueUntilSettled = async (
+export const pollRegistryReissueIssuanceUntilSettled = async (
   nestId: string,
   taskId: string,
   options: RegistryReissuePollOptions = {},
@@ -387,11 +399,8 @@ export const pollRegistryReissueUntilSettled = async (
     options.onStatus?.(status);
 
     if (
-      status.issuance_status === 'FAILED' ||
-      status.ocr_status === 'FAILED' ||
-      status.change_status === 'UNCHANGED' ||
-      status.change_status === 'CHANGED' ||
-      status.change_status === 'FAILED'
+      status.issuance_status === 'SUCCESS' ||
+      status.issuance_status === 'FAILED'
     ) {
       return status;
     }
