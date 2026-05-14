@@ -16,8 +16,10 @@ import useChecklistActionFlow from '../components/checklist/useChecklistActionFl
 import useChecklistPageState from '../components/checklist/useChecklistPageState';
 import Navigation from '../components/common/Navigation';
 import ClauseAnalysisModal from '../components/common/ClauseAnalysisModal';
+import ConfirmModal from '../components/common/ConfirmModal';
 import DocumentAnalysisModal from '../components/common/DocumentAnalysisModal';
 import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
+import RegistryChangeIssueModal from '../components/common/RegistryChangeIssueModal';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
@@ -99,6 +101,7 @@ export default function ChecklistPage() {
     toggleSubItem,
     markItemSuccess,
     markItemSuccessByKey,
+    refreshChecklist,
     isGroupCompleted,
     toggleExpand,
   } = useChecklistPageState({
@@ -110,6 +113,8 @@ export default function ChecklistPage() {
     isDocumentModalOpen,
     documentModalType,
     documentModalSourceStatusId,
+    registryChangeIssueModal,
+    registryChangeResultModal,
     isClauseModalOpen,
     clauseModalSourceStatusId,
     isInsuranceModalOpen,
@@ -118,6 +123,9 @@ export default function ChecklistPage() {
     closeClauseModal,
     closeRiskModal,
     closeDocumentModal,
+    closeRegistryChangeIssueModal,
+    closeRegistryChangeResultModal,
+    confirmRegistryChangeResultModal,
     closeInsuranceModal,
   } = useChecklistActionFlow({
     nestId: nestId ?? null,
@@ -289,6 +297,40 @@ export default function ChecklistPage() {
             ? () => markItemSuccess(clauseModalSourceStatusId)
             : undefined
         }
+      />
+
+      <RegistryChangeIssueModal
+        isOpen={Boolean(registryChangeIssueModal)}
+        onClose={closeRegistryChangeIssueModal}
+        nestId={nestId ?? null}
+        sourceStatusId={registryChangeIssueModal?.sourceStatusId ?? null}
+        sourceItemKey={registryChangeIssueModal?.sourceItemKey ?? null}
+        onSettled={() => {
+          refreshChecklist();
+          void refreshNestSummary();
+        }}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(registryChangeResultModal)}
+        title={
+          registryChangeResultModal?.kind === 'changed'
+            ? '새 변동사항이 있어요'
+            : '변동사항이 없어요'
+        }
+        message={
+          registryChangeResultModal?.kind === 'changed'
+            ? '최신 등기부등본에서 달라진 내용이 확인됐어요. 최신 등본 기준으로 새 분석을 진행할 수 있어요.'
+            : '최신 등기부등본에서 이전 분석 때와 달라진 내용을 찾지 못했어요. 기존 분석 결과를 그대로 확인할 수 있어요.'
+        }
+        confirmLabel={
+          registryChangeResultModal?.kind === 'changed'
+            ? '최신 등본 분석하기'
+            : '기존 분석 결과 보기'
+        }
+        cancelLabel="닫기"
+        onConfirm={confirmRegistryChangeResultModal}
+        onCancel={closeRegistryChangeResultModal}
       />
 
       <InsuranceCheckModal

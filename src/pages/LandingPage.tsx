@@ -98,7 +98,7 @@ const TRUST_ITEMS = [
   {
     icon: ShieldCheck,
     title: 'AI 교차 검증',
-    body: '단순 OCR이 아닌 복수의 서류를 상호 비교·검증해 오류 가능성을 최소화합니다.',
+    body: '단순 텍스트 추출이 아닌 복수의 서류를 상호 비교·검증해 오류 가능성을 최소화합니다.',
   },
   {
     icon: BarChart3,
@@ -233,7 +233,7 @@ function InsuranceDemo() {
 function OnestopDemo() {
   const steps = [
     '등기부등본 발급 요청',
-    'OCR 텍스트 자동 추출',
+    '서류 내용 자동 추출',
     '권리관계 교차 검증',
     '위험 요소 분류',
     '최종 리포트 생성',
@@ -627,7 +627,7 @@ export default function LandingPage() {
             title={`인터넷등기소 접속 없이\n발급부터 리포트까지 한 화면에`}
             body="등기부등본 발급을 위해 다른 사이트로 이동하고, 그 내용을 직접 해석해야 했던 불편함을 없앴습니다. 둥지 안에서 서류를 즉시 발급하고, AI가 권리관계를 분석한 위험 리포트를 바로 확인하세요."
             point="사이트 이탈 제로"
-            pointBody="발급 → OCR 추출 → 교차 검증 → 위험 분석까지 한 번에 처리됩니다."
+            pointBody="발급 → 내용 추출 → 교차 검증 → 위험 분석까지 한 번에 처리됩니다."
             visual={<OnestopDemo />}
           />
         </div>
