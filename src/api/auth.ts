@@ -22,6 +22,10 @@ import type {
 
 type SocialLoginProvider = 'GOOGLE' | 'KAKAO' | 'NAVER';
 
+type SocialLoginOptions = {
+  nonce?: string;
+};
+
 type NaverLoginPayload = {
   code: string;
   state: string;
@@ -85,9 +89,11 @@ export const authAPI = {
     provider: SocialLoginProvider,
     idToken: string,
     consent: SocialLoginConsent,
+    options: SocialLoginOptions = {},
   ): Promise<LoginData> => {
     const response = await apiClient.post<ApiEnvelope<LoginData>>(`/auth/login/${provider}`, {
       id_token: idToken,
+      ...options,
       ...consent,
     });
     return unwrapRequiredResponseData(response.data);
