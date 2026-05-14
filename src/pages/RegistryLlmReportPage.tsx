@@ -245,6 +245,7 @@ export default function RegistryLlmReportPage() {
 
     const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId, {
       reissueTaskId: options.registryTaskId,
+      sourceStatusId: options.registryTaskId ? null : statusId,
     });
     if (runRef.current !== runId) return;
 
@@ -261,7 +262,9 @@ export default function RegistryLlmReportPage() {
         return next;
       }, { replace: true });
     }
-    void markChecklistSuccessOnce();
+    if (!statusId) {
+      void markChecklistSuccessOnce();
+    }
   };
 
   const runAnalysis = async (options: AnalysisRunOptions = {}) => {

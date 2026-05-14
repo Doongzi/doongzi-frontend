@@ -62,6 +62,7 @@ export type OcrPollOptions = {
 
 export type RegistryLlmAnalyzeOptions = {
   reissueTaskId?: string | null;
+  sourceStatusId?: string | null;
 };
 
 export type RegistryReissuePollOptions = {
@@ -255,12 +256,13 @@ export const analysisAPI = {
     nestId: string,
     options: RegistryLlmAnalyzeOptions = {},
   ): Promise<LlmReportData> => {
-    const body = options.reissueTaskId
-      ? { reissue_task_id: options.reissueTaskId }
-      : undefined;
+    const body = {
+      ...(options.reissueTaskId ? { reissue_task_id: options.reissueTaskId } : {}),
+      ...(options.sourceStatusId ? { source_status_id: options.sourceStatusId } : {}),
+    };
     const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/analysis/registry/llm`,
-      body,
+      Object.keys(body).length > 0 ? body : undefined,
     );
 
     return unwrapResponseData(response.data);
