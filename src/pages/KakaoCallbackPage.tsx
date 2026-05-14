@@ -5,7 +5,7 @@ import { env } from '../config/env';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { readTermsConsent, clearTermsConsent } from '../utils/termsConsent';
-import { exchangeKakaoCodeForIdToken } from '../utils/kakaoAuth';
+import { consumeKakaoState, exchangeKakaoCodeForIdToken } from '../utils/kakaoAuth';
 import { WARM_THEME_COLORS } from '../styles/theme';
 
 const COLORS = WARM_THEME_COLORS;
@@ -21,9 +21,11 @@ export default function KakaoCallbackPage() {
 
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
+    const state = params.get('state');
     const error = params.get('error');
+    const savedState = consumeKakaoState();
 
-    if (error || !code) {
+    if (error || !code || !state || state !== savedState) {
       navigate(routes.signupTerms, { replace: true });
       return;
     }

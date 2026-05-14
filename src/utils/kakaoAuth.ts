@@ -11,6 +11,13 @@ declare global {
 }
 
 const KAKAO_SDK_URL = 'https://developers.kakao.com/sdk/js/kakao.min.js';
+const STATE_KEY = 'kakao_oauth_state';
+
+const generateKakaoState = (): string => {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Array.from(array, (b) => b.toString(16).padStart(2, '0')).join('');
+};
 
 const loadKakaoSDK = (): Promise<void> => {
   if (typeof window.Kakao !== 'undefined') return Promise.resolve();
@@ -30,10 +37,20 @@ export const authorizeWithKakao = async (jsKey: string): Promise<void> => {
   if (!window.Kakao.isInitialized()) {
     window.Kakao.init(jsKey);
   }
+  const state = generateKakaoState();
+  sessionStorage.setItem(STATE_KEY, state);
+
   window.Kakao.Auth.authorize({
     redirectUri: kakaoRedirectUri(),
     scope: 'openid account_email profile_nickname profile_image',
+    state,
   });
+};
+
+export const consumeKakaoState = (): string | null => {
+  const state = sessionStorage.getItem(STATE_KEY);
+  sessionStorage.removeItem(STATE_KEY);
+  return state;
 };
 
 export const exchangeKakaoCodeForIdToken = async (code: string, jsKey: string): Promise<string> => {
