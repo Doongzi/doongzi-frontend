@@ -87,6 +87,10 @@ export default function useChecklistPageState({
     void serverChecklist.markItemSuccessByKey(itemKey);
   };
 
+  const refreshChecklist = () => {
+    void serverChecklist.refreshChecklist();
+  };
+
   const isGroupCompleted = (item: ChecklistItem) => {
     if (!item.subItems) {
       return false;
@@ -125,6 +129,7 @@ export default function useChecklistPageState({
     toggleSubItem,
     markItemSuccess,
     markItemSuccessByKey,
+    refreshChecklist,
     isGroupCompleted,
     toggleExpand,
   };

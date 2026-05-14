@@ -11,6 +11,9 @@ import type {
   ManualUploadPresignData,
   OcrStatusData,
   RegistryLlmReadinessData,
+  RegistryReissueData,
+  RegistryReissueReadinessData,
+  RegistryReissueStatusData,
 } from '../types/analysis';
 
 const DEFAULT_ISSUANCE_POLL_INTERVAL_MS = 2000;
@@ -55,6 +58,18 @@ export type OcrPollOptions = {
   maxAttempts?: number;
   shouldContinue?: () => boolean;
   onStatus?: (status: OcrStatusData) => void;
+};
+
+export type RegistryLlmAnalyzeOptions = {
+  reissueTaskId?: string | null;
+  sourceStatusId?: string | null;
+};
+
+export type RegistryReissuePollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: RegistryReissueStatusData) => void;
 };
 
 export const analysisAPI = {
@@ -165,9 +180,89 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
-  analyzeRegistryWithLlm: async (nestId: string): Promise<LlmReportData> => {
+  getRegistryReissueReadiness: async (
+    nestId: string,
+    sourceStatusId: string,
+  ): Promise<RegistryReissueReadinessData> => {
+    const response = await apiClient.get<ApiEnvelope<RegistryReissueReadinessData>>(
+      `/nests/${nestId}/analysis/registry/reissue/readiness`,
+      { params: { sourceStatusId } },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  requestRegistryReissue: async (
+    nestId: string,
+    sourceStatusId: string,
+  ): Promise<RegistryReissueData> => {
+    const response = await apiClient.post<ApiEnvelope<RegistryReissueData>>(
+      `/nests/${nestId}/analysis/registry/reissue`,
+      { source_status_id: sourceStatusId },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getRegistryReissueStatus: async (
+    nestId: string,
+    taskId: string,
+  ): Promise<RegistryReissueStatusData> => {
+    const response = await apiClient.get<ApiEnvelope<RegistryReissueStatusData>>(
+      `/nests/${nestId}/analysis/registry/reissue/${taskId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getRegistryReissueAnalysisStatus: async (
+    nestId: string,
+    targetStatusId: string,
+  ): Promise<RegistryReissueStatusData> => {
+    const response = await apiClient.get<ApiEnvelope<RegistryReissueStatusData>>(
+      `/nests/${nestId}/analysis/registry/reissue/analysis`,
+      { params: { targetStatusId } },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  createRegistryReissueManualUploadUrl: async (
+    nestId: string,
+    sourceStatusId: string,
+  ): Promise<ManualUploadPresignData> => {
+    const response = await apiClient.post<ApiEnvelope<ManualUploadPresignData>>(
+      `/nests/${nestId}/analysis/registry/reissue/manual-upload-url`,
+      { source_status_id: sourceStatusId },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  completeRegistryReissueManualUpload: async (
+    nestId: string,
+    sourceStatusId: string,
+    s3Key: string,
+  ): Promise<RegistryReissueData> => {
+    const response = await apiClient.post<ApiEnvelope<RegistryReissueData>>(
+      `/nests/${nestId}/analysis/registry/reissue/manual-upload-complete`,
+      { source_status_id: sourceStatusId, s3_key: s3Key },
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  analyzeRegistryWithLlm: async (
+    nestId: string,
+    options: RegistryLlmAnalyzeOptions = {},
+  ): Promise<LlmReportData> => {
+    const body = {
+      ...(options.reissueTaskId ? { reissue_task_id: options.reissueTaskId } : {}),
+      ...(options.sourceStatusId ? { source_status_id: options.sourceStatusId } : {}),
+    };
     const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/analysis/registry/llm`,
+      Object.keys(body).length > 0 ? body : undefined,
     );
 
     return unwrapResponseData(response.data);
@@ -280,6 +375,70 @@ export const pollRegistryOcrUntilSettled = async (
     options.onStatus?.(status);
 
     if (status.status === 'SUCCESS' || status.status === 'FAILED') {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollRegistryReissueIssuanceUntilSettled = async (
+  nestId: string,
+  taskId: string,
+  options: RegistryReissuePollOptions = {},
+): Promise<RegistryReissueStatusData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getRegistryReissueStatus(nestId, taskId);
+    options.onStatus?.(status);
+
+    if (
+      status.issuance_status === 'SUCCESS' ||
+      status.issuance_status === 'FAILED'
+    ) {
+      return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollRegistryReissueAnalysisUntilSettled = async (
+  nestId: string,
+  targetStatusId: string,
+  options: RegistryReissuePollOptions = {},
+): Promise<RegistryReissueStatusData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const status = await analysisAPI.getRegistryReissueAnalysisStatus(
+      nestId,
+      targetStatusId,
+    );
+    options.onStatus?.(status);
+
+    if (
+      status.issuance_status === 'FAILED' ||
+      status.ocr_status === 'FAILED' ||
+      status.change_status === 'FAILED' ||
+      status.change_status === 'UNCHANGED' ||
+      status.change_status === 'CHANGED'
+    ) {
       return status;
     }
 
