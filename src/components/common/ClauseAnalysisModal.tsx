@@ -1,4 +1,5 @@
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import DOMPurify from 'dompurify';
 import { Plus, Trash2, X } from 'lucide-react';
 import { analysisAPI, pollClauseUntilSettled } from '../../api/analysis';
 import { nestsAPI } from '../../api/nests';
@@ -208,6 +209,22 @@ const getClauseErrorMessage = (errorCode: ClauseErrorCode | null) => {
       return TEXT.defaultError;
   }
 };
+
+const sanitizeClauseHtml = (html: string) =>
+  DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['p', 'b', 'ul', 'li'],
+    ALLOWED_ATTR: [],
+  });
+
+function ClauseHtmlContent({ html }: { html: string }) {
+  return (
+    <div
+      className="clause-analysis-html"
+      style={clauseHtmlBodyStyle}
+      dangerouslySetInnerHTML={{ __html: sanitizeClauseHtml(html) }}
+    />
+  );
+}
 
 const buildInitialRows = (
   clauses: string[] | null | undefined,
@@ -604,7 +621,7 @@ export default function ClauseAnalysisModal({
               {token.label}
             </span>
           </div>
-          <p style={sectionBodyStyle}>{row.analysis.explanation}</p>
+          <ClauseHtmlContent html={row.analysis.explanation} />
         </div>
 
         {row.analysis.tenant_advice ? (
@@ -616,7 +633,7 @@ export default function ClauseAnalysisModal({
             }}
           >
             <p style={sectionTitleStyle}>{TEXT.tenantAdvice}</p>
-            <p style={sectionBodyStyle}>{row.analysis.tenant_advice}</p>
+            <ClauseHtmlContent html={row.analysis.tenant_advice} />
           </div>
         ) : null}
 
@@ -949,6 +966,11 @@ const sectionBodyStyle = {
   color: WARM_THEME_COLORS.textMain,
   whiteSpace: 'pre-line',
   wordBreak: 'keep-all',
+} as const;
+
+const clauseHtmlBodyStyle = {
+  ...sectionBodyStyle,
+  whiteSpace: 'normal',
 } as const;
 
 const metaBadgeStyle = {
