@@ -4,7 +4,7 @@ import { authAPI, createAuthSession, type KakaoLoginPayload } from '../api/auth'
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { readTermsConsent, clearTermsConsent } from '../utils/termsConsent';
-import { consumeKakaoState } from '../utils/kakaoAuth';
+import { consumeKakaoNonce, consumeKakaoState } from '../utils/kakaoAuth';
 import { WARM_THEME_COLORS } from '../styles/theme';
 
 const COLORS = WARM_THEME_COLORS;
@@ -23,8 +23,9 @@ export default function KakaoCallbackPage() {
     const state = params.get('state');
     const error = params.get('error');
     const savedState = consumeKakaoState();
+    const nonce = consumeKakaoNonce();
 
-    if (error || !code || !state || state !== savedState) {
+    if (error || !code || !state || state !== savedState || !nonce) {
       navigate(routes.signupTerms, { replace: true });
       return;
     }
@@ -33,6 +34,7 @@ export default function KakaoCallbackPage() {
     const kakaoPayload: KakaoLoginPayload = {
       code,
       state,
+      nonce,
       redirect_uri: `${window.location.origin}/oauth/kakao/callback`,
       ...consent,
     };

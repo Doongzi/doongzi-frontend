@@ -38,6 +38,7 @@ type NaverLoginPayload = {
 type KakaoLoginPayload = {
   code: string;
   state: string;
+  nonce: string;
   redirect_uri: string;
   terms_agreed: boolean;
   privacy_agreed: boolean;
