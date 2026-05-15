@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authAPI, createAuthSession } from '../api/auth';
-import { env } from '../config/env';
+import { authAPI, createAuthSession, type KakaoLoginPayload } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { routes } from '../routes/paths';
 import { readTermsConsent, clearTermsConsent } from '../utils/termsConsent';
-import { consumeKakaoState, exchangeKakaoCodeForIdToken } from '../utils/kakaoAuth';
+import { consumeKakaoState } from '../utils/kakaoAuth';
 import { WARM_THEME_COLORS } from '../styles/theme';
 
 const COLORS = WARM_THEME_COLORS;
@@ -30,18 +29,17 @@ export default function KakaoCallbackPage() {
       return;
     }
 
-    const jsKey = env.kakaoJsAppKey;
-    if (!jsKey) {
-      navigate(routes.signupTerms, { replace: true });
-      return;
-    }
-
     const consent = readTermsConsent() ?? { terms_agreed: false, privacy_agreed: false, marketing_agreed: false };
+    const kakaoPayload: KakaoLoginPayload = {
+      code,
+      state,
+      redirect_uri: `${window.location.origin}/oauth/kakao/callback`,
+      ...consent,
+    };
 
     (async () => {
       try {
-        const idToken = await exchangeKakaoCodeForIdToken(code, jsKey);
-        const loginData = await authAPI.loginWithProvider('KAKAO', idToken, consent);
+        const loginData = await authAPI.loginWithKakaoCode(kakaoPayload);
         const session = createAuthSession(loginData);
         login(session);
         clearTermsConsent();
