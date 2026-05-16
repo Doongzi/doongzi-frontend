@@ -4,13 +4,21 @@ declare global {
       init: (key: string) => void;
       isInitialized: () => boolean;
       Auth: {
-        authorize: (params: { redirectUri: string; scope?: string; state?: string }) => void;
+        authorize: (params: { redirectUri: string; scope?: string; state?: string; nonce?: string }) => void;
       };
     };
   }
 }
 
 const KAKAO_SDK_URL = 'https://developers.kakao.com/sdk/js/kakao.min.js';
+const STATE_KEY = 'kakao_oauth_state';
+const NONCE_KEY = 'kakao_oidc_nonce';
+
+const generateKakaoRandomValue = (): string => {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Array.from(array, (b) => b.toString(16).padStart(2, '0')).join('');
+};
 
 const loadKakaoSDK = (): Promise<void> => {
   if (typeof window.Kakao !== 'undefined') return Promise.resolve();
@@ -30,28 +38,27 @@ export const authorizeWithKakao = async (jsKey: string): Promise<void> => {
   if (!window.Kakao.isInitialized()) {
     window.Kakao.init(jsKey);
   }
+  const state = generateKakaoRandomValue();
+  const nonce = generateKakaoRandomValue();
+  sessionStorage.setItem(STATE_KEY, state);
+  sessionStorage.setItem(NONCE_KEY, nonce);
+
   window.Kakao.Auth.authorize({
     redirectUri: kakaoRedirectUri(),
     scope: 'openid account_email profile_nickname profile_image',
+    state,
+    nonce,
   });
 };
 
-export const exchangeKakaoCodeForIdToken = async (code: string, jsKey: string): Promise<string> => {
-  const res = await fetch('https://kauth.kakao.com/oauth/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      client_id: jsKey,
-      redirect_uri: kakaoRedirectUri(),
-      code,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error_description?: string }).error_description ?? 'Kakao 토큰 교환 실패');
-  }
-  const data = await res.json() as { id_token?: string };
-  if (!data.id_token) throw new Error('id_token이 없습니다');
-  return data.id_token;
+export const consumeKakaoState = (): string | null => {
+  const state = sessionStorage.getItem(STATE_KEY);
+  sessionStorage.removeItem(STATE_KEY);
+  return state;
+};
+
+export const consumeKakaoNonce = (): string | null => {
+  const nonce = sessionStorage.getItem(NONCE_KEY);
+  sessionStorage.removeItem(NONCE_KEY);
+  return nonce;
 };

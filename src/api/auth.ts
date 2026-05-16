@@ -22,9 +22,23 @@ import type {
 
 type SocialLoginProvider = 'GOOGLE' | 'KAKAO' | 'NAVER';
 
+type SocialLoginOptions = {
+  nonce?: string;
+};
+
 type NaverLoginPayload = {
   code: string;
   state: string;
+  redirect_uri: string;
+  terms_agreed: boolean;
+  privacy_agreed: boolean;
+  marketing_agreed: boolean;
+};
+
+type KakaoLoginPayload = {
+  code: string;
+  state: string;
+  nonce: string;
   redirect_uri: string;
   terms_agreed: boolean;
   privacy_agreed: boolean;
@@ -85,9 +99,11 @@ export const authAPI = {
     provider: SocialLoginProvider,
     idToken: string,
     consent: SocialLoginConsent,
+    options: SocialLoginOptions = {},
   ): Promise<LoginData> => {
     const response = await apiClient.post<ApiEnvelope<LoginData>>(`/auth/login/${provider}`, {
       id_token: idToken,
+      ...options,
       ...consent,
     });
     return unwrapRequiredResponseData(response.data);
@@ -97,6 +113,13 @@ export const authAPI = {
     payload: NaverLoginPayload,
   ): Promise<LoginData> => {
     const response = await apiClient.post<ApiEnvelope<LoginData>>('/auth/login/NAVER', payload);
+    return unwrapRequiredResponseData(response.data);
+  },
+
+  loginWithKakaoCode: async (
+    payload: KakaoLoginPayload,
+  ): Promise<LoginData> => {
+    const response = await apiClient.post<ApiEnvelope<LoginData>>('/auth/login/KAKAO', payload);
     return unwrapRequiredResponseData(response.data);
   },
 
@@ -121,4 +144,4 @@ export const authAPI = {
   },
 };
 
-export type { SocialLoginProvider, NaverLoginPayload };
+export type { SocialLoginProvider, NaverLoginPayload, KakaoLoginPayload };

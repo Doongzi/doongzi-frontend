@@ -23,19 +23,18 @@ export default function GoogleCallbackPage() {
     const params = new URLSearchParams(hash);
     const idToken = params.get('id_token');
     const error = params.get('error');
+    const nonce = consumeGoogleNonce();
 
-    if (error || !idToken) {
+    if (error || !idToken || !nonce) {
       navigate(routes.signupTerms, { replace: true });
       return;
     }
-
-    consumeGoogleNonce();
 
     const consent = readTermsConsent() ?? { terms_agreed: false, privacy_agreed: false, marketing_agreed: false };
 
     (async () => {
       try {
-        const loginData = await authAPI.loginWithProvider('GOOGLE', idToken, consent);
+        const loginData = await authAPI.loginWithProvider('GOOGLE', idToken, consent, { nonce });
         const session = createAuthSession(loginData);
         login(session);
         clearTermsConsent();
