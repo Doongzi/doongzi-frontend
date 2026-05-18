@@ -120,6 +120,7 @@ export default function ChecklistPage() {
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
+    openRegistryChangeIssueModal,
     closeClauseModal,
     closeRiskModal,
     closeDocumentModal,
@@ -172,25 +173,52 @@ export default function ChecklistPage() {
   }, [applyNestSummary, documentModalType, isDocumentModalOpen, nestId]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const autoActionHandled = useRef(false);
+  const lastHandledActionKey = useRef<string | null>(null);
 
   useEffect(() => {
-    if (autoActionHandled.current) return;
-
     const action = searchParams.get('action');
-    if (action !== 'registryIssue' && action !== 'buildingIssue') return;
+    if (
+      action !== 'registryIssue' &&
+      action !== 'buildingIssue' &&
+      action !== 'registryChangeIssue'
+    ) {
+      return;
+    }
 
-    autoActionHandled.current = true;
-    openDocumentModal(
-      action === 'registryIssue'
-        ? DOCUMENT_MODAL_TYPES.registry
-        : DOCUMENT_MODAL_TYPES.building,
-    );
+    const actionKey = searchParams.toString();
+    if (lastHandledActionKey.current === actionKey) return;
+    lastHandledActionKey.current = actionKey;
+
+    if (action === 'registryIssue' || action === 'buildingIssue') {
+      openDocumentModal(
+        action === 'registryIssue'
+          ? DOCUMENT_MODAL_TYPES.registry
+          : DOCUMENT_MODAL_TYPES.building,
+      );
+    }
+
+    if (action === 'registryChangeIssue') {
+      const sourceStatusId = searchParams.get('sourceStatusId');
+      if (sourceStatusId) {
+        openRegistryChangeIssueModal(
+          sourceStatusId,
+          searchParams.get('sourceItemKey') ?? undefined,
+        );
+      }
+    }
 
     const next = new URLSearchParams(searchParams);
     next.delete('action');
+    next.delete('taskId');
+    next.delete('sourceStatusId');
+    next.delete('sourceItemKey');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams, openDocumentModal]);
+  }, [
+    searchParams,
+    setSearchParams,
+    openDocumentModal,
+    openRegistryChangeIssueModal,
+  ]);
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>

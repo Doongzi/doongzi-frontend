@@ -321,6 +321,7 @@ export default function useChecklistActionFlow({
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
+    openRegistryChangeIssueModal,
     openClauseModal,
     closeRiskModal,
     closeDocumentModal,
