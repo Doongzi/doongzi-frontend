@@ -17,6 +17,7 @@ type RegistryChangeIssueModalProps = {
   nestId?: string | null;
   sourceStatusId?: string | null;
   sourceItemKey?: string | null;
+  initialTaskId?: string | null;
   onSettled?: () => void;
 };
 
@@ -112,6 +113,7 @@ export default function RegistryChangeIssueModal({
   nestId = null,
   sourceStatusId = null,
   sourceItemKey = null,
+  initialTaskId = null,
   onSettled,
 }: RegistryChangeIssueModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -139,7 +141,29 @@ export default function RegistryChangeIssueModal({
     setStatusData(null);
     setFeedback(null);
 
-    if (!nestId || !sourceStatusId) {
+    if (!nestId || (!sourceStatusId && !initialTaskId)) {
+      setPhase('error');
+      setFeedback({
+        kind: 'error',
+        message: '이 단계를 확인할 수 없어요. 새로고침 후 다시 시도해 주세요.',
+      });
+      return;
+    }
+
+    if (initialTaskId) {
+      void resumeTask(initialTaskId, runId);
+      if (sourceStatusId) {
+        analysisAPI.getRegistryReissueReadiness(nestId, sourceStatusId)
+          .then((nextReadiness) => {
+            if (runRef.current !== runId) return;
+            setReadiness(nextReadiness);
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+
+    if (!sourceStatusId) {
       setPhase('error');
       setFeedback({
         kind: 'error',
@@ -171,7 +195,7 @@ export default function RegistryChangeIssueModal({
           message: '등본 발급을 시작할 수 있는지 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
         });
       });
-  }, [isOpen, nestId, sourceStatusId]);
+  }, [initialTaskId, isOpen, nestId, sourceStatusId]);
 
   if (!isOpen) {
     return null;

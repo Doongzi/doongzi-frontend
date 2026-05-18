@@ -22,6 +22,7 @@ type UseChecklistActionFlowParams = {
 type RegistryChangeIssueModalState = {
   sourceStatusId: string;
   sourceItemKey?: string;
+  initialTaskId?: string;
 };
 
 type RegistryChangeResultModalState =
@@ -92,9 +93,14 @@ export default function useChecklistActionFlow({
   const openRegistryChangeIssueModal = (
     sourceStatusId: string,
     sourceItemKey?: string,
+    initialTaskId?: string,
   ) => {
     setActionNotice(null);
-    setRegistryChangeIssueModal({ sourceStatusId, sourceItemKey });
+    setRegistryChangeIssueModal({
+      sourceStatusId,
+      sourceItemKey,
+      initialTaskId,
+    });
   };
 
   const showPendingActionNotice = (label: string, sourceItemId: string) => {

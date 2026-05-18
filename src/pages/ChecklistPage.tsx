@@ -318,6 +318,7 @@ export default function ChecklistPage() {
         openRegistryChangeIssueModal(
           sourceStatusId,
           searchParams.get('sourceItemKey') ?? undefined,
+          searchParams.get('taskId') ?? undefined,
         );
       }
     }
@@ -437,6 +438,7 @@ export default function ChecklistPage() {
         nestId={nestId ?? null}
         sourceStatusId={registryChangeIssueModal?.sourceStatusId ?? null}
         sourceItemKey={registryChangeIssueModal?.sourceItemKey ?? null}
+        initialTaskId={registryChangeIssueModal?.initialTaskId ?? null}
         onSettled={() => {
           refreshChecklist();
           void refreshNestSummary();
