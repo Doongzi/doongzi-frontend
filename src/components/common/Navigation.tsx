@@ -33,16 +33,26 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
   const location = useLocation();
   const { isLoggedIn } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isNotificationPulsing, setIsNotificationPulsing] = useState(false);
+  const [highlightedNotificationId, setHighlightedNotificationId] = useState<string | null>(null);
+  const [previewNotification, setPreviewNotification] = useState<NotificationData | null>(null);
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
   const [profileRefetchKey, setProfileRefetchKey] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { unreadCount, notifications, fetchNotifications, markAsRead, deleteNotification } =
-    useNotification();
+  const {
+    unreadCount,
+    notifications,
+    recentNotification,
+    fetchNotifications,
+    markAsRead,
+    deleteNotification,
+  } = useNotification();
 
   const handleBellClick = () => {
     if (!isDropdownOpen) {
       fetchNotifications();
+      setPreviewNotification(null);
     }
     setIsDropdownOpen((prev) => !prev);
   };
@@ -56,6 +66,24 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
       navigate(nestDetailPath(n.nest_id));
     }
   };
+
+  useEffect(() => {
+    if (!recentNotification) return;
+
+    setIsNotificationPulsing(true);
+    setHighlightedNotificationId(recentNotification.id);
+    if (!isDropdownOpen) {
+      setPreviewNotification(recentNotification);
+    }
+
+    const pulseTimer = window.setTimeout(() => setIsNotificationPulsing(false), 900);
+    const highlightTimer = window.setTimeout(() => setHighlightedNotificationId(null), 2200);
+
+    return () => {
+      window.clearTimeout(pulseTimer);
+      window.clearTimeout(highlightTimer);
+    };
+  }, [recentNotification]);
 
   // 드롭다운 외부 클릭 감지
   useEffect(() => {
@@ -215,6 +243,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
               {/* 알림 벨 */}
               <div ref={dropdownRef} style={{ position: 'relative' }}>
                 <button
+                  className={`notification-bell-button${isNotificationPulsing ? ' is-ringing' : ''}`}
                   onClick={handleBellClick}
                   style={{
                     position: 'relative',
@@ -236,9 +265,14 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                     if (!isDropdownOpen) e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <Bell size={20} color={COLORS.textSub} />
+                  <Bell
+                    className="notification-bell-icon"
+                    size={20}
+                    color={isNotificationPulsing ? COLORS.primary : COLORS.textSub}
+                  />
                   {unreadCount > 0 && (
                     <span
+                      className={`notification-badge${isNotificationPulsing ? ' is-popping' : ''}`}
                       style={{
                         position: 'absolute',
                         top: '2px',
@@ -260,6 +294,54 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                     </span>
                   )}
                 </button>
+
+                {previewNotification && !isDropdownOpen && (
+                  <button
+                    className="notification-toast"
+                    onClick={() => {
+                      handleNotificationClick(previewNotification);
+                      setPreviewNotification(null);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      width: '360px',
+                      maxWidth: 'calc(100vw - 32px)',
+                      marginTop: '10px',
+                      padding: '16px 18px',
+                      border: `1px solid ${COLORS.borderTranslucent}`,
+                      borderRadius: '12px',
+                      backgroundColor: COLORS.white,
+                      boxShadow: WARM_THEME_SHADOWS.floating,
+                      textAlign: 'left',
+                      zIndex: 210,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'block',
+                        color: COLORS.textMain,
+                        fontSize: '16px',
+                        fontWeight: 800,
+                        lineHeight: 1.35,
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {previewNotification.title}
+                    </span>
+                    <span
+                      style={{
+                        display: 'block',
+                        color: COLORS.textSub,
+                        fontSize: '15px',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {previewNotification.message}
+                    </span>
+                  </button>
+                )}
 
                 {/* 알림 드롭다운 */}
                 {isDropdownOpen && (
@@ -306,6 +388,11 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                       notifications.map((n) => (
                         <div
                           key={n.id}
+                          className={
+                            highlightedNotificationId === n.id
+                              ? 'notification-list-item is-new'
+                              : 'notification-list-item'
+                          }
                           onClick={() => handleNotificationClick(n)}
                           style={{
                             padding: '12px 16px',
@@ -333,7 +420,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                             <div style={{ flex: 1 }}>
                               <div
                                 style={{
-                                  fontSize: '13px',
+                                  fontSize: '15px',
                                   fontWeight: n.is_read ? '500' : '700',
                                   color: COLORS.textMain,
                                   marginBottom: '4px',
@@ -343,7 +430,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                               <div
                                 style={{
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   color: COLORS.textSub,
                                   lineHeight: '1.4',
                                 }}
@@ -352,7 +439,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                               <div
                                 style={{
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   color: COLORS.textSub,
                                   marginTop: '4px',
                                   opacity: 0.7,

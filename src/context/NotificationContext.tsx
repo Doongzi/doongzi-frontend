@@ -15,6 +15,7 @@ import type { NotificationData } from '../types';
 interface NotificationContextType {
   unreadCount: number;
   notifications: NotificationData[];
+  recentNotification: NotificationData | null;
   isLoading: boolean;
   fetchNotifications: (page?: number) => Promise<void>;
   markAsRead: (notificationId: string) => Promise<void>;
@@ -25,6 +26,7 @@ interface NotificationContextType {
 
 interface NotificationState {
   notifications: NotificationData[];
+  recentNotification: NotificationData | null;
   unreadCount: number;
   total: number;
   page: number;
@@ -43,6 +45,7 @@ type NotificationAction =
 
 const initialState: NotificationState = {
   notifications: [],
+  recentNotification: null,
   unreadCount: 0,
   total: 0,
   page: 1,
@@ -98,6 +101,7 @@ function notificationReducer(state: NotificationState, action: NotificationActio
       return {
         ...state,
         notifications: [action.notification, ...state.notifications],
+        recentNotification: action.notification,
         unreadCount: action.notification.is_read
           ? state.unreadCount
           : state.unreadCount + 1,
@@ -199,6 +203,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       value={{
         unreadCount: state.unreadCount,
         notifications: state.notifications,
+        recentNotification: state.recentNotification,
         isLoading: state.isLoading,
         fetchNotifications,
         markAsRead,

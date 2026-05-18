@@ -124,8 +124,151 @@ h6 {
   padding-left: 2px;
 }
 
+.notification-bell-button {
+  isolation: isolate;
+}
+
+.notification-bell-button.is-ringing::after {
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  border-radius: 999px;
+  background: rgba(140, 7, 7, 0.16);
+  animation: notification-pulse 1200ms ease-out;
+  content: '';
+}
+
+.notification-bell-icon {
+  transform-origin: 50% 0;
+}
+
+.notification-bell-button.is-ringing .notification-bell-icon {
+  animation: notification-ring 1100ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+
+.notification-badge.is-popping {
+  animation: notification-badge-pop 520ms cubic-bezier(0.2, 1.4, 0.32, 1);
+}
+
+.notification-toast {
+  animation: notification-toast-in 240ms ease-out;
+}
+
+.notification-toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notification-toast span:last-child {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notification-list-item.is-new {
+  animation: notification-row-highlight 2200ms ease-out;
+}
+
+@keyframes notification-pulse {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.6);
+  }
+
+  45% {
+    opacity: 0.45;
+    transform: scale(1.25);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes notification-ring {
+  0% {
+    transform: rotate(0);
+  }
+
+  10% {
+    transform: rotate(-26deg) scale(1.08);
+  }
+
+  20% {
+    transform: rotate(24deg) scale(1.08);
+  }
+
+  32% {
+    transform: rotate(-20deg) scale(1.06);
+  }
+
+  44% {
+    transform: rotate(16deg) scale(1.04);
+  }
+
+  58% {
+    transform: rotate(-10deg) scale(1.02);
+  }
+
+  72% {
+    transform: rotate(6deg);
+  }
+
+  88%,
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes notification-badge-pop {
+  0% {
+    transform: scale(0.72);
+  }
+
+  55% {
+    transform: scale(1.16);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes notification-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes notification-row-highlight {
+  0% {
+    background-color: rgba(59, 122, 87, 0.16);
+  }
+
+  100% {
+    background-color: var(--dz-brand-surface);
+  }
+}
+
 ::selection {
   background: rgba(166, 130, 99, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-bell-button.is-ringing::after,
+  .notification-bell-button.is-ringing .notification-bell-icon,
+  .notification-badge.is-popping,
+  .notification-toast,
+  .notification-list-item.is-new {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {
