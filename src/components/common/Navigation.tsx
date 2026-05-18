@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Home } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import { nestDetailPath, routes } from '../../routes/paths';
+import { routes } from '../../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
 import type { NotificationData } from '../../types';
+import { getNotificationTargetPath } from '../../utils/notificationNavigation';
 import ProfileDropdown from './ProfileDropdown';
 import ProfileEditModal from './ProfileEditModal';
 
@@ -62,8 +63,9 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
       markAsRead(n.id);
     }
     setIsDropdownOpen(false);
-    if (n.reference_type === 'ISSUANCE' && n.nest_id) {
-      navigate(nestDetailPath(n.nest_id));
+    const targetPath = getNotificationTargetPath(n);
+    if (targetPath) {
+      navigate(targetPath);
     }
   };
 
