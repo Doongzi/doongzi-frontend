@@ -274,7 +274,6 @@ export default function ChecklistPage() {
   }, [applyNestSummary, documentModalType, isDocumentModalOpen, nestId]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const lastHandledActionKey = useRef<string | null>(null);
 
   useEffect(() => {
     const action = searchParams.get('action');
@@ -285,10 +284,6 @@ export default function ChecklistPage() {
     ) {
       return;
     }
-
-    const actionKey = searchParams.toString();
-    if (lastHandledActionKey.current === actionKey) return;
-    lastHandledActionKey.current = actionKey;
 
     if (action === 'registryIssue' || action === 'buildingIssue') {
       const modalType = action === 'registryIssue'
