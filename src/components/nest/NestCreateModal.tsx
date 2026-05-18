@@ -78,6 +78,16 @@ const parseExclusiveAreaInput = (value: string) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
+const needsLedgerUnitResolution = (
+  validation: ValidateNestAddressData | null,
+  exclusiveArea: number | null
+) => (
+  validation?.property_type === 'APARTMENT'
+  && validation.ho != null
+  && validation.exclusive_area == null
+  && exclusiveArea === null
+);
+
 const formatValidationError = (error: unknown) => {
   if (axios.isAxiosError(error)) {
     const message = error.response?.data?.message;
@@ -224,6 +234,17 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     } else {
       setForm((current) => ({ ...current, exclusiveArea: '' }));
       setShowAreaPicker(validation.dong_candidates.length > 0);
+      if (
+        validation.property_type === 'APARTMENT'
+        && validation.ho != null
+        && validation.dong_candidates.length === 0
+      ) {
+        setIsAddressVerified(false);
+        setValidateFeedback({
+          kind: 'error',
+          message: '입력한 동호를 건축물대장에서 찾지 못했습니다. 상세주소를 다시 확인해 주세요.',
+        });
+      }
     }
   };
 
@@ -286,6 +307,23 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     if (!form.contractType) { setFormFeedback({ kind: 'error', message: '계약 형태를 선택해 주세요.' }); return; }
     if (depositManwon === null) { setFormFeedback({ kind: 'error', message: '보증금을 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
     if (rentManwon === null) { setFormFeedback({ kind: 'error', message: '월세를 입력해 주세요. (0 이상의 숫자, 만 원 단위)' }); return; }
+    const exclusiveArea = parseExclusiveAreaInput(form.exclusiveArea);
+    if (
+      needsLedgerUnitResolution(validatedAddress, exclusiveArea)
+      && validatedAddress.dong_candidates.length === 0
+    ) {
+      setFormFeedback({ kind: 'error', message: '입력한 동호를 건축물대장에서 찾지 못했습니다. 상세주소를 다시 확인해 주세요.' });
+      return;
+    }
+    if (
+      validatedAddress.exclusive_area == null
+      && validatedAddress.dong_candidates.length > 0
+      && exclusiveArea === null
+    ) {
+      setShowAreaPicker(true);
+      setFormFeedback({ kind: 'error', message: '같은 호수가 여러 동에 있어 동을 먼저 선택해 주세요.' });
+      return;
+    }
 
     setIsSavingNest(true);
     setFormFeedback(null);
@@ -298,7 +336,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
         contract_type: form.contractType as ContractType,
         deposit: depositManwon * 10000,
         rent: rentManwon * 10000,
-        exclusive_area: parseExclusiveAreaInput(form.exclusiveArea),
+        exclusive_area: exclusiveArea,
         memo: form.memo.trim() || null,
       });
       onCreated(serverNest);
@@ -317,6 +355,24 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     if (!isAddressVerified) { setFormFeedback({ kind: 'error', message: '상세주소 입력 후 주소 확인을 먼저 해 주세요.' }); return; }
     if (!form.propertyType) { setFormFeedback({ kind: 'error', message: '주택 유형을 선택해 주세요.' }); return; }
     if (!form.contractType) { setFormFeedback({ kind: 'error', message: '계약 형태를 선택해 주세요.' }); return; }
+    const exclusiveArea = parseExclusiveAreaInput(form.exclusiveArea);
+    if (
+      needsLedgerUnitResolution(validatedAddress, exclusiveArea)
+      && validatedAddress?.dong_candidates.length === 0
+    ) {
+      setFormFeedback({ kind: 'error', message: '입력한 동호를 건축물대장에서 찾지 못했습니다. 상세주소를 다시 확인해 주세요.' });
+      return;
+    }
+    if (
+      validatedAddress
+      && validatedAddress.exclusive_area == null
+      && validatedAddress.dong_candidates.length > 0
+      && exclusiveArea === null
+    ) {
+      setShowAreaPicker(true);
+      setFormFeedback({ kind: 'error', message: '같은 호수가 여러 동에 있어 동을 먼저 선택해 주세요.' });
+      return;
+    }
 
     const depositManwon = parseCurrencyInput(form.deposit);
     const rentManwon = parseCurrencyInput(form.rent);
