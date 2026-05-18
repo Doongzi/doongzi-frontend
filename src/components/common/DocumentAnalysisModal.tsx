@@ -19,9 +19,9 @@ interface DocumentAnalysisModalProps {
   isIssuanceSummaryRefreshing?: boolean;
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
-  // 어떤 경로로든 발급된 성공 파일이 있는지 (성공 파일 재사용 확인 모달 트리거)
+  // 어떤 경로로든 발급된 SUCCESS 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
   hasFile?: boolean;
-  // 최신 성공 파일의 사전 서명 다운로드 URL (부모에서 전달)
+  // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
   existingFileUrl?: string | null;
   onIssuanceTaskCreated?: (taskId: string, status: IssuanceTaskStatus) => void;
   onIssuanceComplete?: () => void;
@@ -137,7 +137,7 @@ export default function DocumentAnalysisModal({
     !isIssuingDocument &&
     !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
-  // 세션 내 성공이 아직 없을 때만 최신 발급 작업 실패 상태를 노출한다.
+  // 세션 내 SUCCESS가 아직 없을 때만 최신 발급 task의 FAILED 상태를 노출한다.
   const showFailedLabel =
     canUseIssuanceSummary &&
     !showAsIssuing &&
@@ -190,7 +190,7 @@ export default function DocumentAnalysisModal({
     </>
   );
 
-  // 모달 재오픈 또는 알림 기반 재진입 시 세션 상태를 리셋한다.
+  // 모달 재오픈 또는 알림 기반 재진입 시 session 상태를 reset한다.
   useEffect(() => {
     if (!isOpen) return;
     issuanceRunRef.current += 1;
@@ -310,7 +310,7 @@ export default function DocumentAnalysisModal({
 
       onIssuanceTaskCreated?.(request.task_id, request.status);
 
-      // 강제 재발급이 아니어도 건축물대장 캐시 적중 등으로 이미 성공 상태가 반환될 수 있다.
+      // force=false + LEDGER cache hit 등으로 이미 SUCCESS 상태가 반환될 수 있다.
       if (request.status === 'SUCCESS') {
         const existingStatus = await analysisAPI.getIssuanceStatus(
           nestId, backendIssuanceType, request.task_id,
