@@ -15,12 +15,13 @@ interface DocumentAnalysisModalProps {
   onClose: () => void;
   docType: LegacyDocumentType;
   nestId?: string | null;
+  resetKey?: number;
   isIssuanceSummaryRefreshing?: boolean;
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
-  // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
+  // 어떤 경로로든 발급된 성공 파일이 있는지 (성공 파일 재사용 확인 모달 트리거)
   hasFile?: boolean;
-  // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
+  // 최신 성공 파일의 사전 서명 다운로드 URL (부모에서 전달)
   existingFileUrl?: string | null;
   onIssuanceTaskCreated?: (taskId: string, status: IssuanceTaskStatus) => void;
   onIssuanceComplete?: () => void;
@@ -97,6 +98,7 @@ export default function DocumentAnalysisModal({
   onClose,
   docType,
   nestId = null,
+  resetKey = 0,
   isIssuanceSummaryRefreshing = false,
   currentIssuanceStatus = null,
   currentTaskId = null,
@@ -135,7 +137,7 @@ export default function DocumentAnalysisModal({
     !isIssuingDocument &&
     !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
-  // 세션 내 성공이 아직 없을 때만 "최신 task가 FAILED" 를 노출. (세션 내 재시도 성공하면 숨김)
+  // 세션 내 성공이 아직 없을 때만 최신 발급 작업 실패 상태를 노출한다.
   const showFailedLabel =
     canUseIssuanceSummary &&
     !showAsIssuing &&
@@ -188,7 +190,7 @@ export default function DocumentAnalysisModal({
     </>
   );
 
-  // 모달 재오픈 시 세션 상태 리셋 (SUCCESS는 리셋, FAILED는 props 기반으로 버튼 라벨에 유지)
+  // 모달 재오픈 또는 알림 기반 재진입 시 세션 상태를 리셋한다.
   useEffect(() => {
     if (!isOpen) return;
     issuanceRunRef.current += 1;
@@ -199,7 +201,7 @@ export default function DocumentAnalysisModal({
     setSessionSuccessUrl(null);
     setNotice(null);
     setPendingConfirm(null);
-  }, [isOpen]);
+  }, [isOpen, resetKey]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -308,7 +310,7 @@ export default function DocumentAnalysisModal({
 
       onIssuanceTaskCreated?.(request.task_id, request.status);
 
-      // force=false + LEDGER 캐시 히트 등으로 이미 SUCCESS 상태로 반환될 수 있음
+      // 강제 재발급이 아니어도 건축물대장 캐시 적중 등으로 이미 성공 상태가 반환될 수 있다.
       if (request.status === 'SUCCESS') {
         const existingStatus = await analysisAPI.getIssuanceStatus(
           nestId, backendIssuanceType, request.task_id,

@@ -70,6 +70,7 @@ export default function ChecklistPage() {
   const [isDocumentSummaryRefreshing, setIsDocumentSummaryRefreshing] = useState(false);
   const [linkedDocumentTask, setLinkedDocumentTask] =
     useState<LinkedDocumentTaskState | null>(null);
+  const [documentModalResetKey, setDocumentModalResetKey] = useState(0);
   const documentIssuanceUpdateRef = useRef(0);
 
   const applyNestSummary = useCallback((data: NestSummary) => {
@@ -303,6 +304,7 @@ export default function ChecklistPage() {
             }
           : null,
       );
+      setDocumentModalResetKey((key) => key + 1);
       openDocumentModal(modalType);
     }
 
@@ -381,6 +383,7 @@ export default function ChecklistPage() {
         }}
         docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
+        resetKey={documentModalResetKey}
         isIssuanceSummaryRefreshing={
           isDocumentSummaryRefreshing ||
           Boolean(activeLinkedDocumentTask?.isRefreshing)

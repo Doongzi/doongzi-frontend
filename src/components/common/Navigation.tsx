@@ -469,7 +469,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                 )}
               </div>
 
-              {/* ProfileDropdown */}
+              {/* 프로필 드롭다운 */}
               <ProfileDropdown
                 onOpenProfileEdit={() => setIsProfileEditOpen(true)}
                 refetchKey={profileRefetchKey}
