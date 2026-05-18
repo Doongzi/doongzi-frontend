@@ -88,6 +88,12 @@ const needsLedgerUnitResolution = (
   && exclusiveArea === null
 );
 
+const needsLedgerDongResolution = (validation: ValidateNestAddressData | null) => (
+  validation != null
+  && validation.exclusive_area == null
+  && validation.dong_candidates.length > 0
+);
+
 const formatValidationError = (error: unknown) => {
   if (axios.isAxiosError(error)) {
     const message = error.response?.data?.message;
@@ -293,7 +299,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
     setShowAreaPicker(false);
     setValidateFeedback({
       kind: 'info',
-      message: '동 선택을 취소했어요. 전용면적을 직접 입력하거나 주소 확인을 다시 해주세요.',
+      message: '동 선택을 취소했어요. 저장하려면 동을 먼저 선택해 주세요.',
     });
   };
 
@@ -316,9 +322,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       return;
     }
     if (
-      validatedAddress.exclusive_area == null
-      && validatedAddress.dong_candidates.length > 0
-      && exclusiveArea === null
+      needsLedgerDongResolution(validatedAddress)
     ) {
       setShowAreaPicker(true);
       setFormFeedback({ kind: 'error', message: '같은 호수가 여러 동에 있어 동을 먼저 선택해 주세요.' });
@@ -364,10 +368,7 @@ export default function NestCreateModal({ isOpen, onClose, onCreated }: NestCrea
       return;
     }
     if (
-      validatedAddress
-      && validatedAddress.exclusive_area == null
-      && validatedAddress.dong_candidates.length > 0
-      && exclusiveArea === null
+      needsLedgerDongResolution(validatedAddress)
     ) {
       setShowAreaPicker(true);
       setFormFeedback({ kind: 'error', message: '같은 호수가 여러 동에 있어 동을 먼저 선택해 주세요.' });
