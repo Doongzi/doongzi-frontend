@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Home } from 'lucide-react';
+import { Bell, Home, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
 import { routes } from '../../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
 import type { NotificationData } from '../../types';
 import { getNotificationTargetPath } from '../../utils/notificationNavigation';
+import { getNotificationChips, type NotificationChipTone } from '../../utils/notificationPresentation';
 import ProfileDropdown from './ProfileDropdown';
 import ProfileEditModal from './ProfileEditModal';
 
@@ -22,6 +23,73 @@ function formatTimeAgo(dateStr: string): string {
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}일 전`;
   return new Date(dateStr).toLocaleDateString('ko-KR');
+}
+
+const NOTIFICATION_CHIP_STYLES: Record<NotificationChipTone, {
+  color: string;
+  backgroundColor: string;
+  borderColor: string;
+}> = {
+  neutral: {
+    color: COLORS.textSub,
+    backgroundColor: COLORS.cardSoft,
+    borderColor: COLORS.borderTranslucent,
+  },
+  info: {
+    color: COLORS.info,
+    backgroundColor: COLORS.infoBg,
+    borderColor: COLORS.info,
+  },
+  success: {
+    color: COLORS.successText,
+    backgroundColor: COLORS.successBg,
+    borderColor: COLORS.success,
+  },
+  error: {
+    color: COLORS.errorText,
+    backgroundColor: COLORS.errorBg,
+    borderColor: COLORS.error,
+  },
+};
+
+function NotificationChips({ notification }: { notification: NotificationData }) {
+  const chips = getNotificationChips(notification);
+  if (chips.length === 0) return null;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '6px',
+        marginTop: '8px',
+      }}
+    >
+      {chips.map((chip) => {
+        const toneStyle = NOTIFICATION_CHIP_STYLES[chip.tone];
+        return (
+          <span
+            key={`${chip.tone}-${chip.label}`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              minHeight: '22px',
+              padding: '3px 8px',
+              borderRadius: '999px',
+              border: `1px solid ${toneStyle.borderColor}`,
+              backgroundColor: toneStyle.backgroundColor,
+              color: toneStyle.color,
+              fontSize: '12px',
+              fontWeight: 700,
+              lineHeight: 1.2,
+            }}
+          >
+            {chip.label}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 type NavigationProps = {
@@ -334,6 +402,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                     >
                       {previewNotification.message}
                     </span>
+                    <NotificationChips notification={previewNotification} />
                   </button>
                 )}
 
@@ -431,6 +500,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               >
                                 {n.message}
                               </div>
+                              <NotificationChips notification={n} />
                               <div
                                 style={{
                                   fontSize: '13px',
@@ -443,6 +513,8 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                             </div>
                             <button
+                              type="button"
+                              aria-label="알림 삭제"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 deleteNotification(n.id);
@@ -457,7 +529,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                                 opacity: 0.5,
                               }}
                             >
-                              ×
+                              <X size={16} />
                             </button>
                           </div>
                         </div>
