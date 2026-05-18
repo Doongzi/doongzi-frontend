@@ -20,6 +20,7 @@ interface NotificationContextType {
   fetchNotifications: (page?: number) => Promise<void>;
   markAsRead: (notificationId: string) => Promise<void>;
   deleteNotification: (notificationId: string) => Promise<void>;
+  clearRecentNotification: () => void;
   total: number;
   page: number;
 }
@@ -40,6 +41,7 @@ type NotificationAction =
   | { type: 'MARK_READ'; id: string }
   | { type: 'DELETE'; id: string }
   | { type: 'SSE_MESSAGE'; notification: NotificationData }
+  | { type: 'CLEAR_RECENT_NOTIFICATION' }
   | { type: 'RESET' }
   | { type: 'FETCH_ERROR' };
 
@@ -108,6 +110,9 @@ function notificationReducer(state: NotificationState, action: NotificationActio
         total: state.total + 1,
       };
     }
+
+    case 'CLEAR_RECENT_NOTIFICATION':
+      return { ...state, recentNotification: null };
 
     case 'FETCH_ERROR':
       return { ...state, isLoading: false };
@@ -180,6 +185,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'SSE_MESSAGE', notification });
   }, []);
 
+  const clearRecentNotification = useCallback(() => {
+    dispatch({ type: 'CLEAR_RECENT_NOTIFICATION' });
+  }, []);
+
   // 로그인 상태에 따라 SSE 연결/해제 + 초기 데이터 로드
   useEffect(() => {
     mountedRef.current = true;
@@ -208,6 +217,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         fetchNotifications,
         markAsRead,
         deleteNotification,
+        clearRecentNotification,
         total: state.total,
         page: state.page,
       }}

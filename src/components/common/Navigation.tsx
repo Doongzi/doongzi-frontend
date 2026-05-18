@@ -33,7 +33,6 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
   const location = useLocation();
   const { isLoggedIn } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isNotificationPulsing, setIsNotificationPulsing] = useState(false);
   const [highlightedNotificationId, setHighlightedNotificationId] = useState<string | null>(null);
   const [previewNotification, setPreviewNotification] = useState<NotificationData | null>(null);
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
@@ -47,6 +46,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
     fetchNotifications,
     markAsRead,
     deleteNotification,
+    clearRecentNotification,
   } = useNotification();
 
   const handleBellClick = () => {
@@ -70,20 +70,18 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
   useEffect(() => {
     if (!recentNotification) return;
 
-    setIsNotificationPulsing(true);
     setHighlightedNotificationId(recentNotification.id);
     if (!isDropdownOpen) {
       setPreviewNotification(recentNotification);
     }
+    clearRecentNotification();
 
-    const pulseTimer = window.setTimeout(() => setIsNotificationPulsing(false), 900);
     const highlightTimer = window.setTimeout(() => setHighlightedNotificationId(null), 2200);
 
     return () => {
-      window.clearTimeout(pulseTimer);
       window.clearTimeout(highlightTimer);
     };
-  }, [recentNotification]);
+  }, [clearRecentNotification, isDropdownOpen, recentNotification]);
 
   // 드롭다운 외부 클릭 감지
   useEffect(() => {
@@ -243,7 +241,6 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
               {/* 알림 벨 */}
               <div ref={dropdownRef} style={{ position: 'relative' }}>
                 <button
-                  className={`notification-bell-button${isNotificationPulsing ? ' is-ringing' : ''}`}
                   onClick={handleBellClick}
                   style={{
                     position: 'relative',
@@ -265,14 +262,9 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                     if (!isDropdownOpen) e.currentTarget.style.backgroundColor = 'transparent';
                   }}
                 >
-                  <Bell
-                    className="notification-bell-icon"
-                    size={20}
-                    color={isNotificationPulsing ? COLORS.primary : COLORS.textSub}
-                  />
+                  <Bell size={20} color={COLORS.textSub} />
                   {unreadCount > 0 && (
                     <span
-                      className={`notification-badge${isNotificationPulsing ? ' is-popping' : ''}`}
                       style={{
                         position: 'absolute',
                         top: '2px',
