@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Home } from 'lucide-react';
+import { Bell, Home, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import { nestDetailPath, routes } from '../../routes/paths';
+import { routes } from '../../routes/paths';
 import { WARM_THEME_COLORS, WARM_THEME_SHADOWS } from '../../styles/theme';
 import type { NotificationData } from '../../types';
+import { getNotificationTargetPath } from '../../utils/notificationNavigation';
 import ProfileDropdown from './ProfileDropdown';
 import ProfileEditModal from './ProfileEditModal';
 
@@ -33,16 +34,26 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
   const location = useLocation();
   const { isLoggedIn } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [highlightedNotificationId, setHighlightedNotificationId] = useState<string | null>(null);
+  const [previewNotification, setPreviewNotification] = useState<NotificationData | null>(null);
   const [isProfileEditOpen, setIsProfileEditOpen] = useState(false);
   const [profileRefetchKey, setProfileRefetchKey] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { unreadCount, notifications, fetchNotifications, markAsRead, deleteNotification } =
-    useNotification();
+  const {
+    unreadCount,
+    notifications,
+    recentNotification,
+    fetchNotifications,
+    markAsRead,
+    deleteNotification,
+    clearRecentNotification,
+  } = useNotification();
 
   const handleBellClick = () => {
     if (!isDropdownOpen) {
       fetchNotifications();
+      setPreviewNotification(null);
     }
     setIsDropdownOpen((prev) => !prev);
   };
@@ -52,10 +63,27 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
       markAsRead(n.id);
     }
     setIsDropdownOpen(false);
-    if (n.reference_type === 'ISSUANCE' && n.nest_id) {
-      navigate(nestDetailPath(n.nest_id));
+    const targetPath = getNotificationTargetPath(n);
+    if (targetPath) {
+      navigate(targetPath);
     }
   };
+
+  useEffect(() => {
+    if (!recentNotification) return;
+
+    setHighlightedNotificationId(recentNotification.id);
+    if (!isDropdownOpen) {
+      setPreviewNotification(recentNotification);
+    }
+    clearRecentNotification();
+
+    const highlightTimer = window.setTimeout(() => setHighlightedNotificationId(null), 2200);
+
+    return () => {
+      window.clearTimeout(highlightTimer);
+    };
+  }, [clearRecentNotification, isDropdownOpen, recentNotification]);
 
   // 드롭다운 외부 클릭 감지
   useEffect(() => {
@@ -261,6 +289,54 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                   )}
                 </button>
 
+                {previewNotification && !isDropdownOpen && (
+                  <button
+                    className="notification-toast"
+                    onClick={() => {
+                      handleNotificationClick(previewNotification);
+                      setPreviewNotification(null);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      width: '360px',
+                      maxWidth: 'calc(100vw - 32px)',
+                      marginTop: '10px',
+                      padding: '16px 18px',
+                      border: `1px solid ${COLORS.borderTranslucent}`,
+                      borderRadius: '12px',
+                      backgroundColor: COLORS.white,
+                      boxShadow: WARM_THEME_SHADOWS.floating,
+                      textAlign: 'left',
+                      zIndex: 210,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: 'block',
+                        color: COLORS.textMain,
+                        fontSize: '16px',
+                        fontWeight: 800,
+                        lineHeight: 1.35,
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {previewNotification.title}
+                    </span>
+                    <span
+                      style={{
+                        display: 'block',
+                        color: COLORS.textSub,
+                        fontSize: '15px',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {previewNotification.message}
+                    </span>
+                  </button>
+                )}
+
                 {/* 알림 드롭다운 */}
                 {isDropdownOpen && (
                   <div
@@ -306,6 +382,11 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                       notifications.map((n) => (
                         <div
                           key={n.id}
+                          className={
+                            highlightedNotificationId === n.id
+                              ? 'notification-list-item is-new'
+                              : 'notification-list-item'
+                          }
                           onClick={() => handleNotificationClick(n)}
                           style={{
                             padding: '12px 16px',
@@ -333,7 +414,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                             <div style={{ flex: 1 }}>
                               <div
                                 style={{
-                                  fontSize: '13px',
+                                  fontSize: '15px',
                                   fontWeight: n.is_read ? '500' : '700',
                                   color: COLORS.textMain,
                                   marginBottom: '4px',
@@ -343,7 +424,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                               <div
                                 style={{
-                                  fontSize: '12px',
+                                  fontSize: '14px',
                                   color: COLORS.textSub,
                                   lineHeight: '1.4',
                                 }}
@@ -352,7 +433,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                               <div
                                 style={{
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   color: COLORS.textSub,
                                   marginTop: '4px',
                                   opacity: 0.7,
@@ -362,6 +443,8 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                               </div>
                             </div>
                             <button
+                              type="button"
+                              aria-label="알림 삭제"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 deleteNotification(n.id);
@@ -376,7 +459,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                                 opacity: 0.5,
                               }}
                             >
-                              ×
+                              <X size={16} />
                             </button>
                           </div>
                         </div>
@@ -386,7 +469,7 @@ export default function Navigation({ nestName, onNestNameClick }: NavigationProp
                 )}
               </div>
 
-              {/* ProfileDropdown */}
+              {/* 프로필 드롭다운 */}
               <ProfileDropdown
                 onOpenProfileEdit={() => setIsProfileEditOpen(true)}
                 refetchKey={profileRefetchKey}

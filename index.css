@@ -124,8 +124,56 @@ h6 {
   padding-left: 2px;
 }
 
+.notification-toast {
+  animation: notification-toast-in 240ms ease-out;
+}
+
+.notification-toast span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notification-toast span:last-child {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notification-list-item.is-new {
+  animation: notification-row-highlight 2200ms ease-out;
+}
+
+@keyframes notification-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes notification-row-highlight {
+  0% {
+    background-color: rgba(59, 122, 87, 0.16);
+  }
+
+  100% {
+    background-color: var(--dz-brand-surface);
+  }
+}
+
 ::selection {
   background: rgba(166, 130, 99, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-toast,
+  .notification-list-item.is-new {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {

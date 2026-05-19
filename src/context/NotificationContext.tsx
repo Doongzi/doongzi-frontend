@@ -15,16 +15,19 @@ import type { NotificationData } from '../types';
 interface NotificationContextType {
   unreadCount: number;
   notifications: NotificationData[];
+  recentNotification: NotificationData | null;
   isLoading: boolean;
   fetchNotifications: (page?: number) => Promise<void>;
   markAsRead: (notificationId: string) => Promise<void>;
   deleteNotification: (notificationId: string) => Promise<void>;
+  clearRecentNotification: () => void;
   total: number;
   page: number;
 }
 
 interface NotificationState {
   notifications: NotificationData[];
+  recentNotification: NotificationData | null;
   unreadCount: number;
   total: number;
   page: number;
@@ -38,11 +41,13 @@ type NotificationAction =
   | { type: 'MARK_READ'; id: string }
   | { type: 'DELETE'; id: string }
   | { type: 'SSE_MESSAGE'; notification: NotificationData }
+  | { type: 'CLEAR_RECENT_NOTIFICATION' }
   | { type: 'RESET' }
   | { type: 'FETCH_ERROR' };
 
 const initialState: NotificationState = {
   notifications: [],
+  recentNotification: null,
   unreadCount: 0,
   total: 0,
   page: 1,
@@ -98,12 +103,16 @@ function notificationReducer(state: NotificationState, action: NotificationActio
       return {
         ...state,
         notifications: [action.notification, ...state.notifications],
+        recentNotification: action.notification,
         unreadCount: action.notification.is_read
           ? state.unreadCount
           : state.unreadCount + 1,
         total: state.total + 1,
       };
     }
+
+    case 'CLEAR_RECENT_NOTIFICATION':
+      return { ...state, recentNotification: null };
 
     case 'FETCH_ERROR':
       return { ...state, isLoading: false };
@@ -176,6 +185,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'SSE_MESSAGE', notification });
   }, []);
 
+  const clearRecentNotification = useCallback(() => {
+    dispatch({ type: 'CLEAR_RECENT_NOTIFICATION' });
+  }, []);
+
   // 로그인 상태에 따라 SSE 연결/해제 + 초기 데이터 로드
   useEffect(() => {
     mountedRef.current = true;
@@ -199,10 +212,12 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       value={{
         unreadCount: state.unreadCount,
         notifications: state.notifications,
+        recentNotification: state.recentNotification,
         isLoading: state.isLoading,
         fetchNotifications,
         markAsRead,
         deleteNotification,
+        clearRecentNotification,
         total: state.total,
         page: state.page,
       }}

@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { analysisAPI } from '../api/analysis';
 import { nestsAPI } from '../api/nests';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
 import ChecklistSummaryPanel from '../components/checklist/ChecklistSummaryPanel';
-import { DOCUMENT_MODAL_TYPES } from '../components/checklist/checklistContent';
+import {
+  DOCUMENT_MODAL_TYPES,
+  type DocumentModalType,
+} from '../components/checklist/checklistContent';
 import {
   CHECKLIST_CARD_SHELL_STYLE,
   CHECKLIST_CONTENT_WRAPPER_STYLE,
@@ -23,7 +27,24 @@ import RegistryChangeIssueModal from '../components/common/RegistryChangeIssueMo
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
+import type { AnalysisDocumentType } from '../types/analysis';
 import type { IssuanceStatus, NestSummary } from '../types/profile';
+
+type LinkedDocumentTaskState = {
+  modalType: DocumentModalType;
+  taskId: string;
+  status: IssuanceStatus | null;
+  hasFile: boolean;
+  fileUrl: string | null;
+  isRefreshing: boolean;
+};
+
+const DOCUMENT_MODAL_ANALYSIS_TYPES: Partial<
+  Record<DocumentModalType, AnalysisDocumentType>
+> = {
+  [DOCUMENT_MODAL_TYPES.registry]: 'registry',
+  [DOCUMENT_MODAL_TYPES.building]: 'ledger',
+};
 
 export default function ChecklistPage() {
   const { nestId } = useParams<{ nestId: string }>();
@@ -47,6 +68,9 @@ export default function ChecklistPage() {
   const [nestRegistryFileUrl, setNestRegistryFileUrl] = useState<string | null>(null);
   const [nestLedgerFileUrl, setNestLedgerFileUrl] = useState<string | null>(null);
   const [isDocumentSummaryRefreshing, setIsDocumentSummaryRefreshing] = useState(false);
+  const [linkedDocumentTask, setLinkedDocumentTask] =
+    useState<LinkedDocumentTaskState | null>(null);
+  const [documentModalResetKey, setDocumentModalResetKey] = useState(0);
   const documentIssuanceUpdateRef = useRef(0);
 
   const applyNestSummary = useCallback((data: NestSummary) => {
@@ -120,6 +144,7 @@ export default function ChecklistPage() {
     isInsuranceModalOpen,
     handleActionButtonClick,
     openDocumentModal,
+    openRegistryChangeIssueModal,
     closeClauseModal,
     closeRiskModal,
     closeDocumentModal,
@@ -144,6 +169,84 @@ export default function ChecklistPage() {
       : documentModalType === DOCUMENT_MODAL_TYPES.building
         ? nestLedgerTaskId
         : null;
+  const activeLinkedDocumentTask =
+    linkedDocumentTask !== null &&
+    documentModalType === linkedDocumentTask.modalType
+      ? linkedDocumentTask
+      : null;
+  const displayedDocumentModalTaskId =
+    activeLinkedDocumentTask?.taskId ?? currentDocumentModalTaskId;
+  const displayedDocumentModalStatus =
+    activeLinkedDocumentTask
+      ? activeLinkedDocumentTask.status
+      : documentModalType === DOCUMENT_MODAL_TYPES.registry
+        ? nestRegistryStatus
+        : documentModalType === DOCUMENT_MODAL_TYPES.building
+          ? nestLedgerStatus
+          : null;
+  const displayedDocumentModalHasFile =
+    activeLinkedDocumentTask
+      ? activeLinkedDocumentTask.hasFile
+      : documentModalType === DOCUMENT_MODAL_TYPES.registry
+        ? nestRegistryHasFile
+        : documentModalType === DOCUMENT_MODAL_TYPES.building
+          ? nestLedgerHasFile
+          : false;
+  const displayedDocumentModalFileUrl =
+    activeLinkedDocumentTask
+      ? activeLinkedDocumentTask.fileUrl
+      : documentModalType === DOCUMENT_MODAL_TYPES.registry
+        ? nestRegistryFileUrl
+        : documentModalType === DOCUMENT_MODAL_TYPES.building
+          ? nestLedgerFileUrl
+          : null;
+
+  useEffect(() => {
+    if (!linkedDocumentTask || !nestId) return;
+    if (!linkedDocumentTask.isRefreshing) return;
+
+    const analysisType = DOCUMENT_MODAL_ANALYSIS_TYPES[linkedDocumentTask.modalType];
+    if (!analysisType) {
+      setLinkedDocumentTask((current) =>
+        current?.taskId === linkedDocumentTask.taskId
+          ? { ...current, isRefreshing: false }
+          : current,
+      );
+      return;
+    }
+
+    let cancelled = false;
+
+    analysisAPI.getIssuanceStatus(nestId, analysisType, linkedDocumentTask.taskId)
+      .then((status) => {
+        if (cancelled) return;
+
+        setLinkedDocumentTask((current) =>
+          current?.taskId === linkedDocumentTask.taskId
+            ? {
+                ...current,
+                status: status.status,
+                hasFile: Boolean(status.file_url),
+                fileUrl: status.file_url,
+                isRefreshing: false,
+              }
+            : current,
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+
+        setLinkedDocumentTask((current) =>
+          current?.taskId === linkedDocumentTask.taskId
+            ? { ...current, isRefreshing: false }
+            : current,
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedDocumentTask, nestId]);
 
   useEffect(() => {
     if (!isDocumentModalOpen || !nestId) return;
@@ -172,25 +275,63 @@ export default function ChecklistPage() {
   }, [applyNestSummary, documentModalType, isDocumentModalOpen, nestId]);
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const autoActionHandled = useRef(false);
 
   useEffect(() => {
-    if (autoActionHandled.current) return;
-
     const action = searchParams.get('action');
-    if (action !== 'registryIssue' && action !== 'buildingIssue') return;
+    if (
+      action !== 'registryIssue' &&
+      action !== 'buildingIssue' &&
+      action !== 'registryChangeIssue'
+    ) {
+      return;
+    }
 
-    autoActionHandled.current = true;
-    openDocumentModal(
-      action === 'registryIssue'
+    if (action === 'registryIssue' || action === 'buildingIssue') {
+      const modalType = action === 'registryIssue'
         ? DOCUMENT_MODAL_TYPES.registry
-        : DOCUMENT_MODAL_TYPES.building,
-    );
+        : DOCUMENT_MODAL_TYPES.building;
+      const taskId = searchParams.get('taskId');
+
+      setLinkedDocumentTask(
+        taskId
+          ? {
+              modalType,
+              taskId,
+              status: null,
+              hasFile: false,
+              fileUrl: null,
+              isRefreshing: true,
+            }
+          : null,
+      );
+      setDocumentModalResetKey((key) => key + 1);
+      openDocumentModal(modalType);
+    }
+
+    if (action === 'registryChangeIssue') {
+      setLinkedDocumentTask(null);
+      const sourceStatusId = searchParams.get('sourceStatusId');
+      if (sourceStatusId) {
+        openRegistryChangeIssueModal(
+          sourceStatusId,
+          searchParams.get('sourceItemKey') ?? undefined,
+          searchParams.get('taskId') ?? undefined,
+        );
+      }
+    }
 
     const next = new URLSearchParams(searchParams);
     next.delete('action');
+    next.delete('taskId');
+    next.delete('sourceStatusId');
+    next.delete('sourceItemKey');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams, openDocumentModal]);
+  }, [
+    searchParams,
+    setSearchParams,
+    openDocumentModal,
+    openRegistryChangeIssueModal,
+  ]);
 
   return (
     <div style={CHECKLIST_PAGE_SHELL_STYLE}>
@@ -236,34 +377,24 @@ export default function ChecklistPage() {
 
       <DocumentAnalysisModal
         isOpen={isDocumentModalOpen}
-        onClose={closeDocumentModal}
+        onClose={() => {
+          setLinkedDocumentTask(null);
+          closeDocumentModal();
+        }}
         docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
-        isIssuanceSummaryRefreshing={isDocumentSummaryRefreshing}
-        currentIssuanceStatus={
-          documentModalType === DOCUMENT_MODAL_TYPES.registry
-            ? nestRegistryStatus
-            : documentModalType === DOCUMENT_MODAL_TYPES.building
-              ? nestLedgerStatus
-              : null
+        resetKey={documentModalResetKey}
+        isIssuanceSummaryRefreshing={
+          isDocumentSummaryRefreshing ||
+          Boolean(activeLinkedDocumentTask?.isRefreshing)
         }
-        hasFile={
-          documentModalType === DOCUMENT_MODAL_TYPES.registry
-            ? nestRegistryHasFile
-            : documentModalType === DOCUMENT_MODAL_TYPES.building
-              ? nestLedgerHasFile
-              : false
-        }
-        existingFileUrl={
-          documentModalType === DOCUMENT_MODAL_TYPES.registry
-            ? nestRegistryFileUrl
-            : documentModalType === DOCUMENT_MODAL_TYPES.building
-              ? nestLedgerFileUrl
-              : null
-        }
-        currentTaskId={currentDocumentModalTaskId}
+        currentIssuanceStatus={displayedDocumentModalStatus}
+        hasFile={displayedDocumentModalHasFile}
+        existingFileUrl={displayedDocumentModalFileUrl}
+        currentTaskId={displayedDocumentModalTaskId}
         onIssuanceTaskCreated={(taskId, status) => {
           if (!documentModalType) return;
+          setLinkedDocumentTask(null);
           documentIssuanceUpdateRef.current += 1;
           if (documentModalType === DOCUMENT_MODAL_TYPES.registry) {
             setNestRegistryTaskId(taskId);
@@ -305,6 +436,7 @@ export default function ChecklistPage() {
         nestId={nestId ?? null}
         sourceStatusId={registryChangeIssueModal?.sourceStatusId ?? null}
         sourceItemKey={registryChangeIssueModal?.sourceItemKey ?? null}
+        initialTaskId={registryChangeIssueModal?.initialTaskId ?? null}
         onSettled={() => {
           refreshChecklist();
           void refreshNestSummary();
