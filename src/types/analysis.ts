@@ -202,7 +202,7 @@ export interface RegistryLlmReportOutput extends RegistryLlmJsonRecord {
 }
 
 export type LedgerRiskSeverity = 'SAFE' | 'CAUTION' | 'DANGER' | 'UNKNOWN';
-export type LedgerParseStatus = 'PENDING' | 'READY' | 'FAILED';
+export type LedgerParseStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
 export type LedgerAnalysisReadinessReason =
   | 'READY'
   | 'NO_FILE'
