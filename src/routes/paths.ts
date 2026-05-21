@@ -11,6 +11,7 @@ export const routes = {
   nestDetail: '/nests/:nestId',
   nestChecklist: '/nests/:nestId/checklist',
   nestRegistryLlmReport: '/nests/:nestId/reports/registry-llm',
+  nestLedgerReport: '/nests/:nestId/reports/ledger',
 
   // legacy (리다이렉트 전용)
   checklist: '/checklist',
@@ -24,6 +25,8 @@ export const nestDetailPath = (nestId: string) => `/nests/${nestId}`;
 export const nestChecklistPath = (nestId: string) => `/nests/${nestId}/checklist`;
 export const nestRegistryLlmReportPath = (nestId: string) =>
   `/nests/${nestId}/reports/registry-llm`;
+export const nestLedgerReportPath = (nestId: string) =>
+  `/nests/${nestId}/reports/ledger`;
 
 export const isProfileRoute = (pathname: string) =>
   pathname === routes.profile ||

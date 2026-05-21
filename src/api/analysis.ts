@@ -6,6 +6,7 @@ import type {
   ClauseTaskStatusData,
   IssuanceData,
   IssuanceStatusData,
+  LedgerAnalysisReadinessData,
   LlmReportData,
   ManualUploadCompleteData,
   ManualUploadPresignData,
@@ -63,6 +64,11 @@ export type OcrPollOptions = {
 export type RegistryLlmAnalyzeOptions = {
   reissueTaskId?: string | null;
   sourceStatusId?: string | null;
+};
+
+export type LedgerAnalyzeOptions = {
+  sourceStatusId?: string | null;
+  useLlm?: boolean;
 };
 
 export type RegistryReissuePollOptions = {
@@ -180,6 +186,16 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
+  getLedgerAnalysisReadiness: async (
+    nestId: string,
+  ): Promise<LedgerAnalysisReadinessData> => {
+    const response = await apiClient.get<ApiEnvelope<LedgerAnalysisReadinessData>>(
+      `/nests/${nestId}/analysis/ledger/readiness`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
   getRegistryReissueReadiness: async (
     nestId: string,
     sourceStatusId: string,
@@ -268,9 +284,33 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
+  analyzeLedger: async (
+    nestId: string,
+    options: LedgerAnalyzeOptions = {},
+  ): Promise<LlmReportData> => {
+    const body = {
+      ...(options.sourceStatusId ? { source_status_id: options.sourceStatusId } : {}),
+      ...(options.useLlm ? { use_llm: true } : {}),
+    };
+    const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/analysis/ledger`,
+      Object.keys(body).length > 0 ? body : undefined,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
   getLatestRegistryLlmReport: async (nestId: string): Promise<LlmReportData | null> => {
     const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/reports/registry-llm/latest`,
+    );
+
+    return unwrapNullableResponseData(response.data);
+  },
+
+  getLatestLedgerReport: async (nestId: string): Promise<LlmReportData | null> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/ledger/latest`,
     );
 
     return unwrapNullableResponseData(response.data);
@@ -282,6 +322,17 @@ export const analysisAPI = {
   ): Promise<LlmReportData> => {
     const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/reports/registry-llm/${reportId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getLedgerReport: async (
+    nestId: string,
+    reportId: string,
+  ): Promise<LlmReportData> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/ledger/${reportId}`,
     );
 
     return unwrapResponseData(response.data);

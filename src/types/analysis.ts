@@ -201,12 +201,77 @@ export interface RegistryLlmReportOutput extends RegistryLlmJsonRecord {
   집정보?: RegistryLlmJsonRecord | null;
 }
 
+export type LedgerRiskSeverity = 'SAFE' | 'CAUTION' | 'DANGER' | 'UNKNOWN';
+export type LedgerParseStatus = 'PENDING' | 'READY' | 'FAILED';
+export type LedgerAnalysisReadinessReason =
+  | 'READY'
+  | 'NO_FILE'
+  | 'NO_PARSED_TEXT'
+  | 'PARSE_PENDING'
+  | 'PARSE_FAILED';
+
+export interface LedgerAnalysisReadinessData {
+  has_file: boolean;
+  file_id: string | null;
+  parse_status: LedgerParseStatus | null;
+  parse_error_code: string | null;
+  parse_warnings: string[];
+  can_analyze: boolean;
+  reason: LedgerAnalysisReadinessReason;
+  latest_report_id: string | null;
+  latest_report_created_at: string | null;
+}
+
+export interface LedgerRiskItem extends RegistryLlmJsonRecord {
+  code: string;
+  severity: LedgerRiskSeverity;
+  title: string;
+  message: string;
+  evidence_refs: string[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | string;
+  method: 'rule' | string;
+}
+
+export interface LedgerReportSummary extends RegistryLlmJsonRecord {
+  status: LedgerRiskSeverity;
+  title: string;
+  message: string;
+  primary_findings: string[];
+}
+
+export interface LedgerEvidenceSnippet extends RegistryLlmJsonRecord {
+  ref: string;
+  label: string;
+  text: string;
+}
+
+export interface LedgerReportEvidence extends RegistryLlmJsonRecord {
+  source_file_id: string;
+  evidence_refs: string[];
+  evidence_snippets: LedgerEvidenceSnippet[];
+}
+
+export interface LedgerReportOutput extends RegistryLlmJsonRecord {
+  document_info: {
+    document_type: '건축물대장' | string;
+    ledger_type: string | null;
+    detected_ledger_type: string | null;
+    analysis_basis: 'pdfplumber' | string;
+    rule_based: boolean;
+    llm_used: boolean;
+  };
+  summary: LedgerReportSummary;
+  facts: RegistryLlmJsonRecord;
+  risks: LedgerRiskItem[];
+  evidence: LedgerReportEvidence;
+}
+
 export interface LlmReportData {
   id: string;
   nest_id: string | null;
   file_id: string | null;
-  output_report: RegistryLlmReportOutput;
-  summary: RegistryLlmUserGuide | RegistryLlmJsonRecord | null;
+  output_report: RegistryLlmReportOutput | LedgerReportOutput;
+  summary: RegistryLlmUserGuide | LedgerReportSummary | RegistryLlmJsonRecord | null;
   ai_model: string;
   created_at: string;
 }
