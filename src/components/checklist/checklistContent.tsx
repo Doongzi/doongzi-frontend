@@ -160,7 +160,7 @@ export const initialChecklist: ChecklistTab[] = [
         whyDoIt: '전입신고를 할 수 없는 무허가 및 불법 건축물은 주택임대차보호법 적용을 받지 않아 보증금 보호가 어려운 경우가 있어서 꼭 확인해야 해요.',
         completed: false,
         buttons: [
-          { label: '건축물대장 분석하러가기', type: 'primary', actionId: 'building' }
+          { label: '건축물대장 분석하러가기', type: 'primary', actionId: 'ledgerAnalyze' }
         ]
       }
     ]

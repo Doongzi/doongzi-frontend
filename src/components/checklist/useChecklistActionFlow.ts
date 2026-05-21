@@ -7,7 +7,7 @@ import {
 import {
   pollRegistryReissueAnalysisUntilSettled as pollRegistryChangeAnalysisUntilSettled,
 } from '../../api/analysis';
-import { nestRegistryLlmReportPath } from '../../routes/paths';
+import { nestLedgerReportPath, nestRegistryLlmReportPath } from '../../routes/paths';
 import type { DocumentModalType } from './checklistContent';
 import type {
   ChecklistActionButton,
@@ -241,6 +241,20 @@ export default function useChecklistActionFlow({
         statusId: sourceStatusId,
       });
       navigate(`${nestRegistryLlmReportPath(nestId)}?${params.toString()}`);
+      return;
+    }
+
+    if (action.kind === 'ledgerAnalyze') {
+      if (!nestId) {
+        showPendingActionNotice('건축물대장 분석', sourceStatusId);
+        return;
+      }
+
+      const params = new URLSearchParams({
+        from: 'checklist',
+        statusId: sourceStatusId,
+      });
+      navigate(`${nestLedgerReportPath(nestId)}?${params.toString()}`);
       return;
     }
 

@@ -61,6 +61,13 @@ export type OcrPollOptions = {
   onStatus?: (status: OcrStatusData) => void;
 };
 
+export type LedgerReadinessPollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: LedgerAnalysisReadinessData) => void;
+};
+
 export type RegistryLlmAnalyzeOptions = {
   reissueTaskId?: string | null;
   sourceStatusId?: string | null;
@@ -427,6 +434,31 @@ export const pollRegistryOcrUntilSettled = async (
 
     if (status.status === 'SUCCESS' || status.status === 'FAILED') {
       return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollLedgerReadinessUntilSettled = async (
+  nestId: string,
+  options: LedgerReadinessPollOptions = {},
+): Promise<LedgerAnalysisReadinessData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const readiness = await analysisAPI.getLedgerAnalysisReadiness(nestId);
+    options.onStatus?.(readiness);
+
+    if (readiness.reason !== 'PARSE_PENDING') {
+      return readiness;
     }
 
     await wait(intervalMs);

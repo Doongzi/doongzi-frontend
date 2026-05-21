@@ -1217,7 +1217,7 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
 }
 
 export default function RegistryReport({ report }: { report: LlmReportData }) {
-  const output: RegistryLlmReportOutput = report.output_report ?? {};
+  const output = (report.output_report ?? {}) as RegistryLlmReportOutput;
   const summary = isRecord(report.summary)
     ? report.summary
     : isRecord(output['종합평가'])

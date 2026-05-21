@@ -224,7 +224,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '못할 수 있어요. 또 대장상 호수가 다르면 전입신고 자체가 거부될 수 있어요.',
     lockedMessage: '건축물대장 발급이 완료되어야 분석할 수 있어요.',
     buttons: [
-      { label: '건축물대장 분석하러가기', actionId: 'building', type: 'primary' },
+      { label: '건축물대장 분석하러가기', actionId: 'ledgerAnalyze', type: 'primary' },
     ],
   },
 
