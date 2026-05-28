@@ -6,8 +6,10 @@ import {
   CheckCircle2,
   Clock,
   FileSearch,
+  History,
   Play,
   RefreshCw,
+  X,
 } from 'lucide-react';
 import {
   analysisAPI,
@@ -49,6 +51,7 @@ type AnalysisRunOptions = {
   skipLatestReportCheck?: boolean;
   infoMessage?: string;
   successMessage?: string;
+  registryTaskId?: string | null;
 };
 
 const pageStyle: CSSProperties = {
@@ -97,14 +100,27 @@ const formatDateTime = (value?: string | null) => {
 
 export default function RegistryLlmReportPage() {
   const { nestId } = useParams<{ nestId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { selectNest } = useNest();
 
   const statusId = searchParams.get('statusId');
+  const entrySource = searchParams.get('source');
+  const registryTaskId = searchParams.get('registryTaskId') ?? searchParams.get('reissueTaskId');
+  const reportId = searchParams.get('reportId');
+  const previousReportId = searchParams.get('previousReportId');
+  const isRegistryChangeUnchangedEntry =
+    entrySource === 'registry-change-unchanged' ||
+    entrySource === 'reissue-unchanged';
+  const isRegistryChangeChangedEntry = (
+    entrySource === 'registry-change-changed' ||
+    entrySource === 'reissue-changed'
+  ) && Boolean(registryTaskId);
   const [nest, setNest] = useState<NestSummary | null>(null);
   const [readiness, setReadiness] = useState<RegistryLlmReadinessData | null>(null);
   const [report, setReport] = useState<LlmReportData | null>(null);
+  const [previousReport, setPreviousReport] = useState<LlmReportData | null>(null);
+  const [isPreviousReportOpen, setIsPreviousReportOpen] = useState(false);
   const [phase, setPhase] = useState<PagePhase>('loading');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const runRef = useRef(0);
@@ -142,35 +158,78 @@ export default function RegistryLlmReportPage() {
     setPhase('loading');
     setFeedback(null);
 
+    const reportRequest =
+      isRegistryChangeUnchangedEntry && reportId
+        ? analysisAPI.getRegistryLlmReport(nestId, reportId)
+        : isRegistryChangeChangedEntry && reportId
+          ? analysisAPI.getRegistryLlmReport(nestId, reportId)
+          : isRegistryChangeChangedEntry
+            ? Promise.resolve(null)
+            : analysisAPI.getLatestRegistryLlmReport(nestId);
+    const previousReportRequest =
+      isRegistryChangeChangedEntry && previousReportId
+        ? analysisAPI.getRegistryLlmReport(nestId, previousReportId)
+        : isRegistryChangeChangedEntry && registryTaskId
+          ? analysisAPI.getRegistryReissueStatus(nestId, registryTaskId)
+            .then((status) =>
+              status.previous_report_id
+                ? analysisAPI.getRegistryLlmReport(nestId, status.previous_report_id)
+                : null,
+            )
+          : Promise.resolve(null);
+    const safePreviousReportRequest = previousReportRequest.catch(() => null);
+
     Promise.all([
       nestsAPI.get(nestId),
-      analysisAPI.getLatestRegistryLlmReport(nestId),
+      reportRequest,
+      safePreviousReportRequest,
       analysisAPI.getRegistryLlmReadiness(nestId),
     ])
-      .then(([nestData, latestReport, readinessData]) => {
+      .then(([nestData, latestReport, previousReportData, readinessData]) => {
         if (runRef.current !== runId) return;
         setNest(nestData);
+        setPreviousReport(previousReportData);
+        setIsPreviousReportOpen(false);
         setReadiness(readinessData);
 
         if (latestReport) {
           setReport(latestReport);
           setPhase('success');
+          if (isRegistryChangeUnchangedEntry) {
+            setFeedback({
+              kind: 'success',
+              message: '재발급한 등본에 변동사항이 없어 기존 분석 결과를 보여드릴게요.',
+            });
+          }
           void markChecklistSuccessOnce();
           return;
         }
 
         setReport(null);
         setPhase('idle');
+        if (isRegistryChangeChangedEntry) {
+          setFeedback({
+            kind: 'info',
+            message: '재발급한 등본에 새 변동사항이 있어요. 최신 등본 기준으로 새 분석을 시작할 수 있어요.',
+          });
+        }
       })
       .catch(() => {
         if (runRef.current !== runId) return;
         setPhase('error');
         setFeedback({
           kind: 'error',
-          message: '등기부 분석 페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          message: '등기부 분석 화면을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
         });
       });
-  }, [nestId]);
+  }, [
+    nestId,
+    isRegistryChangeChangedEntry,
+    isRegistryChangeUnchangedEntry,
+    previousReportId,
+    reportId,
+    registryTaskId,
+  ]);
 
   const submitLlmAnalysis = async (
     runId: number,
@@ -181,19 +240,31 @@ export default function RegistryLlmReportPage() {
     setPhase('analyzing');
     setFeedback({
       kind: 'info',
-      message: options.infoMessage ?? '등기부 OCR 결과를 바탕으로 AI 분석을 진행하고 있습니다.',
+      message: options.infoMessage ?? '등기부등본 내용을 바탕으로 AI 분석을 진행하고 있어요.',
     });
 
-    const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId);
+    const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId, {
+      reissueTaskId: options.registryTaskId,
+      sourceStatusId: options.registryTaskId ? null : statusId,
+    });
     if (runRef.current !== runId) return;
 
     setReport(nextReport);
     setPhase('success');
     setFeedback({
       kind: 'success',
-      message: options.successMessage ?? '등기부등본 분석이 완료됐습니다.',
+      message: options.successMessage ?? '등기부등본 분석이 완료됐어요.',
     });
-    void markChecklistSuccessOnce();
+    if (isRegistryChangeChangedEntry && options.registryTaskId) {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set('reportId', nextReport.id);
+        return next;
+      }, { replace: true });
+    }
+    if (!statusId) {
+      void markChecklistSuccessOnce();
+    }
   };
 
   const runAnalysis = async (options: AnalysisRunOptions = {}) => {
@@ -233,7 +304,7 @@ export default function RegistryLlmReportPage() {
         setPhase('waitingOcr');
         setFeedback({
           kind: 'info',
-          message: '등기부 AI 분석을 진행하고 있습니다.',
+          message: '등기부 AI 분석을 진행하고 있어요.',
         });
 
         const settled = await pollRegistryOcrUntilSettled(
@@ -252,7 +323,7 @@ export default function RegistryLlmReportPage() {
           setPhase('idle');
           setFeedback({
             kind: 'error',
-            message: 'OCR 처리가 예상보다 오래 걸리고 있습니다. 잠시 후 다시 시도해 주세요.',
+            message: '등기부등본 분석 준비가 예상보다 오래 걸리고 있어요. 잠시 후 다시 시도해 주세요.',
           });
           return;
         }
@@ -274,7 +345,7 @@ export default function RegistryLlmReportPage() {
           setPhase('idle');
           setFeedback({
             kind: 'error',
-            message: 'OCR은 완료됐지만 분석에 필요한 텍스트를 아직 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+            message: '등기부등본은 준비됐지만 분석에 필요한 내용을 아직 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
           });
           return;
         }
@@ -292,16 +363,15 @@ export default function RegistryLlmReportPage() {
       if (runRef.current !== runId) return;
 
       const status = error?.response?.status as number | undefined;
-      const serverMessage = error?.response?.data?.message as string | undefined;
       setPhase(report ? 'success' : 'idle');
       setFeedback({
         kind: 'error',
         message:
           status === 429
-            ? (serverMessage ?? '분석 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.')
+            ? '분석 요청 한도를 초과했어요. 잠시 후 다시 시도해 주세요.'
             : status === 400
-              ? (serverMessage ?? 'OCR 결과가 아직 준비되지 않았습니다.')
-              : (serverMessage ?? '분석 요청 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'),
+              ? '분석할 등기부등본 내용이 아직 준비되지 않았어요.'
+              : '분석 요청 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       });
     } finally {
       isSubmittingRef.current = false;
@@ -309,14 +379,24 @@ export default function RegistryLlmReportPage() {
   };
 
   const handleStartAnalysis = () => {
-    void runAnalysis();
+    void runAnalysis({
+      skipLatestReportCheck: isRegistryChangeChangedEntry,
+      registryTaskId: isRegistryChangeChangedEntry ? registryTaskId : null,
+      infoMessage: isRegistryChangeChangedEntry
+        ? '최신 등본 기준으로 AI 분석을 진행하고 있어요.'
+        : undefined,
+      successMessage: isRegistryChangeChangedEntry
+        ? '최신 등본 기준 분석이 완료됐어요.'
+        : undefined,
+    });
   };
 
   const handleReanalyze = () => {
     void runAnalysis({
       skipLatestReportCheck: true,
-      infoMessage: '등기부 OCR 결과로 AI 분석을 다시 실행하고 있습니다.',
-      successMessage: '등기부등본 재분석이 완료됐습니다.',
+      registryTaskId: isRegistryChangeChangedEntry ? registryTaskId : null,
+      infoMessage: '등기부등본 기준으로 AI 분석을 진행하고 있어요.',
+      successMessage: '등기부등본 분석이 완료됐어요.',
     });
   };
 
@@ -420,23 +500,29 @@ export default function RegistryLlmReportPage() {
                 }}
               >
                 <div>생성 시각: {formatDateTime(report.created_at)}</div>
-                <button
-                  type="button"
-                  onClick={handleReanalyze}
-                  disabled={isBusy}
-                  style={{
-                    ...buttonBaseStyle,
-                    minHeight: 36,
-                    padding: '0 12px',
-                    backgroundColor: isBusy ? COLORS.border : COLORS.mutedBg,
-                    border: `1px solid ${COLORS.border}`,
-                    color: isBusy ? COLORS.textSub : COLORS.primaryDark,
-                    cursor: isBusy ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  <RefreshCw size={15} />
-                  {isBusy ? '분석 중' : '다시 분석'}
-                </button>
+                <div style={{ display: 'grid', gap: 8, justifyItems: 'end' }}>
+                  <button
+                    type="button"
+                    onClick={handleReanalyze}
+                    disabled={isBusy}
+                    style={{
+                      ...buttonBaseStyle,
+                      minHeight: 36,
+                      padding: '0 12px',
+                      backgroundColor: isBusy ? COLORS.border : COLORS.mutedBg,
+                      border: `1px solid ${COLORS.border}`,
+                      color: isBusy ? COLORS.textSub : COLORS.primaryDark,
+                      cursor: isBusy ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    <RefreshCw size={15} />
+                    {isBusy ? '분석 중' : '다시 분석'}
+                  </button>
+                  <PreviousAnalysisButton
+                    report={previousReport}
+                    onClick={() => setIsPreviousReportOpen(true)}
+                  />
+                </div>
               </div>
             ) : null}
           </div>
@@ -474,9 +560,17 @@ export default function RegistryLlmReportPage() {
                   }}
                 >
                   {phase === 'waitingOcr' || phase === 'analyzing' ? <RefreshCw size={16} /> : <Play size={16} />}
-                  {phase === 'waitingOcr' || phase === 'analyzing' ? '분석 중' : '분석 시작'}
+                  {phase === 'waitingOcr' || phase === 'analyzing'
+                    ? '분석 중'
+                    : isRegistryChangeChangedEntry
+                      ? '최신 등본 분석'
+                      : '분석 시작'}
                 </button>
               )}
+              <PreviousAnalysisButton
+                report={previousReport}
+                onClick={() => setIsPreviousReportOpen(true)}
+              />
             </div>
           </section>
         ) : null}
@@ -492,45 +586,191 @@ export default function RegistryLlmReportPage() {
           </>
         ) : null}
       </main>
+      <PreviousAnalysisModal
+        report={isPreviousReportOpen ? previousReport : null}
+        onClose={() => setIsPreviousReportOpen(false)}
+      />
+    </div>
+  );
+}
+
+function PreviousAnalysisButton({
+  report,
+  onClick,
+}: {
+  report: LlmReportData | null;
+  onClick: () => void;
+}) {
+  if (!report) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        minHeight: 34,
+        borderRadius: 8,
+        border: `1px solid ${COLORS.border}`,
+        backgroundColor: 'transparent',
+        color: COLORS.textSub,
+        padding: '0 11px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        fontSize: 13,
+        fontWeight: 800,
+        cursor: 'pointer',
+      }}
+    >
+      <History size={15} />
+      이전 분석 결과 보기
+    </button>
+  );
+}
+
+function PreviousAnalysisModal({
+  report,
+  onClose,
+}: {
+  report: LlmReportData | null;
+  onClose: () => void;
+}) {
+  if (!report) return null;
+
+  return (
+    <div
+      role="presentation"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        padding: '24px',
+        backgroundColor: 'rgba(30, 22, 16, 0.48)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="이전 등본 분석 결과"
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          width: 'min(1040px, 100%)',
+          maxHeight: '88vh',
+          overflow: 'auto',
+          backgroundColor: COLORS.card,
+          border: `1px solid ${COLORS.border}`,
+          borderRadius: RADII.lg,
+          boxShadow: '0 18px 50px rgba(42, 28, 18, 0.24)',
+        }}
+      >
+        <header
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 1,
+            backgroundColor: COLORS.card,
+            borderBottom: `1px solid ${COLORS.border}`,
+            padding: '18px 22px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <span
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 10,
+                backgroundColor: COLORS.mutedBg,
+                color: COLORS.primaryDark,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <History size={22} />
+            </span>
+            <span style={{ display: 'grid', gap: 3, minWidth: 0 }}>
+              <strong style={{ fontSize: 18, lineHeight: 1.35, fontWeight: 900 }}>
+                이전 등본 분석 결과
+              </strong>
+              <span style={{ fontSize: 13, lineHeight: 1.6, color: COLORS.textSub }}>
+                생성 시각 {formatDateTime(report.created_at)}
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 8,
+              border: 'none',
+              backgroundColor: COLORS.mutedBg,
+              color: COLORS.textSub,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <div style={{ padding: 22 }}>
+          <RegistryReport report={report} />
+        </div>
+      </section>
     </div>
   );
 }
 
 function getReadinessMessage(readiness: RegistryLlmReadinessData | null) {
-  if (!readiness) return '분석 가능 상태를 확인하지 못했습니다.';
+  if (!readiness) return '분석을 시작할 수 있는지 확인하지 못했어요.';
 
   switch (readiness.reason) {
     case 'NO_FILE':
-      return '분석할 등기부등본 파일이 없습니다. 먼저 등기부등본을 발급하거나 PDF를 업로드해 주세요.';
+      return '분석할 등기부등본이 없어요. 먼저 등기부등본을 발급하거나 PDF를 업로드해 주세요.';
     case 'OCR_FAILED':
       return getOcrErrorMessage(readiness.ocr_error_code);
     case 'NO_OCR_TEXT':
-      return 'OCR 작업은 완료됐지만 분석에 필요한 텍스트를 찾지 못했습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '분석에 필요한 내용을 찾지 못했어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     case 'NO_OCR_TASK':
-      return '최신 등기부등본의 OCR 작업을 찾지 못했습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '최신 등기부등본을 확인하지 못했어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     case 'OCR_PENDING':
-      return '분석 준비가 아직 진행 중입니다. 분석 시작을 누르면 준비가 끝나는 대로 분석을 이어갑니다.';
+      return '분석 준비가 아직 진행 중이에요. 분석 시작을 누르면 준비가 끝나는 대로 이어갈게요.';
     case 'READY':
-      return '분석을 시작할 준비가 됐습니다.';
+      return '분석을 시작할 준비가 됐어요.';
     default:
-      return '분석 가능 상태를 확인하지 못했습니다.';
+      return '분석을 시작할 수 있는지 확인하지 못했어요.';
   }
 }
 
 function getOcrErrorMessage(errorCode?: string | null) {
   switch (errorCode) {
     case 'DISPATCH_FAILED':
-      return 'OCR 작업을 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      return '등기부등본 분석 준비를 시작하지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'OCR_FAILED':
-      return '등기부등본 내용을 읽어내지 못했습니다. PDF 상태를 확인한 뒤 다시 업로드해 주세요.';
+      return '등기부등본 내용을 읽어내지 못했어요. PDF 파일을 확인한 뒤 다시 업로드해 주세요.';
     case 'SAVE_FAILED':
-      return 'OCR 결과 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+      return '등기부등본 내용을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
     case 'STALE_PENDING':
     case 'STALE_PROCESSING':
     case 'WORKER_DEAD':
-      return 'OCR 처리가 지연되거나 중단됐습니다. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
+      return '등기부등본 준비가 지연되거나 중단됐어요. 등기부등본을 다시 발급하거나 PDF를 다시 업로드해 주세요.';
     default:
-      return 'OCR 처리에 실패했습니다. 등기부등본을 다시 발급하거나 업로드해 주세요.';
+      return '등기부등본 내용을 확인하지 못했어요. 등기부등본을 다시 발급하거나 업로드해 주세요.';
   }
 }
 
@@ -550,19 +790,19 @@ function StatusHeader({
 
   const title =
     phase === 'loading'
-      ? '분석 상태를 확인하고 있습니다'
+      ? '분석 준비를 확인하고 있어요'
       : phase === 'waitingOcr' || phase === 'analyzing'
-        ? 'AI 분석을 진행하고 있습니다'
+        ? 'AI 분석을 진행하고 있어요'
         : readiness?.can_analyze
-          ? '분석을 시작할 수 있습니다'
-          : '분석 전 확인이 필요합니다';
+          ? '분석을 시작할 수 있어요'
+          : '분석 전 확인이 필요해요';
 
   // readiness가 아직 로드되지 않은 시점(loading/catch)에는 부정 메시지 대신 안내 메시지를 보여준다.
   const description =
     phase === 'loading'
       ? '잠시만 기다려 주세요.'
       : phase === 'waitingOcr' || phase === 'analyzing'
-        ? '잠시만 기다려 주세요. 결과가 준비되면 자동으로 표시됩니다.'
+        ? '잠시만 기다려 주세요. 결과가 준비되면 자동으로 보여드릴게요.'
         : readiness
           ? getReadinessMessage(readiness)
           : null;

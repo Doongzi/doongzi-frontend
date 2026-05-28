@@ -1,5 +1,4 @@
 import { type ChangeEvent, type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import {
   analysisAPI,
   pollIssuanceUntilSettled,
@@ -8,6 +7,7 @@ import {
 import type { LegacyDocumentType } from '../../api/checklist';
 import type { AnalysisDocumentType, IssuanceTaskStatus } from '../../types/analysis';
 import ConfirmModal from './ConfirmModal';
+import DocumentModalShell from './DocumentModalShell';
 import InlineFeedback from './InlineFeedback';
 
 interface DocumentAnalysisModalProps {
@@ -15,10 +15,11 @@ interface DocumentAnalysisModalProps {
   onClose: () => void;
   docType: LegacyDocumentType;
   nestId?: string | null;
+  resetKey?: number;
   isIssuanceSummaryRefreshing?: boolean;
   currentIssuanceStatus?: IssuanceTaskStatus | null;
   currentTaskId?: string | null;
-  // 어떤 경로로든 발급된 성공 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
+  // 어떤 경로로든 발급된 SUCCESS 파일이 있는지 (SUCCESS 재사용 확인 모달 트리거)
   hasFile?: boolean;
   // 최신 SUCCESS 파일의 presigned 다운로드 URL (부모에서 전달)
   existingFileUrl?: string | null;
@@ -97,6 +98,7 @@ export default function DocumentAnalysisModal({
   onClose,
   docType,
   nestId = null,
+  resetKey = 0,
   isIssuanceSummaryRefreshing = false,
   currentIssuanceStatus = null,
   currentTaskId = null,
@@ -135,7 +137,7 @@ export default function DocumentAnalysisModal({
     !isIssuingDocument &&
     !!currentTaskId &&
     (currentIssuanceStatus === 'PENDING' || currentIssuanceStatus === 'PROCESSING');
-  // 세션 내 성공이 아직 없을 때만 "최신 task가 FAILED" 를 노출. (세션 내 재시도 성공하면 숨김)
+  // 세션 내 SUCCESS가 아직 없을 때만 최신 발급 task의 FAILED 상태를 노출한다.
   const showFailedLabel =
     canUseIssuanceSummary &&
     !showAsIssuing &&
@@ -188,7 +190,7 @@ export default function DocumentAnalysisModal({
     </>
   );
 
-  // 모달 재오픈 시 세션 상태 리셋 (SUCCESS는 리셋, FAILED는 props 기반으로 버튼 라벨에 유지)
+  // 모달 재오픈 또는 알림 기반 재진입 시 session 상태를 reset한다.
   useEffect(() => {
     if (!isOpen) return;
     issuanceRunRef.current += 1;
@@ -199,7 +201,7 @@ export default function DocumentAnalysisModal({
     setSessionSuccessUrl(null);
     setNotice(null);
     setPendingConfirm(null);
-  }, [isOpen]);
+  }, [isOpen, resetKey]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -308,7 +310,7 @@ export default function DocumentAnalysisModal({
 
       onIssuanceTaskCreated?.(request.task_id, request.status);
 
-      // force=false + LEDGER 캐시 히트 등으로 이미 SUCCESS 상태로 반환될 수 있음
+      // force=false + LEDGER cache hit 등으로 이미 SUCCESS 상태가 반환될 수 있다.
       if (request.status === 'SUCCESS') {
         const existingStatus = await analysisAPI.getIssuanceStatus(
           nestId, backendIssuanceType, request.task_id,
@@ -674,79 +676,4 @@ export default function DocumentAnalysisModal({
   );
 }
 
-function ModalShell({
-  title,
-  onClose,
-  children,
-}: {
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: '20px',
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: COLORS.bgCard,
-          borderRadius: '16px',
-          width: '100%',
-          maxWidth: '560px',
-          maxHeight: '90vh',
-          overflow: 'auto',
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-        }}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div
-          style={{
-            padding: '20px 24px',
-            borderBottom: `1px solid ${COLORS.border}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <h2
-            style={{
-              fontSize: '18px',
-              fontWeight: 700,
-              color: COLORS.textMain,
-              margin: 0,
-            }}
-          >
-            {title}
-          </h2>
-          <button
-            onClick={onClose}
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              border: 'none',
-              backgroundColor: COLORS.bgSub,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: COLORS.textSub,
-            }}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div style={{ padding: '24px' }}>{children}</div>
-      </div>
-    </div>
-  );
-}
+const ModalShell = DocumentModalShell;

@@ -27,6 +27,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
 
     const groupItem: ChecklistItem = {
       id: serverItem.id,
+      itemKey: serverItem.item_key,
       title: master.title,
       completed: mapStatusToCompleted(serverItem.status),
       whatIsIt: master.whatIsIt,
@@ -59,6 +60,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
     if (master.parentKey) {
       const subItem: ChecklistSubItem = {
         id: serverItem.id,
+        itemKey: serverItem.item_key,
         title: master.title,
         whatIsIt: master.whatIsIt,
         whyDoIt: master.whyDoIt,
@@ -80,6 +82,7 @@ const buildChecklistTabs = (serverItems: ChecklistStatusItem[]): ChecklistTab[] 
     } else {
       const item: ChecklistItem = {
         id: serverItem.id,
+        itemKey: serverItem.item_key,
         title: master.title,
         completed: mapStatusToCompleted(serverItem.status),
         whatIsIt: master.whatIsIt,
@@ -112,6 +115,7 @@ type UseServerChecklistResult = {
   toggleSubItem: (itemId: string, subItemId: string) => Promise<void>;
   markItemSuccess: (statusId: string) => Promise<void>;
   markItemSuccessByKey: (itemKey: string) => Promise<void>;
+  refreshChecklist: () => Promise<void>;
 };
 
 export default function useServerChecklist(nestId: string | null): UseServerChecklistResult {
@@ -143,6 +147,13 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
   }, [nestId]);
 
   const checklist = buildChecklistTabs(serverItems);
+
+  const refreshChecklist = useCallback(async () => {
+    if (!nestId) return;
+
+    const items = await nestsAPI.getChecklist(nestId);
+    setServerItems(items);
+  }, [nestId]);
 
   const applyUpdates = useCallback(
     (updates: Array<{ status_id: string; status: ChecklistStatusValue }>) => {
@@ -248,5 +259,6 @@ export default function useServerChecklist(nestId: string | null): UseServerChec
     toggleSubItem,
     markItemSuccess,
     markItemSuccessByKey,
+    refreshChecklist,
   };
 }

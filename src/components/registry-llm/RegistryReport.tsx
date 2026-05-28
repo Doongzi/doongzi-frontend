@@ -1217,7 +1217,7 @@ function HouseInfoSection({ record }: { record: RawRecord | null }) {
 }
 
 export default function RegistryReport({ report }: { report: LlmReportData }) {
-  const output: RegistryLlmReportOutput = report.output_report ?? {};
+  const output = (report.output_report ?? {}) as RegistryLlmReportOutput;
   const summary = isRecord(report.summary)
     ? report.summary
     : isRecord(output['종합평가'])
@@ -1232,7 +1232,7 @@ export default function RegistryReport({ report }: { report: LlmReportData }) {
         <InlineFeedback
           kind="error"
           icon
-          message="분석 결과를 불러왔지만 표시할 수 있는 항목이 없습니다. 잠시 후 다시 시도해 주세요."
+          message="분석 결과를 불러왔지만 보여드릴 내용이 없어요. 잠시 후 다시 시도해 주세요."
           size="lg"
         />
       </div>
@@ -1245,7 +1245,7 @@ export default function RegistryReport({ report }: { report: LlmReportData }) {
         <InlineFeedback
           kind="error"
           icon
-          message="등기부 유형을 자동으로 판별하지 못했습니다. OCR 섹션명에서 표제부를 인식하지 못한 경우라 원문 확인이 필요합니다."
+          message="등기부 유형을 자동으로 판별하지 못했어요. 원문을 확인해 주세요."
           size="lg"
         />
       ) : null}

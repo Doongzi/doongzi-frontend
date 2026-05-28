@@ -5,6 +5,7 @@ export type RiskGrade = 'low' | 'medium' | 'high';
 export type IssueSeverity = 'warning' | 'danger';
 export type AnalysisDocumentType = 'registry' | 'ledger';
 export type IssuanceTaskStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+export type RegistryChangeStatus = 'PENDING' | 'UNCHANGED' | 'CHANGED' | 'FAILED';
 export type ClauseTaskStatus = IssuanceTaskStatus;
 export type ClauseAnalysisStatus =
   | 'TOXIC_MANDATORY'
@@ -97,6 +98,51 @@ export interface ManualUploadCompleteData {
   status: IssuanceTaskStatus;
 }
 
+export type RegistryReissueReadinessReason =
+  | 'READY'
+  | 'NO_REGISTRY_FILE'
+  | 'NO_PREVIOUS_REPORT'
+  | 'OCR_NOT_READY'
+  | 'SOURCE_STATUS_NOT_FOUND'
+  | 'SOURCE_STATUS_NOT_ALLOWED'
+  | 'ACTIVE_REGISTRY_ISSUANCE_EXISTS';
+
+export interface RegistryReissueReadinessData {
+  can_reissue: boolean;
+  reason: RegistryReissueReadinessReason;
+  previous_file_id: string | null;
+  previous_report_id: string | null;
+  source_status_id: string | null;
+  source_item_key: string | null;
+  target_item_key: string | null;
+  active_task_id: string | null;
+}
+
+export interface RegistryReissueData {
+  task_id: string;
+  status: IssuanceTaskStatus;
+  change_status: RegistryChangeStatus | null;
+  source_status_id: string;
+  source_item_key: string;
+  target_item_key: string;
+}
+
+export interface RegistryReissueStatusData {
+  task_id: string;
+  issuance_status: IssuanceTaskStatus;
+  file_url: string | null;
+  error_code: string | null;
+  ocr_task_id: string | null;
+  ocr_status: IssuanceTaskStatus | null;
+  ocr_error_code: string | null;
+  change_status: RegistryChangeStatus | null;
+  previous_report_id: string | null;
+  source_status_id: string | null;
+  source_item_key: string | null;
+  target_item_key: string | null;
+  issued_at: string | null;
+}
+
 export interface ClauseTaskData {
   task_id: string;
   status: ClauseTaskStatus;
@@ -155,12 +201,90 @@ export interface RegistryLlmReportOutput extends RegistryLlmJsonRecord {
   집정보?: RegistryLlmJsonRecord | null;
 }
 
+export type LedgerRiskSeverity = 'SAFE' | 'CAUTION' | 'DANGER' | 'UNKNOWN';
+export type LedgerParseStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
+export type LedgerAnalysisReadinessReason =
+  | 'READY'
+  | 'NO_FILE'
+  | 'NO_PARSED_TEXT'
+  | 'PARSE_PENDING'
+  | 'PARSE_FAILED';
+
+export interface LedgerAnalysisReadinessData {
+  has_file: boolean;
+  file_id: string | null;
+  parse_status: LedgerParseStatus | null;
+  parse_error_code: string | null;
+  parse_warnings: string[];
+  can_analyze: boolean;
+  reason: LedgerAnalysisReadinessReason;
+  latest_report_id: string | null;
+  latest_report_created_at: string | null;
+}
+
+export interface LedgerRiskItem extends RegistryLlmJsonRecord {
+  code: string;
+  severity: LedgerRiskSeverity;
+  title: string;
+  message: string;
+  evidence_refs: string[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW' | string;
+  method: 'rule' | string;
+}
+
+export interface LedgerReportSummary extends RegistryLlmJsonRecord {
+  status: LedgerRiskSeverity;
+  title: string;
+  message: string;
+  primary_findings: string[];
+}
+
+export interface LedgerEvidenceSnippet extends RegistryLlmJsonRecord {
+  ref: string;
+  label: string;
+  text: string;
+}
+
+export interface LedgerReportEvidence extends RegistryLlmJsonRecord {
+  source_file_id: string;
+  evidence_refs: string[];
+  evidence_snippets: LedgerEvidenceSnippet[];
+}
+
+export interface LedgerAiCommentary extends RegistryLlmJsonRecord {
+  headline: string | null;
+  summary: string | null;
+  change_history_comment: string | null;
+  change_history_items: Array<{
+    date: string | null;
+    title: string | null;
+    summary: string | null;
+    checkpoint: string | null;
+    tone: 'SAFE' | 'CAUTION' | 'DANGER' | string;
+  }>;
+  contract_checkpoints: string[];
+  caution: string | null;
+}
+
+export interface LedgerReportOutput extends RegistryLlmJsonRecord {
+  document_info: {
+    document_type: '건축물대장' | string;
+    ledger_type: string | null;
+    detected_ledger_type: string | null;
+  };
+  summary: LedgerReportSummary;
+  facts: RegistryLlmJsonRecord;
+  risks: LedgerRiskItem[];
+  evidence: LedgerReportEvidence;
+  ai_commentary?: LedgerAiCommentary | null;
+}
+
 export interface LlmReportData {
   id: string;
   nest_id: string | null;
   file_id: string | null;
-  output_report: RegistryLlmReportOutput;
-  summary: RegistryLlmUserGuide | RegistryLlmJsonRecord | null;
+  output_report: RegistryLlmReportOutput | LedgerReportOutput;
+  summary: RegistryLlmUserGuide | LedgerReportSummary | RegistryLlmJsonRecord | null;
   ai_model: string;
   created_at: string;
 }
