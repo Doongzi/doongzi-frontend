@@ -670,7 +670,6 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
         zIndex: 1000,
         padding: '20px',
       }}
-      onClick={handleClose}
     >
       <div
         style={{

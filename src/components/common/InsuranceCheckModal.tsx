@@ -634,7 +634,6 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
         zIndex: 1000,
         padding: '20px',
       }}
-      onClick={handleClose}
     >
       <div
         style={{
