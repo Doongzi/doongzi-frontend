@@ -285,7 +285,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '소유권 변동을 모른 채 계약하게 될 수 있어요.',
     lockedMessage: '등기부등본 재발급이 완료되어야 재확인할 수 있어요.',
     buttons: [
-      { label: '등기부등본 분석하기', actionId: 'registry', type: 'primary' },
+      { label: '등기부등본 분석하기', actionId: 'registryLlm', type: 'primary' },
     ],
   },
 
@@ -456,7 +456,7 @@ export const CHECKLIST_MASTER: Record<string, ChecklistMasterItem> = {
       '팔거나, 이중계약을 맺지는 않았는지 확인해야 해요.',
     lockedMessage: '등기부등본 재발급이 완료되어야 재확인할 수 있어요.',
     buttons: [
-      { label: '등기부등본 분석하기', actionId: 'registry', type: 'primary' },
+      { label: '등기부등본 분석하기', actionId: 'registryLlm', type: 'primary' },
     ],
   },
 

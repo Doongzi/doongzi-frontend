@@ -3,6 +3,7 @@ import LandingPage from './pages/LandingPage';
 import ChecklistPage from './pages/ChecklistPage';
 import RegistryLlmReportPage from './pages/RegistryLlmReportPage';
 import LoginPage from './pages/LoginPage';
+import PasswordResetPage from './pages/PasswordResetPage';
 import SignupPage from './pages/SignupPage';
 import TermsPage from './pages/TermsPage';
 import KakaoCallbackPage from './pages/KakaoCallbackPage';
@@ -21,6 +22,7 @@ function AppContent() {
     <Routes>
       <Route path={routes.home} element={<LandingPage />} />
       <Route path={routes.login} element={<LoginPage />} />
+      <Route path={routes.passwordReset} element={<PasswordResetPage />} />
       <Route path={routes.signupTerms} element={<TermsPage />} />
       <Route path={routes.signup} element={<SignupPage />} />
       <Route path={routes.kakaoCallback} element={<KakaoCallbackPage />} />

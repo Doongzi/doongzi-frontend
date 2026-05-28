@@ -127,12 +127,40 @@ export interface ClauseTaskStatusData extends ClauseTaskData {
   analysis: ClauseAnalysisData | null;
 }
 
+export type RegistryLedgerType = '집합건물' | '일반건물' | '토지' | '미확정';
+export type RegistryLlmJsonRecord = Record<string, unknown>;
+
+export interface RegistryLlmUserGuide extends RegistryLlmJsonRecord {
+  계약판단?: string | null;
+  한줄요약?: string | null;
+  설명?: string | null;
+  위험등급?: string | null;
+  선순위채권합계?: number | string | null;
+  주의사항?: unknown[];
+  체크리스트?: unknown[];
+}
+
+export interface RegistryLlmReportOutput extends RegistryLlmJsonRecord {
+  등기부유형?: RegistryLedgerType | string | null;
+  유형판별실패사유?: string | null;
+  물건정보?: RegistryLlmJsonRecord | null;
+  소유권현황?: RegistryLlmJsonRecord | null;
+  권리부담?: RegistryLlmJsonRecord | null;
+  재무위험?: RegistryLlmJsonRecord | null;
+  위험도?: RegistryLlmJsonRecord | null;
+  사용자안내?: RegistryLlmUserGuide | null;
+  종합평가?: RegistryLlmUserGuide | null;
+  집주인정보?: RegistryLlmJsonRecord | null;
+  보증금관련분쟁이력?: RegistryLlmJsonRecord | null;
+  집정보?: RegistryLlmJsonRecord | null;
+}
+
 export interface LlmReportData {
   id: string;
   nest_id: string | null;
   file_id: string | null;
-  output_report: Record<string, unknown>;
-  summary: Record<string, unknown> | null;
+  output_report: RegistryLlmReportOutput;
+  summary: RegistryLlmUserGuide | RegistryLlmJsonRecord | null;
   ai_model: string;
   created_at: string;
 }

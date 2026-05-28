@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { nestsAPI } from '../api/nests';
 import ChecklistItemSection from '../components/checklist/ChecklistItemSection';
@@ -21,7 +21,7 @@ import InsuranceCheckModal from '../components/common/InsuranceCheckModal';
 import RiskAnalysisModal from '../components/common/RiskAnalysisModal';
 import NestDetailModal from '../components/nest/NestDetailModal';
 import { useNest } from '../context/NestContext';
-import type { IssuanceStatus } from '../types/profile';
+import type { IssuanceStatus, NestSummary } from '../types/profile';
 
 export default function ChecklistPage() {
   const { nestId } = useParams<{ nestId: string }>();
@@ -38,10 +38,32 @@ export default function ChecklistPage() {
   const [nestName, setNestName] = useState('');
   const [nestRegistryStatus, setNestRegistryStatus] = useState<IssuanceStatus | null>(null);
   const [nestLedgerStatus, setNestLedgerStatus] = useState<IssuanceStatus | null>(null);
+  const [nestRegistryTaskId, setNestRegistryTaskId] = useState<string | null>(null);
+  const [nestLedgerTaskId, setNestLedgerTaskId] = useState<string | null>(null);
   const [nestRegistryHasFile, setNestRegistryHasFile] = useState(false);
   const [nestLedgerHasFile, setNestLedgerHasFile] = useState(false);
   const [nestRegistryFileUrl, setNestRegistryFileUrl] = useState<string | null>(null);
   const [nestLedgerFileUrl, setNestLedgerFileUrl] = useState<string | null>(null);
+  const [isDocumentSummaryRefreshing, setIsDocumentSummaryRefreshing] = useState(false);
+  const documentIssuanceUpdateRef = useRef(0);
+
+  const applyNestSummary = useCallback((data: NestSummary) => {
+    setNestName(data.name);
+    setNestRegistryTaskId(data.latest_registry_task_id ?? null);
+    setNestLedgerTaskId(data.latest_ledger_task_id ?? null);
+    setNestRegistryStatus(data.latest_registry_status ?? null);
+    setNestLedgerStatus(data.latest_ledger_status ?? null);
+    setNestRegistryHasFile(data.has_registry_file ?? false);
+    setNestLedgerHasFile(data.has_ledger_file ?? false);
+    setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
+    setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
+  }, []);
+
+  const refreshNestSummary = useCallback(async () => {
+    if (!nestId) return;
+    const data = await nestsAPI.get(nestId);
+    applyNestSummary(data);
+  }, [applyNestSummary, nestId]);
 
   useEffect(() => {
     if (!nestId) return;
@@ -52,13 +74,7 @@ export default function ChecklistPage() {
       .then((data) => {
         if (cancelled) return;
 
-        setNestName(data.name);
-        setNestRegistryStatus(data.latest_registry_status ?? null);
-        setNestLedgerStatus(data.latest_ledger_status ?? null);
-        setNestRegistryHasFile(data.has_registry_file ?? false);
-        setNestLedgerHasFile(data.has_ledger_file ?? false);
-        setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
-        setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
+        applyNestSummary(data);
       })
       .catch(() => {});
 
@@ -82,6 +98,7 @@ export default function ChecklistPage() {
     toggleItem,
     toggleSubItem,
     markItemSuccess,
+    markItemSuccessByKey,
     isGroupCompleted,
     toggleExpand,
   } = useChecklistPageState({
@@ -107,38 +124,44 @@ export default function ChecklistPage() {
     setActionNotice,
   });
 
-  const [documentModalTaskId, setDocumentModalTaskId] = useState<string | null>(null);
-  const prevDocumentModalTypeRef = useRef(documentModalType);
-
-  if (prevDocumentModalTypeRef.current !== documentModalType) {
-    prevDocumentModalTypeRef.current = documentModalType;
-    if (documentModalTaskId !== null) {
-      setDocumentModalTaskId(null);
-    }
-  }
+  const documentModalFallbackItemKey =
+    documentModalType === DOCUMENT_MODAL_TYPES.registry
+      ? 'REGISTRY_ISSUE'
+      : documentModalType === DOCUMENT_MODAL_TYPES.building
+        ? 'BUILDING_ISSUE'
+        : null;
+  const currentDocumentModalTaskId =
+    documentModalType === DOCUMENT_MODAL_TYPES.registry
+      ? nestRegistryTaskId
+      : documentModalType === DOCUMENT_MODAL_TYPES.building
+        ? nestLedgerTaskId
+        : null;
 
   useEffect(() => {
-    if (isDocumentModalOpen || !nestId) return;
+    if (!isDocumentModalOpen || !nestId) return;
 
     let cancelled = false;
+    const updateVersion = documentIssuanceUpdateRef.current;
+    setIsDocumentSummaryRefreshing(true);
 
     nestsAPI.get(nestId)
       .then((data) => {
         if (cancelled) return;
+        if (documentIssuanceUpdateRef.current !== updateVersion) return;
 
-        setNestRegistryStatus(data.latest_registry_status ?? null);
-        setNestLedgerStatus(data.latest_ledger_status ?? null);
-        setNestRegistryHasFile(data.has_registry_file ?? false);
-        setNestLedgerHasFile(data.has_ledger_file ?? false);
-        setNestRegistryFileUrl(data.latest_registry_file_url ?? null);
-        setNestLedgerFileUrl(data.latest_ledger_file_url ?? null);
+        applyNestSummary(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setIsDocumentSummaryRefreshing(false);
+        }
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [isDocumentModalOpen, nestId]);
+  }, [applyNestSummary, documentModalType, isDocumentModalOpen, nestId]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const autoActionHandled = useRef(false);
@@ -208,6 +231,7 @@ export default function ChecklistPage() {
         onClose={closeDocumentModal}
         docType={documentModalType ?? DOCUMENT_MODAL_TYPES.registry}
         nestId={nestId ?? null}
+        isIssuanceSummaryRefreshing={isDocumentSummaryRefreshing}
         currentIssuanceStatus={
           documentModalType === DOCUMENT_MODAL_TYPES.registry
             ? nestRegistryStatus
@@ -229,12 +253,30 @@ export default function ChecklistPage() {
               ? nestLedgerFileUrl
               : null
         }
-        currentTaskId={documentModalTaskId}
-        onIssuanceTaskCreated={(taskId) => setDocumentModalTaskId(taskId)}
+        currentTaskId={currentDocumentModalTaskId}
+        onIssuanceTaskCreated={(taskId, status) => {
+          if (!documentModalType) return;
+          documentIssuanceUpdateRef.current += 1;
+          if (documentModalType === DOCUMENT_MODAL_TYPES.registry) {
+            setNestRegistryTaskId(taskId);
+            setNestRegistryStatus(status);
+          } else if (documentModalType === DOCUMENT_MODAL_TYPES.building) {
+            setNestLedgerTaskId(taskId);
+            setNestLedgerStatus(status);
+          }
+        }}
         onIssuanceComplete={
           documentModalSourceStatusId
-            ? () => markItemSuccess(documentModalSourceStatusId)
-            : undefined
+            ? () => {
+                markItemSuccess(documentModalSourceStatusId);
+                void refreshNestSummary();
+              }
+            : documentModalFallbackItemKey
+              ? () => {
+                  markItemSuccessByKey(documentModalFallbackItemKey);
+                  void refreshNestSummary();
+                }
+              : undefined
         }
       />
 
@@ -260,13 +302,7 @@ export default function ChecklistPage() {
         nestId={nestId ?? null}
         onClose={() => setIsNestDetailModalOpen(false)}
         onUpdated={(updated) => {
-          setNestName(updated.name);
-          setNestRegistryStatus(updated.latest_registry_status ?? null);
-          setNestLedgerStatus(updated.latest_ledger_status ?? null);
-          setNestRegistryHasFile(updated.has_registry_file ?? false);
-          setNestLedgerHasFile(updated.has_ledger_file ?? false);
-          setNestRegistryFileUrl(updated.latest_registry_file_url ?? null);
-          setNestLedgerFileUrl(updated.latest_ledger_file_url ?? null);
+          applyNestSummary(updated);
         }}
         onDeleted={() => {
           navigate('/nests');

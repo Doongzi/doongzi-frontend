@@ -45,6 +45,12 @@ type PagePhase =
   | 'success'
   | 'error';
 
+type AnalysisRunOptions = {
+  skipLatestReportCheck?: boolean;
+  infoMessage?: string;
+  successMessage?: string;
+};
+
 const pageStyle: CSSProperties = {
   minHeight: '100vh',
   backgroundColor: COLORS.bg,
@@ -113,6 +119,8 @@ export default function RegistryLlmReportPage() {
     try {
       const checklist = await nestsAPI.getChecklist(nestId);
       const sourceStatus = checklist.find((item) => item.id === statusId);
+      // 현재 LLM 분석 완료 API는 최초 분석 항목만 완료 처리한다.
+      // 재확인/최종확인은 별도 API가 붙기 전까지 같은 분석 화면을 쓰되 자동 체크하지 않는다.
       if (sourceStatus?.item_key !== 'REGISTRY_ANALYZE') return;
 
       await nestsAPI.toggleChecklistItem(nestId, statusId, 'SUCCESS');
@@ -164,13 +172,16 @@ export default function RegistryLlmReportPage() {
       });
   }, [nestId]);
 
-  const submitLlmAnalysis = async (runId: number) => {
+  const submitLlmAnalysis = async (
+    runId: number,
+    options: AnalysisRunOptions = {},
+  ) => {
     if (!nestId) return;
 
     setPhase('analyzing');
     setFeedback({
       kind: 'info',
-      message: '등기부 OCR 결과를 바탕으로 AI 분석을 진행하고 있습니다.',
+      message: options.infoMessage ?? '등기부 OCR 결과를 바탕으로 AI 분석을 진행하고 있습니다.',
     });
 
     const nextReport = await analysisAPI.analyzeRegistryWithLlm(nestId);
@@ -180,12 +191,12 @@ export default function RegistryLlmReportPage() {
     setPhase('success');
     setFeedback({
       kind: 'success',
-      message: '등기부등본 분석이 완료됐습니다.',
+      message: options.successMessage ?? '등기부등본 분석이 완료됐습니다.',
     });
     void markChecklistSuccessOnce();
   };
 
-  const handleStartAnalysis = async () => {
+  const runAnalysis = async (options: AnalysisRunOptions = {}) => {
     if (!nestId) return;
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
@@ -197,14 +208,16 @@ export default function RegistryLlmReportPage() {
     setFeedback(null);
 
     try {
-      const latestReport = await analysisAPI.getLatestRegistryLlmReport(nestId);
-      if (runRef.current !== runId) return;
+      if (!options.skipLatestReportCheck) {
+        const latestReport = await analysisAPI.getLatestRegistryLlmReport(nestId);
+        if (runRef.current !== runId) return;
 
-      if (latestReport) {
-        setReport(latestReport);
-        setPhase('success');
-        void markChecklistSuccessOnce();
-        return;
+        if (latestReport) {
+          setReport(latestReport);
+          setPhase('success');
+          void markChecklistSuccessOnce();
+          return;
+        }
       }
 
       const latestReadiness = await analysisAPI.getRegistryLlmReadiness(nestId);
@@ -212,7 +225,7 @@ export default function RegistryLlmReportPage() {
       setReadiness(latestReadiness);
 
       if (latestReadiness.can_analyze) {
-        await submitLlmAnalysis(runId);
+        await submitLlmAnalysis(runId, options);
         return;
       }
 
@@ -266,11 +279,11 @@ export default function RegistryLlmReportPage() {
           return;
         }
 
-        await submitLlmAnalysis(runId);
+        await submitLlmAnalysis(runId, options);
         return;
       }
 
-      setPhase('idle');
+      setPhase(report ? 'success' : 'idle');
       setFeedback({
         kind: 'error',
         message: getReadinessMessage(latestReadiness),
@@ -280,7 +293,7 @@ export default function RegistryLlmReportPage() {
 
       const status = error?.response?.status as number | undefined;
       const serverMessage = error?.response?.data?.message as string | undefined;
-      setPhase('idle');
+      setPhase(report ? 'success' : 'idle');
       setFeedback({
         kind: 'error',
         message:
@@ -293,6 +306,18 @@ export default function RegistryLlmReportPage() {
     } finally {
       isSubmittingRef.current = false;
     }
+  };
+
+  const handleStartAnalysis = () => {
+    void runAnalysis();
+  };
+
+  const handleReanalyze = () => {
+    void runAnalysis({
+      skipLatestReportCheck: true,
+      infoMessage: '등기부 OCR 결과로 AI 분석을 다시 실행하고 있습니다.',
+      successMessage: '등기부등본 재분석이 완료됐습니다.',
+    });
   };
 
   const isBusy = phase === 'loading' || phase === 'waitingOcr' || phase === 'analyzing';
@@ -383,8 +408,35 @@ export default function RegistryLlmReportPage() {
               </p>
             </div>
             {report ? (
-              <div style={{ fontSize: 13, color: COLORS.textSub, lineHeight: 1.7 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  gap: 8,
+                  fontSize: 13,
+                  color: COLORS.textSub,
+                  lineHeight: 1.7,
+                }}
+              >
                 <div>생성 시각: {formatDateTime(report.created_at)}</div>
+                <button
+                  type="button"
+                  onClick={handleReanalyze}
+                  disabled={isBusy}
+                  style={{
+                    ...buttonBaseStyle,
+                    minHeight: 36,
+                    padding: '0 12px',
+                    backgroundColor: isBusy ? COLORS.border : COLORS.mutedBg,
+                    border: `1px solid ${COLORS.border}`,
+                    color: isBusy ? COLORS.textSub : COLORS.primaryDark,
+                    cursor: isBusy ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  {isBusy ? '분석 중' : '다시 분석'}
+                </button>
               </div>
             ) : null}
           </div>
@@ -402,10 +454,12 @@ export default function RegistryLlmReportPage() {
               {showRecoveryButton ? (
                 <button
                   type="button"
-                  onClick={() => navigate(nestId ? nestChecklistPath(nestId) : '/nests')}
+                  onClick={() =>
+                    navigate(nestId ? `${nestChecklistPath(nestId)}?action=registryIssue` : '/nests')
+                  }
                   style={{ ...buttonBaseStyle, backgroundColor: COLORS.primary, color: COLORS.white }}
                 >
-                  등기부 발급/업로드 항목으로 이동
+                  등본 발급/업로드 하러 가기
                 </button>
               ) : (
                 <button
