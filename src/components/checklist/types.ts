@@ -13,6 +13,7 @@ export type ChecklistActionId =
   | 'registryChangeIssue'
   | 'registryLlm'
   | 'registry'
+  | 'ledgerAnalyze'
   | 'building'
   | 'contractAnalyze';
 

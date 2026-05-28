@@ -6,6 +6,7 @@ import type {
   ClauseTaskStatusData,
   IssuanceData,
   IssuanceStatusData,
+  LedgerAnalysisReadinessData,
   LlmReportData,
   ManualUploadCompleteData,
   ManualUploadPresignData,
@@ -60,8 +61,19 @@ export type OcrPollOptions = {
   onStatus?: (status: OcrStatusData) => void;
 };
 
+export type LedgerReadinessPollOptions = {
+  intervalMs?: number;
+  maxAttempts?: number;
+  shouldContinue?: () => boolean;
+  onStatus?: (status: LedgerAnalysisReadinessData) => void;
+};
+
 export type RegistryLlmAnalyzeOptions = {
   reissueTaskId?: string | null;
+  sourceStatusId?: string | null;
+};
+
+export type LedgerAnalyzeOptions = {
   sourceStatusId?: string | null;
 };
 
@@ -180,6 +192,16 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
+  getLedgerAnalysisReadiness: async (
+    nestId: string,
+  ): Promise<LedgerAnalysisReadinessData> => {
+    const response = await apiClient.get<ApiEnvelope<LedgerAnalysisReadinessData>>(
+      `/nests/${nestId}/analysis/ledger/readiness`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
   getRegistryReissueReadiness: async (
     nestId: string,
     sourceStatusId: string,
@@ -268,9 +290,32 @@ export const analysisAPI = {
     return unwrapResponseData(response.data);
   },
 
+  analyzeLedger: async (
+    nestId: string,
+    options: LedgerAnalyzeOptions = {},
+  ): Promise<LlmReportData> => {
+    const body = {
+      ...(options.sourceStatusId ? { source_status_id: options.sourceStatusId } : {}),
+    };
+    const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/analysis/ledger`,
+      Object.keys(body).length > 0 ? body : undefined,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
   getLatestRegistryLlmReport: async (nestId: string): Promise<LlmReportData | null> => {
     const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/reports/registry-llm/latest`,
+    );
+
+    return unwrapNullableResponseData(response.data);
+  },
+
+  getLatestLedgerReport: async (nestId: string): Promise<LlmReportData | null> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/ledger/latest`,
     );
 
     return unwrapNullableResponseData(response.data);
@@ -282,6 +327,17 @@ export const analysisAPI = {
   ): Promise<LlmReportData> => {
     const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/reports/registry-llm/${reportId}`,
+    );
+
+    return unwrapResponseData(response.data);
+  },
+
+  getLedgerReport: async (
+    nestId: string,
+    reportId: string,
+  ): Promise<LlmReportData> => {
+    const response = await apiClient.get<ApiEnvelope<LlmReportData>>(
+      `/nests/${nestId}/reports/ledger/${reportId}`,
     );
 
     return unwrapResponseData(response.data);
@@ -376,6 +432,31 @@ export const pollRegistryOcrUntilSettled = async (
 
     if (status.status === 'SUCCESS' || status.status === 'FAILED') {
       return status;
+    }
+
+    await wait(intervalMs);
+  }
+
+  return null;
+};
+
+export const pollLedgerReadinessUntilSettled = async (
+  nestId: string,
+  options: LedgerReadinessPollOptions = {},
+): Promise<LedgerAnalysisReadinessData | null> => {
+  const intervalMs = options.intervalMs ?? 5_000;
+  const maxAttempts = options.maxAttempts ?? 36;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (options.shouldContinue && !options.shouldContinue()) {
+      return null;
+    }
+
+    const readiness = await analysisAPI.getLedgerAnalysisReadiness(nestId);
+    options.onStatus?.(readiness);
+
+    if (readiness.reason !== 'PARSE_PENDING') {
+      return readiness;
     }
 
     await wait(intervalMs);

@@ -7,6 +7,7 @@ export type ResolvedChecklistAction =
   | { kind: 'risk' }
   | { kind: 'clauseAnalyze' }
   | { kind: 'registryLlm' }
+  | { kind: 'ledgerAnalyze' }
   | { kind: 'registryChangeIssue' }
   | { kind: 'document'; docType: DocumentModalType }
   | { kind: 'pending'; label: string };
@@ -32,6 +33,8 @@ export const resolveChecklistAction = (
       return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.registry };
     case 'building':
       return { kind: 'document', docType: DOCUMENT_MODAL_TYPES.building };
+    case 'ledgerAnalyze':
+      return { kind: 'ledgerAnalyze' };
     case 'contractAnalyze':
       return { kind: 'clauseAnalyze' };
     default:
