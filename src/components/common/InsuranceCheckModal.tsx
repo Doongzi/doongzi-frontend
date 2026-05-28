@@ -81,27 +81,14 @@ const StatusIcon = ({ status, size = 18 }: { status: InsuranceStatus; size?: num
 const isInsuranceStatus = (value: unknown): value is InsuranceStatus =>
   value === 'ELIGIBLE' || value === 'INELIGIBLE' || value === 'PENDING';
 
-const reportToAnalysisData = (report: InsuranceReportData): InsuranceAnalysisData => ({
-  status: report.eligible ? 'ELIGIBLE' : 'INELIGIBLE',
-  eligible: report.eligible,
-  ineligible_reasons: report.ineligible_reasons,
-  warnings: report.is_stale
-    ? ['이전 판정 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
-    : [],
-  analysis: {
-    deposit: 0,
-    estimated_price: null,
-    region: '',
-    deposit_limit: 0,
-    prior_lien_total: 0,
-    prior_lien_ratio: null,
-    collateral_ratio: null,
-    is_violation_building: null,
-    has_ocr_data: false,
-    has_rights_infringement: false,
-    rights_infringement_details: [],
-  },
-});
+/**
+ * 신규 분석(POST /analysis/insurance)은 상세 분석값(analysis)을 담은 InsuranceAnalysisData를,
+ * 저장 결과 복원(GET /analysis/insurance)은 상세값이 없는 InsuranceReportData를 반환한다.
+ * 상세값을 0으로 채우지 않고 판별 유니온으로 구분해, 복원 결과에는 상세 블록을 표시하지 않는다.
+ */
+type InsuranceResult =
+  | { source: 'analysis'; data: InsuranceAnalysisData }
+  | { source: 'report'; data: InsuranceReportData };
 
 const REASON_TITLE: Record<InsuranceIneligibleCode, string> = {
   DEPOSIT_LIMIT_EXCEEDED: '전세보증금 한도 초과',
@@ -151,7 +138,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
   const [seniorInput, setSeniorInput] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [result, setResult] = useState<InsuranceAnalysisData | null>(null);
+  const [result, setResult] = useState<InsuranceResult | null>(null);
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -183,7 +170,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
 
         if (reportRes.status === 'fulfilled' && reportRes.value) {
           const report = reportRes.value;
-          setResult(reportToAnalysisData(report));
+          setResult({ source: 'report', data: report });
           setNotice({
             kind: 'info',
             message: report.is_stale
@@ -251,7 +238,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
         return;
       }
 
-      setResult(data);
+      setResult({ source: 'analysis', data });
       setNotice({
         kind: 'success',
         message: '보증보험 가입 가능 여부 분석이 완료되었습니다.',
@@ -433,7 +420,17 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
 
   const renderResult = () => {
     if (!result) return null;
-    const { status, ineligible_reasons, warnings, analysis } = result;
+    const status: InsuranceStatus = result.source === 'analysis'
+      ? result.data.status
+      : result.data.eligible ? 'ELIGIBLE' : 'INELIGIBLE';
+    const ineligible_reasons = result.data.ineligible_reasons;
+    const warnings = result.source === 'analysis'
+      ? result.data.warnings
+      : result.data.is_stale
+        ? ['이전 판정 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+        : [];
+    // 상세 분석값(analysis)은 신규 분석에만 존재. 복원 결과면 null → 상세 블록 대신 안내 문구.
+    const analysis = result.source === 'analysis' ? result.data.analysis : null;
     const statusColor = STATUS_COLOR[status];
 
     return (
@@ -548,6 +545,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
           </div>
         ) : null}
 
+        {analysis ? (
         <div
           style={{
             padding: '14px 16px',
@@ -616,6 +614,20 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
             </li>
           </ul>
         </div>
+        ) : (
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: '8px',
+              backgroundColor: COLORS.bgCard,
+              fontSize: '12.5px',
+              color: COLORS.textSub,
+              lineHeight: 1.6,
+            }}
+          >
+            저장된 판정 결과예요. 보증금·한도·선순위채권 등 상세 분석 수치는 다시 분석하면 확인할 수 있어요.
+          </div>
+        )}
       </div>
     );
   };

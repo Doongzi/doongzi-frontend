@@ -86,27 +86,14 @@ const RiskLevelIcon = ({ level, size = 24 }: { level: RiskLevel; size?: number }
 const isRiskLevel = (value: unknown): value is RiskLevel =>
   value === 'SAFE' || value === 'CAUTION' || value === 'DANGER' || value === 'CRITICAL';
 
-const reportToAnalysisData = (report: RiskReportData): RiskAnalysisData => ({
-  inputs: {
-    deposit: report.deposit,
-    exclusive_area: null,
-    estimated_price: report.estimated_price,
-    price_source: report.price_source,
-    price_rank: 0,
-    senior_claim_amount: null,
-  },
-  risk_ratio: 0,
-  gap_ratio: report.gap_ratio,
-  risk_level: report.risk_level,
-  risk_description: report.risk_description ?? '',
-  insurance_eligible: report.insurance_eligible,
-  insurance_ineligible_reasons: report.insurance_ineligible_reasons,
-  warnings: report.is_stale
-    ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
-    : [],
-  threshold: null,
-  formula: '(선순위채권 + 보증금) / 시세',
-});
+/**
+ * 신규 분석(POST /analysis/risk)은 상세 입력값까지 담은 RiskAnalysisData를,
+ * 저장 결과 복원(GET /analysis/risk)은 상세값이 없는 RiskReportData를 반환한다.
+ * 두 출처를 더미 0/null로 합치지 않고 판별 유니온으로 구분해 렌더한다.
+ */
+type RiskResult =
+  | { source: 'analysis'; data: RiskAnalysisData }
+  | { source: 'report'; data: RiskReportData };
 
 const formatWonAsManwon = (won: number): string => {
   if (!Number.isFinite(won)) return '-';
@@ -145,7 +132,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
   const [seniorInput, setSeniorInput] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [result, setResult] = useState<RiskAnalysisData | null>(null);
+  const [result, setResult] = useState<RiskResult | null>(null);
 
   useEffect(() => {
     if (!isOpen || !nestId) {
@@ -178,7 +165,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
         if (reportRes.status === 'fulfilled' && reportRes.value) {
           const report = reportRes.value;
           if (!isRiskLevel(report.risk_level)) return;
-          setResult(reportToAnalysisData(report));
+          setResult({ source: 'report', data: report });
           setNotice({
             kind: 'info',
             message: report.is_stale
@@ -246,7 +233,7 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
         return;
       }
 
-      setResult(data);
+      setResult({ source: 'analysis', data });
       setNotice({
         kind: 'success',
         message: '위험도 분석이 완료되었습니다.',
@@ -393,7 +380,22 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
 
   const renderResult = () => {
     if (!result) return null;
-    const { inputs, gap_ratio, risk_level, risk_description, threshold, warnings, insurance_eligible, insurance_ineligible_reasons } = result;
+
+    const gap_ratio = result.data.gap_ratio;
+    const risk_level = result.data.risk_level;
+    const risk_description = result.data.risk_description ?? '';
+    const insurance_eligible = result.data.insurance_eligible;
+    const insurance_ineligible_reasons = result.data.insurance_ineligible_reasons;
+    // 상세 입력값(rank·선순위·역산기준)은 신규 분석에만 존재한다. 복원 결과면 null.
+    const inputs = result.source === 'analysis' ? result.data.inputs : null;
+    const threshold = result.source === 'analysis' ? result.data.threshold : null;
+    const warnings = result.source === 'analysis'
+      ? result.data.warnings
+      : result.data.is_stale
+        ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+        : [];
+    const estimatedPrice = result.source === 'analysis' ? result.data.inputs.estimated_price : result.data.estimated_price;
+    const deposit = result.source === 'analysis' ? result.data.inputs.deposit : result.data.deposit;
     const levelColor = RISK_LEVEL_COLOR[risk_level];
 
     return (
@@ -486,28 +488,30 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
           ))}
         </div>
 
-        <div
-          style={{
-            padding: '14px 16px',
-            borderRadius: '8px',
-            backgroundColor: COLORS.bgCard,
-            marginBottom: '12px',
-          }}
-        >
-          <h4
+        {risk_description ? (
+          <div
             style={{
-              margin: '0 0 8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              color: COLORS.textMain,
+              padding: '14px 16px',
+              borderRadius: '8px',
+              backgroundColor: COLORS.bgCard,
+              marginBottom: '12px',
             }}
           >
-            판정 근거
-          </h4>
-          <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: COLORS.textMain, whiteSpace: 'pre-line' }}>
-            {risk_description}
-          </p>
-        </div>
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: COLORS.textMain,
+              }}
+            >
+              판정 근거
+            </h4>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: COLORS.textMain, whiteSpace: 'pre-line' }}>
+              {risk_description}
+            </p>
+          </div>
+        ) : null}
 
         <div
           style={{
@@ -529,13 +533,13 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
           </h4>
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '12.5px', lineHeight: 1.7, color: COLORS.textSub }}>
             <li>
-              추정 시세: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.estimated_price)}</strong>
-              <span style={{ marginLeft: '6px' }}>{`(rank ${inputs.price_rank})`}</span>
+              추정 시세: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(estimatedPrice)}</strong>
+              {inputs ? <span style={{ marginLeft: '6px' }}>{`(rank ${inputs.price_rank})`}</span> : null}
             </li>
             <li>
-              보증금: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.deposit)}</strong>
+              보증금: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(deposit)}</strong>
             </li>
-            {inputs.senior_claim_amount != null ? (
+            {inputs && inputs.senior_claim_amount != null ? (
               <li>
                 선순위채권(입력): <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.senior_claim_amount)}</strong>
               </li>
