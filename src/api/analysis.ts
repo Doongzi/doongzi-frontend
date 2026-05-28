@@ -75,7 +75,6 @@ export type RegistryLlmAnalyzeOptions = {
 
 export type LedgerAnalyzeOptions = {
   sourceStatusId?: string | null;
-  useLlm?: boolean;
 };
 
 export type RegistryReissuePollOptions = {
@@ -297,7 +296,6 @@ export const analysisAPI = {
   ): Promise<LlmReportData> => {
     const body = {
       ...(options.sourceStatusId ? { source_status_id: options.sourceStatusId } : {}),
-      ...(options.useLlm ? { use_llm: true } : {}),
     };
     const response = await apiClient.post<ApiEnvelope<LlmReportData>>(
       `/nests/${nestId}/analysis/ledger`,

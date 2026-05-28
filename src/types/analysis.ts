@@ -251,19 +251,32 @@ export interface LedgerReportEvidence extends RegistryLlmJsonRecord {
   evidence_snippets: LedgerEvidenceSnippet[];
 }
 
+export interface LedgerAiCommentary extends RegistryLlmJsonRecord {
+  headline: string | null;
+  summary: string | null;
+  change_history_comment: string | null;
+  change_history_items: Array<{
+    date: string | null;
+    title: string | null;
+    summary: string | null;
+    checkpoint: string | null;
+    tone: 'SAFE' | 'CAUTION' | 'DANGER' | string;
+  }>;
+  contract_checkpoints: string[];
+  caution: string | null;
+}
+
 export interface LedgerReportOutput extends RegistryLlmJsonRecord {
   document_info: {
     document_type: '건축물대장' | string;
     ledger_type: string | null;
     detected_ledger_type: string | null;
-    analysis_basis: 'pdfplumber' | string;
-    rule_based: boolean;
-    llm_used: boolean;
   };
   summary: LedgerReportSummary;
   facts: RegistryLlmJsonRecord;
   risks: LedgerRiskItem[];
   evidence: LedgerReportEvidence;
+  ai_commentary?: LedgerAiCommentary | null;
 }
 
 export interface LlmReportData {

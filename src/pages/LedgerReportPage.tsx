@@ -3,19 +3,23 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowLeft,
+  Building2,
   CheckCircle2,
   Clock,
   FileSearch,
+  ListChecks,
+  MapPin,
   Play,
   RefreshCw,
   ShieldAlert,
+  UserRound,
 } from 'lucide-react';
 import {
   analysisAPI,
@@ -60,6 +64,15 @@ type PagePhase =
   | 'success'
   | 'error';
 
+type JsonRecord = Record<string, unknown>;
+
+type InfoItem = {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  tone?: LedgerRiskSeverity;
+};
+
 const pageStyle: CSSProperties = {
   minHeight: '100vh',
   backgroundColor: COLORS.bg,
@@ -93,11 +106,112 @@ const buttonBaseStyle: CSSProperties = {
   cursor: 'pointer',
 };
 
+const sectionTitleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: 20,
+  letterSpacing: 0,
+};
+
+const sectionDescriptionStyle: CSSProperties = {
+  margin: '4px 0 0',
+  color: COLORS.textSub,
+  fontSize: 13,
+  lineHeight: 1.55,
+};
+
+const sectionHeaderRowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  justifyContent: 'space-between',
+  gap: 14,
+  marginBottom: 16,
+};
+
+const sectionHeadingWithIconStyle: CSSProperties = {
+  display: 'flex',
+  gap: 10,
+  alignItems: 'center',
+};
+
+const infoGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+  gap: 12,
+};
+
+const sectionStackStyle: CSSProperties = {
+  display: 'grid',
+  gap: 16,
+};
+
+const fieldCardStyle: CSSProperties = {
+  border: `1px solid ${COLORS.border}`,
+  borderRadius: 8,
+  padding: 16,
+  minHeight: 78,
+  display: 'grid',
+  alignContent: 'start',
+  gap: 7,
+  backgroundColor: COLORS.card,
+};
+
+const detailRowGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+  gap: '12px 20px',
+};
+
+const detailCellStyle: CSSProperties = {
+  display: 'grid',
+  gap: 5,
+  minWidth: 0,
+};
+
+const mutedPillStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '4px 9px',
+  borderRadius: 999,
+  backgroundColor: COLORS.cardSoft,
+  color: COLORS.textMain,
+  fontSize: 12,
+  fontWeight: 800,
+  lineHeight: 1.2,
+};
+
+const tooltipStyle: CSSProperties = {
+  position: 'absolute',
+  left: 0,
+  bottom: 'calc(100% + 8px)',
+  zIndex: 20,
+  width: 'min(420px, calc(100vw - 64px))',
+  padding: '14px 16px',
+  borderRadius: RADII.md,
+  border: `1px solid ${COLORS.border}`,
+  backgroundColor: COLORS.card,
+  boxShadow: SHADOWS.card,
+  color: COLORS.textMain,
+  fontSize: 15,
+  fontWeight: 700,
+  lineHeight: 1.7,
+  pointerEvents: 'none',
+};
+
 const severityTone: Record<LedgerRiskSeverity, { label: string; color: string; bg: string }> = {
   SAFE: { label: '안전', color: '#256d3d', bg: '#e9f7ee' },
   CAUTION: { label: '주의', color: '#8a5a00', bg: '#fff3cf' },
   DANGER: { label: '위험', color: '#b42318', bg: '#fee4df' },
   UNKNOWN: { label: '확인필요', color: COLORS.textSub, bg: '#f1f3f5' },
+};
+
+const asLedgerSeverity = (value: unknown): LedgerRiskSeverity | null => {
+  if (value === 'INFO') {
+    return 'SAFE';
+  }
+  if (value === 'SAFE' || value === 'CAUTION' || value === 'DANGER' || value === 'UNKNOWN') {
+    return value;
+  }
+  return null;
 };
 
 const isLedgerReportOutput = (value: unknown): value is LedgerReportOutput => {
@@ -111,6 +225,210 @@ const isLedgerReportOutput = (value: unknown): value is LedgerReportOutput => {
       Array.isArray(output.evidence.evidence_snippets),
   );
 };
+
+const isRecord = (value: unknown): value is JsonRecord =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const asText = (value: unknown): string | null => {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || null;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return null;
+};
+
+const asNumber = (value: unknown): number | null => {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Number(value.replaceAll(',', ''));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+};
+
+const getRecord = (record: JsonRecord | undefined, key: string): JsonRecord | null => {
+  const value = record?.[key];
+  return isRecord(value) ? value : null;
+};
+
+const getList = (record: JsonRecord | undefined, key: string): JsonRecord[] => {
+  const value = record?.[key];
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+};
+
+const getText = (record: JsonRecord | undefined | null, key: string): string | null =>
+  record ? asText(record[key]) : null;
+
+const formatLedgerType = (value: unknown) => {
+  const type = asText(value);
+  switch (type) {
+    case 'EXCLUSIVE':
+      return '전유부';
+    case 'TITLE':
+      return '표제부';
+    case 'GENERAL':
+      return '일반건축물';
+    case 'MULTI_FAMILY':
+      return '다가구';
+    case 'SUMMARY_TITLE':
+      return '총괄표제부';
+    case 'DORMITORY':
+      return '임대형기숙사';
+    default:
+      return type ?? '확인 필요';
+  }
+};
+
+const formatArea = (value: unknown) => {
+  const number = asNumber(value);
+  return number === null ? null : `${number.toLocaleString('ko-KR')}㎡`;
+};
+
+const visibleValue = (value: ReactNode) =>
+  value === null || value === undefined || value === '' ? '확인 필요' : value;
+
+const normalizeDigits = (value: string | null) => value?.replace(/\D/g, '') ?? null;
+
+const compactText = (value: string) => value.replace(/[\s,.()]+/g, '');
+
+const isChangeHeaderText = (value: string | null) => {
+  if (!value) return true;
+  const compact = compactText(value);
+  return [
+    '성명명칭변동일자',
+    '변동원인',
+    '변동사항',
+    '변동일변동내용및원인',
+    '변동일변동내용민원인',
+    '변동내용및원인',
+  ].some((header) => compact === header || compact.includes(header));
+};
+
+const getMeaningfulChanges = (facts: JsonRecord) =>
+  getList(facts, 'changes').filter((change) => {
+    const changedAt = getText(change, 'changed_at');
+    const content = getText(change, 'content') ?? getText(change, 'raw');
+    return Boolean(changedAt && content && !isChangeHeaderText(content));
+  });
+
+const formatViolationStatus = (risk: LedgerReportOutput['risks'][number] | undefined) => {
+  if (!risk) return '확인 필요';
+  if (risk.severity === 'SAFE') return '위반 없음';
+  if (risk.severity === 'DANGER') return '위반 의심';
+  return '확인 필요';
+};
+
+function StatusBadge({ severity }: { severity: LedgerRiskSeverity }) {
+  const tone = severityTone[severity];
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '4px 10px',
+        borderRadius: 999,
+        backgroundColor: tone.bg,
+        color: tone.color,
+        fontSize: 12,
+        fontWeight: 800,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {tone.label}
+    </span>
+  );
+}
+
+function SectionHeader({
+  icon,
+  title,
+  description,
+  meta,
+}: {
+  icon: ReactNode;
+  title: string;
+  description?: string;
+  meta?: ReactNode;
+}) {
+  return (
+    <div style={sectionHeaderRowStyle}>
+      <div>
+        <div style={sectionHeadingWithIconStyle}>
+          {icon}
+          <h2 style={sectionTitleStyle}>{title}</h2>
+        </div>
+        {description ? (
+          <p style={sectionDescriptionStyle}>{description}</p>
+        ) : null}
+      </div>
+      {meta}
+    </div>
+  );
+}
+
+function InfoCard({ item }: { item: InfoItem }) {
+  const tooltipId = useId();
+  const [showTooltip, setShowTooltip] = useState(false);
+  const severity = asLedgerSeverity(item.tone);
+  const tone = severity ? severityTone[severity] : null;
+  const isAttentionTone = severity === 'CAUTION' || severity === 'DANGER';
+  const hasHint = Boolean(item.hint);
+  return (
+    <div
+      style={{ position: 'relative', minWidth: 0 }}
+      onMouseEnter={() => setShowTooltip(hasHint)}
+      onMouseLeave={() => setShowTooltip(false)}
+    >
+      <div
+        role="group"
+        tabIndex={hasHint ? 0 : undefined}
+        aria-describedby={showTooltip && item.hint ? tooltipId : undefined}
+        onFocus={() => setShowTooltip(hasHint)}
+        onBlur={() => setShowTooltip(false)}
+        style={{
+          ...fieldCardStyle,
+          borderColor: isAttentionTone && tone ? tone.color : COLORS.border,
+          borderLeft: isAttentionTone && tone ? `3px solid ${tone.color}` : `1px solid ${COLORS.border}`,
+          backgroundColor: COLORS.card,
+          cursor: hasHint ? 'help' : 'default',
+          outline: 'none',
+          minHeight: 76,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ color: COLORS.textSub, fontSize: 13, fontWeight: 700 }}>
+            {item.label}
+          </span>
+          {isAttentionTone && severity ? <StatusBadge severity={severity} /> : null}
+        </div>
+        <strong style={{ fontSize: 17, lineHeight: 1.42, wordBreak: 'keep-all' }}>
+          {visibleValue(item.value)}
+        </strong>
+      </div>
+      {showTooltip && item.hint ? (
+        <div id={tooltipId} role="tooltip" style={tooltipStyle}>
+          {item.hint}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DetailCell({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div style={detailCellStyle}>
+      <span style={{ color: COLORS.textSub, fontSize: 13, fontWeight: 700 }}>
+        {label}
+      </span>
+      <strong style={{ fontSize: 16, lineHeight: 1.55, wordBreak: 'keep-all' }}>
+        {visibleValue(value)}
+      </strong>
+    </div>
+  );
+}
 
 const readinessMessage = (readiness: LedgerAnalysisReadinessData | null) => {
   if (!readiness) return '건축물대장 분석 준비 상태를 확인하고 있어요.';
@@ -129,6 +447,328 @@ const readinessMessage = (readiness: LedgerAnalysisReadinessData | null) => {
       return '건축물대장 분석 준비 상태를 확인하고 있어요.';
   }
 };
+
+function SummaryPanel({
+  summary,
+  commentary,
+}: {
+  summary: LedgerReportOutput['summary'];
+  commentary?: LedgerReportOutput['ai_commentary'];
+}) {
+  const tone = severityTone[summary.status];
+  const headline = commentary?.headline ?? summary.title;
+  const description = commentary?.summary ?? summary.message;
+  return (
+    <section
+      style={{
+        ...panelStyle,
+        position: 'relative',
+        padding: '30px 34px 32px 40px',
+        overflow: 'hidden',
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width: 6,
+          backgroundColor: tone.color,
+        }}
+      />
+      <div style={{ display: 'grid', gap: 18 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <StatusBadge severity={summary.status} />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gap: 12, maxWidth: 1180 }}>
+          <h2 style={{ margin: 0, fontSize: 28, fontWeight: 900, letterSpacing: 0, lineHeight: 1.35 }}>
+            {headline}
+          </h2>
+          <p style={{ margin: 0, color: COLORS.textMain, fontSize: 16, lineHeight: 1.85 }}>
+            {description}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DocumentInfoSection({ output }: { output: LedgerReportOutput }) {
+  const facts = output.facts;
+  const identity = getRecord(facts, 'identity');
+  const unit = getRecord(facts, 'unit');
+  const title = getRecord(facts, 'title');
+  const owners = getList(facts, 'owners');
+  const changes = getMeaningfulChanges(facts);
+
+  const requestedDetail = getText(unit, 'requested_detail');
+  const ledgerHo = getText(unit, 'ho') ?? getText(identity, 'unit_name');
+  const requestedHoDigits = normalizeDigits(requestedDetail);
+  const ledgerHoDigits = normalizeDigits(ledgerHo);
+  const mainUse = getText(unit, 'main_use') ?? getText(title, 'main_use');
+  const structure = getText(unit, 'structure') ?? getText(title, 'structure');
+  const violationRisk = output.risks.find((risk) => risk.code === 'ACTIVE_VIOLATION');
+  const useRisk = output.risks.find((risk) => risk.code === 'NON_RESIDENTIAL_USE');
+
+  const comparisonItems: InfoItem[] = [
+    {
+      label: '대장 종류',
+      value: formatLedgerType(
+        output.document_info.detected_ledger_type ?? output.document_info.ledger_type,
+      ),
+      hint: '계약하려는 호실 정보가 있는 전유부인지 확인합니다.',
+      tone: output.document_info.detected_ledger_type === 'EXCLUSIVE' ? 'SAFE' : 'CAUTION',
+    },
+    {
+      label: '계약 상세주소',
+      value: requestedDetail,
+      hint: '둥지에 등록한 계약 대상 상세주소입니다. 대장 호명칭과 함께 비교하세요.',
+    },
+    {
+      label: '대장 호명칭',
+      value: ledgerHo,
+      hint: '건축물대장에 적힌 호수입니다. 계약서와 같은 호수인지 확인합니다.',
+      tone:
+        requestedHoDigits && ledgerHoDigits && requestedHoDigits !== ledgerHoDigits
+          ? 'DANGER'
+          : undefined,
+    },
+    {
+      label: '용도',
+      value: mainUse,
+      hint: '대장상 용도가 계약 목적과 맞는지 확인합니다.',
+      tone:
+        useRisk?.severity === 'DANGER' || useRisk?.severity === 'CAUTION'
+          ? useRisk.severity
+          : undefined,
+    },
+  ];
+
+  const detailItems: InfoItem[] = [
+    { label: '층', value: getText(unit, 'floor') },
+    { label: '구조', value: structure },
+    { label: '전유면적', value: formatArea(unit?.exclusive_area_m2) },
+    { label: '소유자 수', value: `${owners.length}명` },
+    { label: '변동 이력', value: `${changes.length}건` },
+    {
+      label: '위반건축물',
+      value: formatViolationStatus(violationRisk),
+      tone: violationRisk?.severity,
+    },
+  ];
+
+  return (
+    <>
+      <section style={{ ...panelStyle, padding: 28 }}>
+        <SectionHeader
+          icon={<MapPin size={19} color={COLORS.primary} />}
+          title="계약 대상 비교"
+          description="내가 계약하려는 주소·호수와 건축물대장에 적힌 정보를 나란히 확인합니다."
+        />
+        <div style={infoGridStyle}>
+          {comparisonItems.map((item) => (
+            <InfoCard key={item.label} item={item} />
+          ))}
+        </div>
+      </section>
+
+      <section style={{ ...panelStyle, padding: 28 }}>
+        <SectionHeader
+          icon={<Building2 size={19} color={COLORS.primary} />}
+          title="건물 주요 정보"
+          description="전유부 면적, 층, 구조처럼 계약서와 맞춰봐야 하는 항목입니다."
+        />
+        <div style={infoGridStyle}>
+          {detailItems.map((item) => (
+            <InfoCard key={item.label} item={item} />
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function OwnershipSection({ output }: { output: LedgerReportOutput }) {
+  const owners = getList(output.facts, 'owners');
+  if (owners.length === 0) return null;
+
+  return (
+    <section style={{ ...panelStyle, padding: 28 }}>
+      <SectionHeader
+        icon={<UserRound size={19} color={COLORS.primary} />}
+        title="소유자 정보"
+        description="소유자명, 지분, 변동일자를 확인하고 계약 당사자와 맞춰봅니다."
+        meta={<span style={{ color: COLORS.textSub, fontSize: 13 }}>{owners.length}건</span>}
+      />
+      <div style={sectionStackStyle}>
+        {owners.map((owner, index) => (
+          <article
+            key={`${getText(owner, 'name') ?? 'owner'}-${index}`}
+            style={{
+              ...fieldCardStyle,
+              gap: 16,
+              padding: 18,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                paddingBottom: 12,
+                borderBottom: `1px solid ${COLORS.border}`,
+              }}
+            >
+              <strong style={{ fontSize: 17 }}>
+                {getText(owner, 'name') ?? '소유자명 확인 필요'}
+              </strong>
+              {getText(owner, 'share') ? (
+                <span style={mutedPillStyle}>
+                  지분 {getText(owner, 'share')}
+                </span>
+              ) : null}
+            </div>
+            <div style={detailRowGridStyle}>
+              <DetailCell label="변동일자" value={getText(owner, 'changed_at')} />
+              <DetailCell label="변동원인" value={getText(owner, 'change_reason')} />
+              <DetailCell label="등록번호" value={getText(owner, 'registration_no_masked')} />
+              <div style={{ ...detailCellStyle, gridColumn: '1 / -1' }}>
+                <span style={{ color: COLORS.textSub, fontSize: 13, fontWeight: 700 }}>
+                  주소
+                </span>
+                <strong style={{ fontSize: 16, lineHeight: 1.55, wordBreak: 'keep-all' }}>
+                  {visibleValue(getText(owner, 'address'))}
+                </strong>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ChangeHistorySection({ output }: { output: LedgerReportOutput }) {
+  const changes = getMeaningfulChanges(output.facts);
+  const commentary = output.ai_commentary?.change_history_comment;
+  const commentaryItems = Array.isArray(output.ai_commentary?.change_history_items)
+    ? output.ai_commentary.change_history_items
+    : [];
+  const hasAttentionHistory = commentaryItems.some((item) =>
+    item.tone === 'DANGER' || item.tone === 'CAUTION',
+  );
+  const commentaryTone = hasAttentionHistory ? severityTone.CAUTION : severityTone.SAFE;
+  if (changes.length === 0) return null;
+
+  return (
+    <section style={{ ...panelStyle, padding: 28 }}>
+      <SectionHeader
+        icon={<ListChecks size={19} color={COLORS.primary} />}
+        title="변동 이력"
+        description="증축, 용도변경, 위반 관련 표현이 있는지 확인합니다."
+        meta={<span style={{ color: COLORS.textSub, fontSize: 13 }}>{changes.length}건</span>}
+      />
+      {commentary ? (
+        <div
+          style={{
+            margin: '0 0 12px',
+            border: `1px solid ${COLORS.border}`,
+            borderLeft: `3px solid ${commentaryTone.color}`,
+            borderRadius: 8,
+            padding: '14px 16px',
+            backgroundColor: COLORS.card,
+            display: 'flex',
+            gap: 12,
+            alignItems: 'flex-start',
+          }}
+        >
+          {hasAttentionHistory ? (
+            <ShieldAlert size={20} color={commentaryTone.color} />
+          ) : (
+            <CheckCircle2 size={20} color={commentaryTone.color} />
+          )}
+          <div style={{ display: 'grid', gap: 5 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <strong style={{ fontSize: 17, lineHeight: 1.45 }}>
+                변동 이력 요약
+              </strong>
+              <StatusBadge severity={hasAttentionHistory ? 'CAUTION' : 'SAFE'} />
+            </div>
+            <p style={{ margin: 0, color: COLORS.textMain, lineHeight: 1.65 }}>
+              {commentary}
+            </p>
+          </div>
+        </div>
+      ) : null}
+      <div style={sectionStackStyle}>
+        {changes.map((change, index) => {
+          const keywords = Array.isArray(change.keywords)
+            ? change.keywords.map(asText).filter((item): item is string => Boolean(item))
+            : [];
+          const llmItem = commentaryItems[index];
+          const itemSeverity = asLedgerSeverity(llmItem?.tone);
+          const itemTone = itemSeverity ? severityTone[itemSeverity] : null;
+          const isAttentionItem = itemSeverity === 'DANGER' || itemSeverity === 'CAUTION';
+          return (
+            <article
+              key={`${getText(change, 'changed_at') ?? 'change'}-${index}`}
+              style={{
+                ...fieldCardStyle,
+                borderColor: isAttentionItem && itemTone ? itemTone.color : COLORS.border,
+                borderLeft: isAttentionItem && itemTone ? `3px solid ${itemTone.color}` : `1px solid ${COLORS.border}`,
+                backgroundColor: COLORS.card,
+              }}
+            >
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <strong>{llmItem?.title ?? getText(change, 'changed_at') ?? '일자 확인 필요'}</strong>
+                {llmItem && itemSeverity ? <StatusBadge severity={itemSeverity} /> : null}
+                <span style={{ color: COLORS.textSub, fontSize: 13, fontWeight: 700 }}>
+                  {llmItem?.date ?? getText(change, 'changed_at') ?? '일자 확인 필요'}
+                </span>
+                {llmItem ? null : keywords.map((keyword) => (
+                    <span
+                      key={keyword}
+                      style={{
+                        padding: '3px 8px',
+                        borderRadius: 999,
+                        backgroundColor: COLORS.cardSoft,
+                        color: COLORS.textSub,
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {keyword}
+                    </span>
+                  ))}
+              </div>
+              <p style={{ margin: 0, color: COLORS.textSub, lineHeight: 1.6 }}>
+                {llmItem?.summary ?? getText(change, 'content') ?? getText(change, 'raw') ?? '내용 확인 필요'}
+              </p>
+              {llmItem?.checkpoint ? (
+                <p style={{ margin: 0, color: COLORS.textMain, fontWeight: 700, lineHeight: 1.55 }}>
+                  {llmItem.checkpoint}
+                </p>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 export default function LedgerReportPage() {
   const { nestId } = useParams<{ nestId: string }>();
@@ -326,7 +966,6 @@ export default function LedgerReportPage() {
   const output = report?.output_report;
   const ledgerOutput = isLedgerReportOutput(output) ? output : null;
   const summary = ledgerOutput?.summary;
-  const summaryTone = summary ? severityTone[summary.status] : null;
   const isBusy =
     phase === 'loading' ||
     phase === 'waitingParse' ||
@@ -470,116 +1109,15 @@ export default function LedgerReportPage() {
           </section>
         ) : null}
 
-        {ledgerOutput && summary && summaryTone ? (
-          <div style={{ display: 'grid', gap: 18 }}>
-            <section style={{ ...panelStyle, padding: 28 }}>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                <CheckCircle2 size={24} color={summaryTone.color} />
-                <div>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      backgroundColor: summaryTone.bg,
-                      color: summaryTone.color,
-                      fontSize: 13,
-                      fontWeight: 800,
-                    }}
-                  >
-                    {summaryTone.label}
-                  </span>
-                  <h2 style={{ margin: '12px 0 8px', fontSize: 22 }}>
-                    {summary.title}
-                  </h2>
-                  <p style={{ margin: 0, color: COLORS.textSub, lineHeight: 1.65 }}>
-                    {summary.message}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <section style={{ ...panelStyle, padding: 28 }}>
-              <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>
-                확인 항목
-              </h2>
-              <div style={{ display: 'grid', gap: 12 }}>
-                {ledgerOutput.risks.map((risk) => {
-                  const tone = severityTone[risk.severity];
-                  return (
-                    <article
-                      key={risk.code}
-                      style={{
-                        border: `1px solid ${COLORS.border}`,
-                        borderRadius: 8,
-                        padding: 16,
-                        display: 'grid',
-                        gap: 8,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        {risk.severity === 'DANGER' ? (
-                          <ShieldAlert size={18} color={tone.color} />
-                        ) : (
-                          <AlertTriangle size={18} color={tone.color} />
-                        )}
-                        <strong style={{ fontSize: 16 }}>{risk.title}</strong>
-                        <span
-                          style={{
-                            marginLeft: 'auto',
-                            padding: '3px 8px',
-                            borderRadius: 999,
-                            backgroundColor: tone.bg,
-                            color: tone.color,
-                            fontSize: 12,
-                            fontWeight: 800,
-                          }}
-                        >
-                          {tone.label}
-                        </span>
-                      </div>
-                      <p style={{ margin: 0, color: COLORS.textSub, lineHeight: 1.6 }}>
-                        {risk.message}
-                      </p>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-
-            {ledgerOutput.evidence.evidence_snippets.length > 0 ? (
-              <section style={{ ...panelStyle, padding: 28 }}>
-                <h2 style={{ margin: '0 0 16px', fontSize: 20 }}>
-                  근거 원문 일부
-                </h2>
-                <div style={{ display: 'grid', gap: 10 }}>
-                  {ledgerOutput.evidence.evidence_snippets.map((snippet, index) => (
-                    <details
-                      key={`${snippet.ref}-${index}`}
-                      style={{
-                        border: `1px solid ${COLORS.border}`,
-                        borderRadius: 8,
-                        padding: '12px 14px',
-                      }}
-                    >
-                      <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
-                        {snippet.label}
-                      </summary>
-                      <p style={{ margin: '10px 0 0', color: COLORS.textSub, lineHeight: 1.65 }}>
-                        {snippet.text}
-                      </p>
-                    </details>
-                  ))}
-                </div>
-              </section>
-            ) : null}
+        {ledgerOutput && summary ? (
+          <div style={sectionStackStyle}>
+            <SummaryPanel
+              summary={summary}
+              commentary={ledgerOutput.ai_commentary}
+            />
+            <DocumentInfoSection output={ledgerOutput} />
+            <OwnershipSection output={ledgerOutput} />
+            <ChangeHistorySection output={ledgerOutput} />
           </div>
         ) : null}
       </main>
