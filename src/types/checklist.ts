@@ -120,6 +120,8 @@ export interface RiskReportData {
   gap_ratio: number;
   risk_level: RiskLevel;
   risk_description: string | null;
+  /** 저장된 분석 시점의 주의사항. */
+  warnings: string[];
   /** 7일 경과 여부. true면 재분석 권유. */
   is_stale: boolean;
   /** ISO 8601 (UTC). */

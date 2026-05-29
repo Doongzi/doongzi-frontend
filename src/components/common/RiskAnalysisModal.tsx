@@ -387,9 +387,12 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
     const threshold = result.source === 'analysis' ? result.data.threshold : null;
     const warnings = result.source === 'analysis'
       ? result.data.warnings
-      : result.data.is_stale
-        ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
-        : [];
+      : [
+          ...(result.data.warnings ?? []),
+          ...(result.data.is_stale
+            ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+            : []),
+        ];
     const estimatedPrice = result.source === 'analysis' ? result.data.inputs.estimated_price : result.data.estimated_price;
     const deposit = result.source === 'analysis' ? result.data.inputs.deposit : result.data.deposit;
     const levelColor = RISK_LEVEL_COLOR[risk_level];
