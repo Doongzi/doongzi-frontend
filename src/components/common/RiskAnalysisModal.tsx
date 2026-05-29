@@ -1,38 +1,37 @@
-import { useState } from 'react';
-import { AlertTriangle, HelpCircle, Shield, TrendingUp, X } from 'lucide-react';
-import { Cell, Pie, PieChart } from 'recharts';
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Info,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  X,
+} from 'lucide-react';
 import { checklistAPI } from '../../api/checklist';
-import type { RiskCheckResponse, RiskLevel, RiskPropertyType } from '../../types/checklist';
-import { formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
+import { nestsAPI } from '../../api/nests';
+import type {
+  RiskAnalysisData,
+  RiskLevel,
+  RiskReportData,
+} from '../../types/checklist';
+import type { NestSummary, PropertyType } from '../../types/profile';
+import { PROPERTY_TYPE_LABELS } from '../../types/profile';
+import { formatManwonToKorean, formatNumberWithCommas, getKoreanCurrencyLabel } from '../../utils/currency';
 import InlineFeedback from './InlineFeedback';
 
 interface RiskAnalysisModalProps {
   isOpen: boolean;
   onClose: () => void;
+  nestId: string | null;
 }
-
-type RiskResult = RiskCheckResponse['result'] & {
-  extraToWarning_만원?: number;
-  extraToDanger_만원?: number;
-};
 
 type Notice = {
   kind: 'success' | 'error' | 'info';
   message: string;
 };
-
-const PROPERTY_OPTIONS: Array<{ label: string; value: RiskPropertyType }> = [
-  { label: '아파트', value: '아파트' },
-  { label: '오피스텔', value: '오피스텔' },
-  { label: '연립,다세대주택', value: '연립,다세대주택' },
-  { label: '단독,다가구', value: '단독,다가구' },
-];
-
-const GAUGE_DATA = [
-  { name: '안전', value: 70, color: '#4CAF50' },
-  { name: '주의', value: 10, color: '#FFC107' },
-  { name: '위험', value: 20, color: '#F44336' },
-];
 
 const COLORS = {
   bgCard: '#FFFFFF',
@@ -41,163 +40,210 @@ const COLORS = {
   textMain: '#402211',
   textSub: '#857162',
   border: '#E6D8CC',
-  riskHigh: '#F44336',
-  riskMedium: '#FFC107',
-  riskLow: '#4CAF50',
+  riskSafe: '#3B7A57',
+  riskCaution: '#FFC107',
+  riskDanger: '#F57C00',
+  riskCritical: '#C62828',
   successBg: 'rgba(59, 122, 87, 0.08)',
   successText: '#3B7A57',
   infoBg: 'rgba(120, 144, 156, 0.12)',
   infoText: '#50636F',
   errorBg: 'rgba(140, 7, 7, 0.08)',
   errorText: '#8C0707',
+  warningBg: '#FFF9E6',
+  warningBorder: '#FFE082',
 } as const;
 
-const getRiskColor = (level: RiskLevel) => {
+const RISK_LEVEL_LABEL: Record<RiskLevel, string> = {
+  SAFE: '안전',
+  CAUTION: '주의',
+  DANGER: '위험',
+  CRITICAL: '심각',
+};
+
+const RISK_LEVEL_COLOR: Record<RiskLevel, string> = {
+  SAFE: COLORS.riskSafe,
+  CAUTION: COLORS.riskCaution,
+  DANGER: COLORS.riskDanger,
+  CRITICAL: COLORS.riskCritical,
+};
+
+const RiskLevelIcon = ({ level, size = 24 }: { level: RiskLevel; size?: number }) => {
   switch (level) {
-    case 'safe':
-      return COLORS.riskLow;
-    case 'warning':
-      return COLORS.riskMedium;
-    case 'danger':
-      return COLORS.riskHigh;
-    case 'unknown':
-      return COLORS.textSub;
+    case 'SAFE':
+      return <ShieldCheck size={size} />;
+    case 'CAUTION':
+      return <Shield size={size} />;
+    case 'DANGER':
+      return <ShieldAlert size={size} />;
+    case 'CRITICAL':
+      return <ShieldOff size={size} />;
   }
 };
 
-const getRiskLabel = (level: RiskLevel) => {
-  switch (level) {
-    case 'safe':
-      return '안전';
-    case 'warning':
-      return '주의';
-    case 'danger':
-      return '위험';
-    case 'unknown':
-      return '분석 불가';
+const isRiskLevel = (value: unknown): value is RiskLevel =>
+  value === 'SAFE' || value === 'CAUTION' || value === 'DANGER' || value === 'CRITICAL';
+
+/**
+ * 신규 분석(POST /analysis/risk)은 상세 입력값까지 담은 RiskAnalysisData를,
+ * 저장 결과 복원(GET /analysis/risk)은 상세값이 없는 RiskReportData를 반환한다.
+ * 두 출처를 더미 0/null로 합치지 않고 판별 유니온으로 구분해 렌더한다.
+ */
+type RiskResult =
+  | { source: 'analysis'; data: RiskAnalysisData }
+  | { source: 'report'; data: RiskReportData };
+
+const formatWonAsManwon = (won: number): string => {
+  if (!Number.isFinite(won)) return '-';
+  const manwon = Math.round(won / 10_000);
+  return formatManwonToKorean(manwon);
+};
+
+const extractAxiosErrorMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const status = error.response?.status;
+    const detail =
+      (error.response?.data as { detail?: string; message?: string } | undefined)?.detail
+      ?? (error.response?.data as { detail?: string; message?: string } | undefined)?.message;
+
+    if (status === 429) {
+      return detail ?? '요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.';
+    }
+    if (status === 404) {
+      return detail ?? '시세 또는 둥지 정보를 찾을 수 없습니다.';
+    }
+    if (status === 400) {
+      return detail ?? '입력 정보가 부족합니다. 둥지 상세 정보를 확인해 주세요.';
+    }
+    if (status === 403) {
+      return detail ?? '접근 권한이 없습니다.';
+    }
+    return detail ?? `위험도 분석 중 오류가 발생했습니다. (HTTP ${status ?? '?'})`;
   }
+
+  return error instanceof Error ? error.message : '위험도 분석 중 오류가 발생했습니다.';
 };
 
-const getRiskIcon = (level: RiskLevel) => {
-  switch (level) {
-    case 'safe':
-      return <Shield size={24} />;
-    case 'warning':
-      return <TrendingUp size={24} />;
-    case 'danger':
-      return <AlertTriangle size={24} />;
-    case 'unknown':
-      return <HelpCircle size={24} />;
-  }
-};
-
-const getNeedleAngle = (ratio: number) => {
-  if (!Number.isFinite(ratio)) return -90;
-  const normalizedRatio = Math.min(Math.max(ratio, 0), 100);
-  return -90 + normalizedRatio * 1.8;
-};
-
-const getExtraToWarning = (result: RiskResult | null) =>
-  Number(result?.extraToWarningAmount ?? result?.extraToWarning_만원 ?? 0);
-
-const getExtraToDanger = (result: RiskResult | null) =>
-  Number(result?.extraToDangerAmount ?? result?.extraToDanger_만원 ?? 0);
-
-export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModalProps) {
-  const [address, setAddress] = useState('');
-  const [deposit, setDeposit] = useState('');
-  const [area, setArea] = useState('');
-  const [propertyType, setPropertyType] = useState<RiskPropertyType>('아파트');
-  const [isLoading, setIsLoading] = useState(false);
+export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnalysisModalProps) {
+  const [nest, setNest] = useState<NestSummary | null>(null);
+  const [isLoadingNest, setIsLoadingNest] = useState(false);
+  const [seniorInput, setSeniorInput] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [result, setResult] = useState<RiskResult | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !nestId) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingNest(true);
+    setNotice(null);
+    setResult(null);
+    setSeniorInput('');
+
+    Promise.allSettled([
+      nestsAPI.get(nestId),
+      checklistAPI.getRiskReport(nestId),
+    ])
+      .then(([nestRes, reportRes]) => {
+        if (cancelled) return;
+
+        if (nestRes.status === 'fulfilled') {
+          setNest(nestRes.value);
+        } else {
+          setNotice({
+            kind: 'error',
+            message: extractAxiosErrorMessage(nestRes.reason),
+          });
+          return;
+        }
+
+        if (reportRes.status === 'fulfilled' && reportRes.value) {
+          const report = reportRes.value;
+          if (!isRiskLevel(report.risk_level)) return;
+          setResult({ source: 'report', data: report });
+          setNotice({
+            kind: 'info',
+            message: report.is_stale
+              ? '이전 분석 결과를 불러왔어요. 7일이 경과해 다시 분석을 권장해요.'
+              : '이전 분석 결과를 불러왔어요. 다시 분석하면 최신 시세로 갱신돼요.',
+          });
+        }
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setIsLoadingNest(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, nestId]);
 
   if (!isOpen) {
     return null;
   }
 
-  const extraToWarning = getExtraToWarning(result);
-  const extraToDanger = getExtraToDanger(result);
+  const propertyType: PropertyType | null = nest?.property_type ?? null;
+  const isDagagu = propertyType === 'DAGAGU';
 
   const handleClose = () => {
-    setAddress('');
-    setDeposit('');
-    setArea('');
-    setPropertyType('아파트');
-    setIsLoading(false);
+    setNest(null);
+    setSeniorInput('');
+    setIsAnalyzing(false);
     setNotice(null);
     setResult(null);
     onClose();
   };
 
   const handleAnalyze = async () => {
-    if (!address.trim() || !deposit.trim() || !area.trim()) {
-      setNotice({
-        kind: 'error',
-        message: '주소, 보증금, 전용면적을 모두 입력해 주세요.',
-      });
+    if (!nestId) {
+      setNotice({ kind: 'error', message: '둥지 정보가 없어 분석을 시작할 수 없습니다.' });
       return;
     }
 
-    const depositNumber = Number(deposit.replace(/,/g, ''));
-    const areaNumber = Number(area);
-
-    if (!Number.isFinite(depositNumber) || depositNumber <= 0) {
-      setNotice({
-        kind: 'error',
-        message: '보증금은 0보다 큰 숫자로 입력해 주세요.',
-      });
-      return;
+    let seniorClaimAmount: number | null = null;
+    if (isDagagu && seniorInput.trim()) {
+      const manwon = Number(seniorInput.replace(/,/g, ''));
+      if (!Number.isFinite(manwon) || manwon < 0) {
+        setNotice({ kind: 'error', message: '선순위채권 금액은 0 이상의 숫자여야 합니다.' });
+        return;
+      }
+      seniorClaimAmount = Math.round(manwon * 10_000);
     }
 
-    if (!Number.isFinite(areaNumber) || areaNumber <= 0) {
-      setNotice({
-        kind: 'error',
-        message: '전용면적은 0보다 큰 숫자로 입력해 주세요.',
-      });
-      return;
-    }
-
-    setIsLoading(true);
+    setIsAnalyzing(true);
     setNotice(null);
+    setResult(null);
 
     try {
-      const response = await checklistAPI.analyzeRisk({
-        address: address.trim(),
-        deposit: depositNumber,
-        area: areaNumber,
-        propertyType,
+      const data = await checklistAPI.analyzeRisk(nestId, {
+        senior_claim_amount: seniorClaimAmount,
       });
 
-      if (!response.success || !response.result) {
+      if (!isRiskLevel(data.risk_level)) {
         setNotice({
           kind: 'error',
-          message: response.message || '레거시 위험도 분석 응답을 불러오지 못했습니다.',
+          message: `서버에서 알 수 없는 위험 등급(${String(data.risk_level)})을 반환했습니다.`,
         });
         return;
       }
 
-      const VALID_RISK_LEVELS = new Set<string>(['safe', 'warning', 'danger']);
-      const raw = response.result as RiskResult;
-      const normalized: RiskResult = VALID_RISK_LEVELS.has(raw.riskLevel)
-        ? raw
-        : { ...raw, riskLevel: 'unknown' as const };
-      setResult(normalized);
+      setResult({ source: 'analysis', data });
       setNotice({
-        kind: normalized.riskLevel === 'unknown' ? 'error' : 'success',
-        message:
-          normalized.riskLevel === 'unknown'
-            ? '서버에서 유효하지 않은 위험도 등급이 반환되었습니다.'
-            : '레거시 위험도 분석 결과를 불러왔습니다. 입력 기반 참고용 결과로 확인해 주세요.',
+        kind: 'success',
+        message: '위험도 분석이 완료되었습니다.',
       });
     } catch (error) {
       console.error('Risk analysis error:', error);
       setNotice({
         kind: 'error',
-        message: '위험도 분석 중 오류가 발생했습니다.',
+        message: extractAxiosErrorMessage(error),
       });
     } finally {
-      setIsLoading(false);
+      setIsAnalyzing(false);
     }
   };
 
@@ -207,6 +253,369 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
         <InlineFeedback kind={notice.kind} message={notice.message} size="md" />
       </div>
     ) : null;
+
+  const renderContext = () => {
+    if (isLoadingNest) {
+      return (
+        <div
+          style={{
+            padding: '16px',
+            borderRadius: '10px',
+            backgroundColor: COLORS.bgSub,
+            color: COLORS.textSub,
+            fontSize: '13px',
+            marginBottom: '20px',
+          }}
+        >
+          둥지 정보를 불러오는 중입니다...
+        </div>
+      );
+    }
+
+    if (!nest) {
+      return null;
+    }
+
+    const depositKorean = formatWonAsManwon(nest.deposit);
+
+    return (
+      <div
+        style={{
+          padding: '16px',
+          borderRadius: '10px',
+          backgroundColor: COLORS.bgSub,
+          marginBottom: '20px',
+          border: `1px solid ${COLORS.border}`,
+        }}
+      >
+        <h4
+          style={{
+            margin: '0 0 12px',
+            fontSize: '14px',
+            fontWeight: 600,
+            color: COLORS.textMain,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+          }}
+        >
+          <Info size={16} /> 분석 대상 둥지
+        </h4>
+        <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '13px', lineHeight: 1.7, color: COLORS.textMain }}>
+          <li>
+            <strong style={{ color: COLORS.textSub, marginRight: '8px' }}>이름</strong>
+            {nest.name}
+          </li>
+          <li>
+            <strong style={{ color: COLORS.textSub, marginRight: '8px' }}>주소</strong>
+            {nest.address_road}
+            {nest.address_detail ? ` ${nest.address_detail}` : ''}
+          </li>
+          <li>
+            <strong style={{ color: COLORS.textSub, marginRight: '8px' }}>주택 유형</strong>
+            {propertyType ? PROPERTY_TYPE_LABELS[propertyType] : '미지정'}
+          </li>
+          <li>
+            <strong style={{ color: COLORS.textSub, marginRight: '8px' }}>보증금</strong>
+            {depositKorean || `${nest.deposit.toLocaleString('ko-KR')}원`}
+          </li>
+          <li>
+            <strong style={{ color: COLORS.textSub, marginRight: '8px' }}>전용면적</strong>
+            {nest.exclusive_area != null ? `${nest.exclusive_area}㎡` : '미입력'}
+          </li>
+        </ul>
+      </div>
+    );
+  };
+
+  const renderSeniorInput = () => {
+    if (!isDagagu) {
+      return null;
+    }
+
+    return (
+      <div style={{ marginBottom: '20px' }}>
+        <label
+          style={{
+            display: 'block',
+            fontSize: '14px',
+            fontWeight: 600,
+            color: COLORS.textMain,
+            marginBottom: '8px',
+          }}
+        >
+          선순위 임차인 보증금 합계 (만원, 선택)
+        </label>
+        <input
+          inputMode="numeric"
+          value={seniorInput}
+          onChange={(event) => setSeniorInput(formatNumberWithCommas(event.target.value))}
+          placeholder="예: 50,000 (5억)"
+          style={{
+            width: '100%',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            border: `1px solid ${COLORS.border}`,
+            fontSize: '14px',
+            color: COLORS.textMain,
+            outline: 'none',
+            boxSizing: 'border-box',
+          }}
+        />
+        {getKoreanCurrencyLabel(seniorInput) && (
+          <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub }}>
+            {getKoreanCurrencyLabel(seniorInput)}
+          </p>
+        )}
+        <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub, lineHeight: 1.5 }}>
+          다가구 주택은 한 등기부 안에 여러 세대가 묶여 있어요. 나보다 먼저 입주한 세입자들의 보증금
+          총액을 입력하면 정확한 위험도를 계산할 수 있어요. 비워 두면 안전/위험 기준 금액을 역산해서
+          보여드려요.
+        </p>
+      </div>
+    );
+  };
+
+  const renderResult = () => {
+    if (!result) return null;
+
+    const gap_ratio = result.data.gap_ratio;
+    const risk_level = result.data.risk_level;
+    const risk_description = result.data.risk_description ?? '';
+    // 상세 입력값(rank·선순위·역산기준)은 신규 분석에만 존재한다. 복원 결과면 null.
+    const inputs = result.source === 'analysis' ? result.data.inputs : null;
+    const threshold = result.source === 'analysis' ? result.data.threshold : null;
+    const warnings = result.source === 'analysis'
+      ? result.data.warnings
+      : [
+          ...(result.data.warnings ?? []),
+          ...(result.data.is_stale
+            ? ['이전 분석 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+            : []),
+        ];
+    const estimatedPrice = result.source === 'analysis' ? result.data.inputs.estimated_price : result.data.estimated_price;
+    const deposit = result.source === 'analysis' ? result.data.inputs.deposit : result.data.deposit;
+    const levelColor = RISK_LEVEL_COLOR[risk_level];
+
+    return (
+      <div
+        style={{
+          padding: '20px',
+          borderRadius: '12px',
+          backgroundColor: COLORS.bgSub,
+          border: `2px solid ${levelColor}`,
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <div
+            style={{
+              fontSize: '15px',
+              color: COLORS.textSub,
+              marginBottom: '8px',
+            }}
+          >
+            깡통전세 위험도 분석
+          </div>
+          <div
+            style={{
+              fontSize: '44px',
+              fontWeight: 700,
+              color: levelColor,
+              lineHeight: 1,
+              marginBottom: '6px',
+            }}
+          >
+            {Number.isFinite(gap_ratio) ? (100 - gap_ratio).toFixed(1) : '-'}%
+          </div>
+          <div
+            style={{
+              fontSize: '12px',
+              color: COLORS.textSub,
+              marginBottom: '16px',
+            }}
+          >
+            보증금 ÷ 시세
+          </div>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              borderRadius: '999px',
+              backgroundColor: levelColor,
+              color: '#FFFFFF',
+              fontSize: '15px',
+              fontWeight: 600,
+            }}
+          >
+            <RiskLevelIcon level={risk_level} size={18} />
+            {RISK_LEVEL_LABEL[risk_level]}
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: '4px',
+            marginBottom: '16px',
+            fontSize: '11px',
+          }}
+        >
+          {(['SAFE', 'CAUTION', 'DANGER', 'CRITICAL'] as const).map((lvl) => (
+            <div
+              key={lvl}
+              style={{
+                padding: '8px 4px',
+                borderRadius: '6px',
+                textAlign: 'center',
+                backgroundColor: lvl === risk_level ? RISK_LEVEL_COLOR[lvl] : '#FFFFFF',
+                color: lvl === risk_level ? '#FFFFFF' : COLORS.textSub,
+                fontWeight: lvl === risk_level ? 700 : 500,
+                border: `1px solid ${RISK_LEVEL_COLOR[lvl]}`,
+              }}
+            >
+              <div>{RISK_LEVEL_LABEL[lvl]}</div>
+              <div style={{ fontSize: '10px', marginTop: '2px' }}>
+                {lvl === 'SAFE' && '전세가율 ≤ 70%'}
+                {lvl === 'CAUTION' && '70–80%'}
+                {lvl === 'DANGER' && '80–100%'}
+                {lvl === 'CRITICAL' && '전세가율 ≥ 100%'}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {risk_description ? (
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: '8px',
+              backgroundColor: COLORS.bgCard,
+              marginBottom: '12px',
+            }}
+          >
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: COLORS.textMain,
+              }}
+            >
+              판정 근거
+            </h4>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.6, color: COLORS.textMain, whiteSpace: 'pre-line' }}>
+              {risk_description}
+            </p>
+          </div>
+        ) : null}
+
+        <div
+          style={{
+            padding: '14px 16px',
+            borderRadius: '8px',
+            backgroundColor: COLORS.bgCard,
+            marginBottom: '12px',
+          }}
+        >
+          <h4
+            style={{
+              margin: '0 0 10px',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: COLORS.textMain,
+            }}
+          >
+            상세
+          </h4>
+          <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '12.5px', lineHeight: 1.7, color: COLORS.textSub }}>
+            <li>
+              추정 시세: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(estimatedPrice)}</strong>
+              {inputs ? <span style={{ marginLeft: '6px' }}>{`(rank ${inputs.price_rank})`}</span> : null}
+            </li>
+            <li>
+              보증금: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(deposit)}</strong>
+            </li>
+            {inputs && inputs.senior_claim_amount != null ? (
+              <li>
+                선순위채권(입력): <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(inputs.senior_claim_amount)}</strong>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+
+        {threshold ? (
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: '8px',
+              backgroundColor: COLORS.warningBg,
+              border: `1px solid ${COLORS.warningBorder}`,
+              marginBottom: '12px',
+            }}
+          >
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: '#A66E00',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <AlertTriangle size={16} /> 선순위채권 역산 기준 (다가구)
+            </h4>
+            <p style={{ margin: '0 0 8px', fontSize: '12.5px', color: COLORS.textMain, lineHeight: 1.6 }}>
+              {threshold.message}
+            </p>
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: '12.5px', lineHeight: 1.7, color: COLORS.textSub }}>
+              <li>SAFE 기준: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(threshold.safe_threshold)}</strong> 이하</li>
+              <li>CAUTION 기준: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(threshold.caution_threshold)}</strong> 이하</li>
+              <li>DANGER 기준: <strong style={{ color: COLORS.textMain }}>{formatWonAsManwon(threshold.danger_threshold)}</strong> 이하</li>
+            </ul>
+          </div>
+        ) : null}
+
+        {warnings.length > 0 ? (
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: '8px',
+              backgroundColor: COLORS.warningBg,
+              border: `1px solid ${COLORS.warningBorder}`,
+              marginBottom: '12px',
+            }}
+          >
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: '#A66E00',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <AlertCircle size={16} /> 주의사항
+            </h4>
+            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', lineHeight: 1.6, color: COLORS.textMain }}>
+              {warnings.map((warning, idx) => (
+                <li key={`${idx}-${warning.slice(0, 8)}`}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+      </div>
+    );
+  };
+
+  const isAnalyzeDisabled = isAnalyzing || isLoadingNest || !nest;
 
   return (
     <div
@@ -235,7 +644,7 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
       >
         <div
           style={{
-            padding: '24px',
+            padding: '20px 24px',
             borderBottom: `1px solid ${COLORS.border}`,
             display: 'flex',
             alignItems: 'center',
@@ -244,13 +653,13 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
         >
           <h2
             style={{
-              fontSize: '20px',
-              fontWeight: '700',
+              fontSize: '18px',
+              fontWeight: 700,
               color: COLORS.textMain,
               margin: 0,
             }}
           >
-            전세 위험도 분석
+            깡통전세 위험도 분석
           </h2>
           <button
             onClick={handleClose}
@@ -274,417 +683,30 @@ export default function RiskAnalysisModal({ isOpen, onClose }: RiskAnalysisModal
         <div style={{ padding: '24px' }}>
           {renderNotice()}
 
-          <div
+          {renderContext()}
+
+          {renderSeniorInput()}
+
+          <button
+            onClick={handleAnalyze}
+            disabled={isAnalyzeDisabled}
             style={{
-              backgroundColor: COLORS.bgSub,
-              borderRadius: '10px',
-              padding: '14px 16px',
+              width: '100%',
+              padding: '14px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: isAnalyzeDisabled ? '#CCCCCC' : COLORS.primary,
+              color: '#FFFFFF',
+              fontSize: '15px',
+              fontWeight: 600,
+              cursor: isAnalyzeDisabled ? 'not-allowed' : 'pointer',
               marginBottom: '20px',
-              fontSize: '13px',
-              lineHeight: '1.6',
-              color: COLORS.textSub,
             }}
           >
-            현재 위험도 분석은 레거시 checklist 경로 기반의 참고용 계산입니다. 주소 유효성 검증,
-            실시세 연동, 새 백엔드 risk API 결과와는 다릅니다.
-          </div>
+            {isAnalyzing ? '위험도 분석 중...' : result ? '위험도 분석 다시 실행' : '위험도 분석 실행'}
+          </button>
 
-          <div style={{ marginBottom: '24px' }}>
-            <div style={{ marginBottom: '16px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: COLORS.textMain,
-                  marginBottom: '8px',
-                }}
-              >
-                주소
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                placeholder="예: 서울특별시 마포구 독막로 123"
-                style={{
-                  width: '100%',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`,
-                  fontSize: '14px',
-                  color: COLORS.textMain,
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                  marginBottom: '6px',
-                }}
-              />
-              <p
-                style={{
-                  fontSize: '12px',
-                  color: COLORS.riskHigh,
-                  margin: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <AlertTriangle size={14} />
-                입력한 주소를 그대로 전달하며, 별도 정합성 검증은 하지 않습니다.
-              </p>
-            </div>
-
-            <div style={{ marginBottom: '16px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: COLORS.textMain,
-                  marginBottom: '8px',
-                }}
-              >
-                보증금 (만원)
-              </label>
-              <input
-                inputMode="numeric"
-                value={deposit}
-                onChange={(event) => setDeposit(formatNumberWithCommas(event.target.value))}
-                placeholder="예: 40,000"
-                style={{
-                  width: '100%',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`,
-                  fontSize: '14px',
-                  color: COLORS.textMain,
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-              {getKoreanCurrencyLabel(deposit) && (
-                <p style={{ margin: '6px 0 0', fontSize: '12px', color: COLORS.textSub }}>
-                  {getKoreanCurrencyLabel(deposit)}
-                </p>
-              )}
-            </div>
-
-            <div style={{ marginBottom: '16px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: COLORS.textMain,
-                  marginBottom: '8px',
-                }}
-              >
-                전용면적 (m²)
-              </label>
-              <input
-                type="number"
-                value={area}
-                onChange={(event) => setArea(event.target.value)}
-                placeholder="예: 84"
-                style={{
-                  width: '100%',
-                  padding: '12px 16px',
-                  borderRadius: '8px',
-                  border: `1px solid ${COLORS.border}`,
-                  fontSize: '14px',
-                  color: COLORS.textMain,
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-            </div>
-
-            <div style={{ marginBottom: '20px' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: COLORS.textMain,
-                  marginBottom: '8px',
-                }}
-              >
-                주택 유형
-              </label>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: '8px',
-                }}
-              >
-                {PROPERTY_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => setPropertyType(option.value)}
-                    style={{
-                      padding: '12px',
-                      borderRadius: '8px',
-                      border: propertyType === option.value ? 'none' : `1px solid ${COLORS.border}`,
-                      backgroundColor: propertyType === option.value ? COLORS.primary : COLORS.bgCard,
-                      color: propertyType === option.value ? '#FFFFFF' : COLORS.textSub,
-                      fontSize: '14px',
-                      fontWeight: propertyType === option.value ? '600' : '500',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              onClick={handleAnalyze}
-              disabled={isLoading || !address.trim() || !deposit.trim() || !area.trim()}
-              style={{
-                width: '100%',
-                padding: '14px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor:
-                  isLoading || !address.trim() || !deposit.trim() || !area.trim()
-                    ? '#CCCCCC'
-                    : COLORS.primary,
-                color: '#FFFFFF',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor:
-                  isLoading || !address.trim() || !deposit.trim() || !area.trim()
-                    ? 'not-allowed'
-                    : 'pointer',
-              }}
-            >
-              {isLoading ? '레거시 위험도 계산 중...' : '레거시 위험도 분석 실행'}
-            </button>
-          </div>
-
-          {result?.riskLevel === 'unknown' ? (
-            <div
-              style={{
-                padding: '24px',
-                borderRadius: '12px',
-                backgroundColor: COLORS.bgSub,
-                border: `2px solid ${COLORS.textSub}`,
-                textAlign: 'center',
-              }}
-            >
-              <HelpCircle size={40} color={COLORS.textSub} style={{ marginBottom: '12px' }} />
-              <p style={{ fontSize: '15px', fontWeight: 600, color: COLORS.textMain, margin: '0 0 8px' }}>
-                분석 결과를 불러올 수 없습니다
-              </p>
-              <p style={{ fontSize: '13px', color: COLORS.textSub, margin: 0, lineHeight: 1.6 }}>
-                서버에서 유효한 위험도 등급을 반환하지 않았습니다. 잠시 후 다시 시도해 주세요.
-              </p>
-            </div>
-          ) : result ? (
-            <div
-              style={{
-                padding: '24px',
-                borderRadius: '12px',
-                backgroundColor: COLORS.bgSub,
-                border: `2px solid ${getRiskColor(result.riskLevel)}`,
-              }}
-            >
-              <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-                <div style={{ marginBottom: '12px' }}>
-                  <div
-                    style={{
-                      fontSize: '48px',
-                      fontWeight: '700',
-                      color: getRiskColor(result.riskLevel),
-                      lineHeight: '1',
-                    }}
-                  >
-                    {Number.isFinite(result.ratio) ? result.ratio.toFixed(1) : '-'}%
-                  </div>
-                  <div style={{ fontSize: '14px', color: COLORS.textSub, marginTop: '4px', marginBottom: '8px' }}>
-                    입력 기반 전세 위험 비율
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '18px',
-                      fontWeight: '600',
-                      color: getRiskColor(result.riskLevel),
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                    }}
-                  >
-                    {getRiskIcon(result.riskLevel)}
-                    {getRiskLabel(result.riskLevel)}
-                  </div>
-                </div>
-
-                <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-                  <PieChart width={300} height={160}>
-                    <Pie
-                      data={GAUGE_DATA}
-                      cx={150}
-                      cy={150}
-                      startAngle={180}
-                      endAngle={0}
-                      innerRadius={80}
-                      outerRadius={120}
-                      paddingAngle={0}
-                      dataKey="value"
-                    >
-                      {GAUGE_DATA.map((entry, index) => (
-                        <Cell key={`${entry.name}-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: '10px',
-                      left: '50%',
-                      width: '2px',
-                      height: '80px',
-                      backgroundColor: COLORS.textMain,
-                      transformOrigin: 'bottom center',
-                      transform: `translateX(-50%) rotate(${getNeedleAngle(result.ratio)}deg)`,
-                      transition: 'transform 0.5s ease-out',
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: '-6px',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        width: '0',
-                        height: '0',
-                        borderLeft: '6px solid transparent',
-                        borderRight: '6px solid transparent',
-                        borderBottom: `12px solid ${COLORS.textMain}`,
-                      }}
-                    />
-                  </div>
-
-                  <div
-                    style={{
-                      position: 'absolute',
-                      bottom: '10px',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      backgroundColor: COLORS.textMain,
-                    }}
-                  />
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    padding: '0 30px',
-                    marginTop: '8px',
-                  }}
-                >
-                  <span style={{ fontSize: '12px', color: COLORS.riskLow, fontWeight: '600' }}>
-                    안전
-                    <br />
-                    0-70%
-                  </span>
-                  <span style={{ fontSize: '12px', color: COLORS.riskMedium, fontWeight: '600' }}>
-                    주의
-                    <br />
-                    70-80%
-                  </span>
-                  <span style={{ fontSize: '12px', color: COLORS.riskHigh, fontWeight: '600' }}>
-                    위험
-                    <br />
-                    80-100%
-                  </span>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  padding: '16px',
-                  borderRadius: '8px',
-                  backgroundColor: COLORS.bgCard,
-                  marginBottom: extraToWarning > 0 || extraToDanger > 0 || result.mortgageMessage ? '16px' : 0,
-                }}
-              >
-                <p
-                  style={{
-                    fontSize: '14px',
-                    color: COLORS.textMain,
-                    lineHeight: '1.6',
-                    margin: 0,
-                  }}
-                >
-                  {result.message}
-                </p>
-              </div>
-
-              {extraToWarning > 0 || extraToDanger > 0 ? (
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: '8px',
-                    backgroundColor: '#FFF9E6',
-                    border: '1px solid #FFE082',
-                    marginBottom: result.mortgageMessage ? '16px' : 0,
-                  }}
-                >
-                  <h4
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: '#F57C00',
-                      marginBottom: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <AlertTriangle size={16} />
-                    구간 별 차이
-                  </h4>
-                  {extraToWarning > 0 ? (
-                    <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: '0 0 6px 0' }}>
-                      주의 구간까지 남은 차이: <strong>{extraToWarning.toLocaleString()}만원</strong>
-                    </p>
-                  ) : null}
-                  {extraToDanger > 0 ? (
-                    <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-                      위험 구간까지 남은 차이: <strong>{extraToDanger.toLocaleString()}만원</strong>
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {result.mortgageMessage ? (
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: '8px',
-                    backgroundColor: '#E3F2FD',
-                    border: '1px solid #90CAF9',
-                  }}
-                >
-                  <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#1976D2', marginBottom: '8px' }}>
-                    근저당 참고
-                  </h4>
-                  <p style={{ fontSize: '13px', color: '#424242', lineHeight: '1.6', margin: 0 }}>
-                    {result.mortgageMessage}
-                  </p>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          {renderResult()}
         </div>
       </div>
     </div>

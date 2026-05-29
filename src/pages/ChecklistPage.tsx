@@ -373,7 +373,7 @@ export default function ChecklistPage() {
         </div>
       </div>
 
-      <RiskAnalysisModal isOpen={isRiskModalOpen} onClose={closeRiskModal} />
+      <RiskAnalysisModal isOpen={isRiskModalOpen} onClose={closeRiskModal} nestId={nestId ?? null} />
 
       <DocumentAnalysisModal
         isOpen={isDocumentModalOpen}
