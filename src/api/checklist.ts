@@ -81,7 +81,7 @@ export const checklistAPI = {
   /**
    * 저장된 보증보험 판정 결과(최신 1건) 조회.
    * - GET /nests/{nestId}/analysis/insurance
-   * - 분석 이력이 없거나 깡통만 돌린 경우 null 반환.
+   * - 분석 이력이 없으면 null 반환. 외부 API/쿨다운 영향 없음.
    */
   getInsuranceReport: async (nestId: string): Promise<InsuranceReportData | null> => {
     const response = await apiClient.get<ApiEnvelope<InsuranceReportData | null>>(

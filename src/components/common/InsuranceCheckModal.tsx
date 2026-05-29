@@ -82,9 +82,8 @@ const isInsuranceStatus = (value: unknown): value is InsuranceStatus =>
   value === 'ELIGIBLE' || value === 'INELIGIBLE' || value === 'PENDING';
 
 /**
- * 신규 분석(POST /analysis/insurance)은 상세 분석값(analysis)을 담은 InsuranceAnalysisData를,
- * 저장 결과 복원(GET /analysis/insurance)은 상세값이 없는 InsuranceReportData를 반환한다.
- * 상세값을 0으로 채우지 않고 판별 유니온으로 구분해, 복원 결과에는 상세 블록을 표시하지 않는다.
+ * 신규 분석(POST /analysis/insurance)과 저장 결과 복원(GET /analysis/insurance)은
+ * 같은 status/analysis 체계를 사용한다. 출처는 stale 안내와 생성 시각 표시만 구분한다.
  */
 type InsuranceResult =
   | { source: 'analysis'; data: InsuranceAnalysisData }
@@ -170,6 +169,7 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
 
         if (reportRes.status === 'fulfilled' && reportRes.value) {
           const report = reportRes.value;
+          if (!isInsuranceStatus(report.status)) return;
           setResult({ source: 'report', data: report });
           setNotice({
             kind: 'info',
@@ -420,17 +420,17 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
 
   const renderResult = () => {
     if (!result) return null;
-    const status: InsuranceStatus = result.source === 'analysis'
-      ? result.data.status
-      : result.data.eligible ? 'ELIGIBLE' : 'INELIGIBLE';
+    const status: InsuranceStatus = result.data.status;
     const ineligible_reasons = result.data.ineligible_reasons;
     const warnings = result.source === 'analysis'
       ? result.data.warnings
-      : result.data.is_stale
-        ? ['이전 판정 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
-        : [];
-    // 상세 분석값(analysis)은 신규 분석에만 존재. 복원 결과면 null → 상세 블록 대신 안내 문구.
-    const analysis = result.source === 'analysis' ? result.data.analysis : null;
+      : [
+          ...result.data.warnings,
+          ...(result.data.is_stale
+            ? ['이전 판정 결과가 7일 이상 경과했어요. 정확한 판정을 위해 다시 분석해 주세요.']
+            : []),
+        ];
+    const analysis = result.data.analysis;
     const statusColor = STATUS_COLOR[status];
 
     return (
@@ -545,7 +545,6 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
           </div>
         ) : null}
 
-        {analysis ? (
         <div
           style={{
             padding: '14px 16px',
@@ -614,20 +613,6 @@ export default function InsuranceCheckModal({ isOpen, nestId, onClose }: Insuran
             </li>
           </ul>
         </div>
-        ) : (
-          <div
-            style={{
-              padding: '14px 16px',
-              borderRadius: '8px',
-              backgroundColor: COLORS.bgCard,
-              fontSize: '12.5px',
-              color: COLORS.textSub,
-              lineHeight: 1.6,
-            }}
-          >
-            저장된 판정 결과예요. 보증금·한도·선순위채권 등 상세 분석 수치는 다시 분석하면 확인할 수 있어요.
-          </div>
-        )}
       </div>
     );
   };

@@ -42,10 +42,7 @@ export interface RiskAnalysisData {
   gap_ratio: number;
   risk_level: RiskLevel;
   risk_description: string;
-  /** 보증보험 가입 요건 충족 여부. NULL = 미확인 또는 7일 경과. */
-  insurance_eligible: boolean | null;
-  insurance_ineligible_reasons: string[] | null;
-  /** 시세 미조회·보증보험 stale 등 안내 문구. */
+  /** 시세 미조회 등 안내 문구. */
   warnings: string[];
   /** 다가구 + senior_claim_amount 미입력 시 역산 결과. */
   threshold: RiskThreshold | null;
@@ -123,8 +120,6 @@ export interface RiskReportData {
   gap_ratio: number;
   risk_level: RiskLevel;
   risk_description: string | null;
-  insurance_eligible: boolean | null;
-  insurance_ineligible_reasons: string[] | null;
   /** 7일 경과 여부. true면 재분석 권유. */
   is_stale: boolean;
   /** ISO 8601 (UTC). */
@@ -133,8 +128,12 @@ export interface RiskReportData {
 
 /** GET /api/v1/nests/{nestId}/analysis/insurance 응답 데이터. 분석 이력이 없으면 null. */
 export interface InsuranceReportData {
-  eligible: boolean;
+  status: InsuranceStatus;
+  /** PENDING이면 null. */
+  eligible: boolean | null;
   ineligible_reasons: IneligibleReason[];
+  warnings: string[];
+  analysis: InsuranceAnalysisDetail;
   is_stale: boolean;
   created_at: string;
 }

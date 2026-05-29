@@ -3,8 +3,6 @@ import axios from 'axios';
 import {
   AlertCircle,
   AlertTriangle,
-  CheckCircle2,
-  HelpCircle,
   Info,
   Shield,
   ShieldAlert,
@@ -384,8 +382,6 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
     const gap_ratio = result.data.gap_ratio;
     const risk_level = result.data.risk_level;
     const risk_description = result.data.risk_description ?? '';
-    const insurance_eligible = result.data.insurance_eligible;
-    const insurance_ineligible_reasons = result.data.insurance_ineligible_reasons;
     // 상세 입력값(rank·선순위·역산기준)은 신규 분석에만 존재한다. 복원 결과면 null.
     const inputs = result.source === 'analysis' ? result.data.inputs : null;
     const threshold = result.source === 'analysis' ? result.data.threshold : null;
@@ -612,50 +608,6 @@ export default function RiskAnalysisModal({ isOpen, onClose, nestId }: RiskAnaly
           </div>
         ) : null}
 
-        <div
-          style={{
-            padding: '14px 16px',
-            borderRadius: '8px',
-            backgroundColor: '#E3F2FD',
-            border: '1px solid #90CAF9',
-          }}
-        >
-          <h4
-            style={{
-              margin: '0 0 8px',
-              fontSize: '13px',
-              fontWeight: 600,
-              color: '#1976D2',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            {insurance_eligible === true ? <CheckCircle2 size={16} /> : insurance_eligible === false ? <AlertTriangle size={16} /> : <HelpCircle size={16} />}
-            보증보험 가입 가능 여부
-          </h4>
-          {insurance_eligible == null ? (
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#1565C0', lineHeight: 1.6 }}>
-              아직 보증보험 가입 가능 여부 분석 결과가 없거나 7일이 경과했어요. 별도로 보증보험 분석을
-              실행하면 또 다른 리스크도 함께 확인할 수 있어요. 지금 바로 해보세요!
-            </p>
-          ) : insurance_eligible ? (
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#1565C0', lineHeight: 1.6 }}>
-              현재 조건으로 보증보험 가입 요건을 충족합니다.
-            </p>
-          ) : (
-            <>
-              <p style={{ margin: '0 0 6px', fontSize: '12.5px', color: '#C62828', lineHeight: 1.6, fontWeight: 600 }}>
-                보증보험 가입이 어려운 사유가 있어요.
-              </p>
-              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', lineHeight: 1.6, color: COLORS.textMain }}>
-                {(insurance_ineligible_reasons ?? []).map((reason, idx) => (
-                  <li key={`${idx}-${reason.slice(0, 8)}`}>{reason}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
       </div>
     );
   };
