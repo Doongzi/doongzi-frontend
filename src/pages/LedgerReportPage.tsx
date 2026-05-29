@@ -243,7 +243,7 @@ const asText = (value: unknown): string | null => {
 const asNumber = (value: unknown): number | null => {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string') {
-    const parsed = Number(value.replaceAll(',', ''));
+    const parsed = Number(value.replace(/,/g, ''));
     return Number.isFinite(parsed) ? parsed : null;
   }
   return null;
